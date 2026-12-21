@@ -1,6 +1,6 @@
 import { localDay } from './day'
 import { db } from './db'
-import { key, type SkillDraft } from './projects'
+import { key, removeUnusedSkills, skillTables, type SkillDraft } from './projects'
 import type { ContactDetail, Person } from './types'
 
 /** No contact for a year or more. Unknown dates do not count. */
@@ -74,7 +74,7 @@ export interface PersonEdit extends Omit<Person, 'id' | 'supportTypes' | 'career
 
 /** Adds a person (id null) or changes one, with their skills and the people they know. All or nothing. Returns the id. */
 export async function savePerson(id: number | null, { skills, knowsByHand, ...edit }: PersonEdit) {
-  return db.transaction('rw', [db.people, db.skills, db.personSkills, db.connections], async () => {
+  return db.transaction('rw', [db.people, db.connections, ...skillTables], async () => {
     const fields = { ...edit, name: edit.name.trim(), circle: edit.circle.trim(), contacts: edit.contacts.map((c) => ({ ...c, value: c.value.trim() })).filter((c) => c.value) satisfies ContactDetail[] }
     if (id === null) id = await db.people.add({ ...fields, supportTypes: [], careerResources: [], visibility: 'private' })
     else if (!(await db.people.update(id, fields)) && !(await db.people.get(id))) throw new Error('This person no longer exists')
@@ -100,13 +100,14 @@ export async function savePerson(id: number | null, { skills, knowsByHand, ...ed
     const other = (c: { personA: number; personB: number }) => (c.personA === personId ? c.personB : c.personA)
     await db.connections.bulkDelete(links.filter((c) => !knowsByHand.includes(other(c))).map((c) => c.id))
     for (const k of new Set(knowsByHand)) if (k !== personId && !links.some((c) => other(c) === k) && await db.people.get(k)) await db.connections.add({ personA: personId, personB: k })
+    await removeUnusedSkills()
     return personId
   })
 }
 
-/** Deletes a person, everything that points to them, and the original text of their projects, which no screen shows. Projects and skills stay. */
+/** Deletes a person, everything that points to them, and the original text of their projects, which no screen shows. Projects stay. */
 export async function deletePerson(id: number) {
-  await db.transaction('rw', [db.people, db.projects, db.projectMembers, db.personSkills, db.connections, db.taskMatches, db.asks, db.nudges], async () => {
+  await db.transaction('rw', [db.people, db.projects, db.connections, db.asks, db.nudges, ...skillTables], async () => {
     await db.people.delete(id)
     const projectIds = (await db.projectMembers.where({ personId: id }).toArray()).map((m) => m.projectId)
     await db.projects.where('id').anyOf(projectIds).modify({ rawText: '' })
@@ -117,6 +118,7 @@ export async function deletePerson(id: number) {
     await db.asks.where({ personId: id }).delete()
     await db.asks.filter((a) => a.referralPersonId === id).modify({ referralPersonId: null })
     await db.nudges.filter((n) => n.personIds.includes(id)).delete()
+    await removeUnusedSkills()
   })
 }
 

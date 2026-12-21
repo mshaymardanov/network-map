@@ -46,3 +46,7 @@ Short log: what was decided and why.
 | 2026-12-21 | A phone field with two numbers, an extension or a service code is shown but not tappable | Guessing could call the wrong person |
 | 2026-12-21 | Cards sit at the bottom on narrow screens and on the right from 700 px | The chosen person is never behind their own card |
 | 2026-12-21 | Profile pictures are planned for later (`docs/future-ideas.md`) | User's request |
+| 2026-12-21 | For a task, Claude gets only the task text and the names of skills people have; matching and ranking happen on the device | Less than first planned (no person ids), and results stay up to date when people change |
+| 2026-12-21 | Ranking = skill level, plus 2 for the tie that suits the kind of task, minus 1 for a similar skill; people not seen for a year are listed apart | Simple enough to explain in one sentence on screen |
+| 2026-12-21 | "Second degree" in version 1 = someone you know who can put you back in touch, or who may know someone | The app holds only people the user knows |
+| 2026-12-21 | Skill names nothing uses any more are deleted | They would stay in backups and could be sent to Claude later |

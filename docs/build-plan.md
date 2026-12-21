@@ -1,6 +1,6 @@
 # Build plan: Network Map, version 1
 
-Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 4 done, milestone 5 in progress** · 21 Dec 2026
+Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 6 in progress** · 21 Dec 2026
 
 ## Decisions from the interview
 
@@ -72,7 +72,7 @@ Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad,
 ### 5 · Get help with a task
 - Task in plain words → skills needed → people per skill, ranked by task type (information/opportunities → moderately weak ties; support → strong ties).
 - No match: dormant ties → second-degree → guided "Do you know anyone who…?" → Add a person pre-filled.
-- AI receives only the task plus a compact list of skill labels and person ids. Never contact details.
+- AI receives only the task plus the names of skills. Who has them is worked out on the device, so no names or person ids are sent. Never contact details.
 - *Try it:* "Design and build a mobile app" with sample data.
 
 ### 6 · Focused ask

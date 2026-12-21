@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { AiError, suggestSkills } from '../ai'
-import { getSettings, listPeople, listSkillLabels, localDay, relationshipTypes, sameName, savePerson, type ContactDetail, type Person, type PersonDetails, type RelationshipType } from '../data'
+import { getSettings, listPeople, listUsedSkills, localDay, relationshipTypes, sameName, savePerson, type ContactDetail, type Person, type PersonDetails, type RelationshipType } from '../data'
 import { newSkill, replace, SkillRow } from './SkillRow'
 import { t } from './strings'
 
-/** Adds a person, or changes `details`. */
-export function PersonForm({ details, onSaved, onCancel, setDirty: tellDirty }: { details?: PersonDetails; onSaved: (id: number) => void; onCancel: () => void; setDirty: (dirty: boolean) => void }) {
+/** Adds a person (with `skill` already filled in), or changes `details`. */
+export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDirty }: { details?: PersonDetails; skill?: string; onSaved: (id: number) => void; onCancel: () => void; setDirty: (dirty: boolean) => void }) {
   const [p, setP] = useState<Omit<Person, 'id' | 'supportTypes' | 'careerResources' | 'visibility'>>(() => {
     if (details) { const { id: _, supportTypes: _s, careerResources: _c, visibility: _v, ...rest } = details.person; return rest }
     return { name: '', circle: '', relationshipType: 'other', contactFrequency: 'rarely', lastContact: localDay(), tie: 'weak', contacts: [], notes: '' }
   })
-  const [skills, setSkills] = useState(() => details ? details.skills.map((s) => ({ ...s, on: true })) : [])
+  const [skills, setSkills] = useState(() => details ? details.skills.map((s) => ({ ...s, on: true })) : skill ? [{ ...newSkill(), label: skill }] : [])
   const [knows, setKnows] = useState(details?.knowsByHand ?? [])
   const [people, setPeople] = useState<Awaited<ReturnType<typeof listPeople>>>([])
   const [answer, setAnswer] = useState('')
@@ -31,7 +31,7 @@ export function PersonForm({ details, onSaved, onCancel, setDirty: tellDirty }: 
     const stop = reading.current = new AbortController()
     setBusy('ai'); setProblem('')
     try {
-      const found = await suggestSkills({ apiKey, model }, { text: answer, knownSkills: await listSkillLabels() }, stop.signal)
+      const found = await suggestSkills({ apiKey, model }, { text: answer, knownSkills: await listUsedSkills() }, stop.signal)
       if (stop.signal.aborted) return
       if (!found.length) setProblem(t.person.noSkillsFound)
       setSkills((was) => [...was.filter((s) => s.label.trim()), ...found.filter((f) => !was.some((s) => sameName(s.label, f.label))).map((f) => ({ ...f, on: true }))])

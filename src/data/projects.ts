@@ -84,4 +84,17 @@ export async function listPeople() {
     })
     .sort((a, b) => a.name.localeCompare(b.name))
 }
-export const listSkillLabels = async () => (await db.skills.toArray()).map((s) => s.label)
+
+/** Names of the skills at least one person has. */
+export async function listUsedSkills() {
+  const used = new Set((await db.personSkills.toArray()).map((s) => s.skillId))
+  return (await db.skills.toArray()).filter((s) => used.has(s.id)).map((s) => s.label)
+}
+
+/** Deletes skills nothing points to any more. Call it inside a transaction on `skillTables`. */
+export async function removeUnusedSkills() {
+  const [personSkills, members, tasks, matches, offers, skills] = await Promise.all([db.personSkills.toArray(), db.projectMembers.toArray(), db.tasks.toArray(), db.taskMatches.toArray(), db.offers.toArray(), db.skills.toArray()])
+  const used = new Set([...personSkills, ...matches, ...offers].map((x) => x.skillId).concat(members.flatMap((m) => m.skillIds), tasks.flatMap((x) => [...x.skillIds, ...x.similar.flat()]), skills.flatMap((s) => s.parentId ?? [])))
+  await db.skills.bulkDelete(skills.filter((s) => !used.has(s.id)).map((s) => s.id))
+}
+export const skillTables = [db.skills, db.personSkills, db.projectMembers, db.tasks, db.taskMatches, db.offers]

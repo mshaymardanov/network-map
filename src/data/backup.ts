@@ -1,5 +1,5 @@
 import { readAll, tableNames } from './db'
-import { relationshipTypes, type AllData } from './types'
+import { relationshipTypes, taskKinds, type AllData } from './types'
 
 const VERSION = 1
 type Check = (v: unknown) => boolean
@@ -23,7 +23,7 @@ const shape: { [K in keyof AllData]: { [F in Exclude<keyof AllData[K][number], '
   skills: { label: str, taxonomyRef: str, parentId: orNull(id) },
   personSkills: { personId: id, skillId: id, level: oneOf(1, 2, 3, 4), example: str, confirmedByUser: bool },
   connections: { personA: id, personB: id },
-  tasks: { description: str, date: str, status: oneOf('open', 'done'), skillIds: list(id) },
+  tasks: { description: str, date: str, status: oneOf('open', 'done'), kind: oneOf(...taskKinds), skillIds: list(id), similar: list((v) => list(id)(v) && (v as number[]).length === 2) },
   taskMatches: { taskId: id, skillId: id, personId: orNull(id) },
   asks: { taskId: id, personId: id, message: str, dateSent: str, outcome: oneOf('helped', 'declined', 'no reply', null), thanked: bool, referralPersonId: orNull(id) },
   offers: { skillId: id, description: str },
@@ -34,7 +34,7 @@ const shape: { [K in keyof AllData]: { [F in Exclude<keyof AllData[K][number], '
 const links: [keyof AllData, string, keyof AllData][] = [
   ['projectMembers', 'projectId', 'projects'], ['projectMembers', 'personId', 'people'], ['projectMembers', 'skillIds', 'skills'],
   ['skills', 'parentId', 'skills'], ['personSkills', 'personId', 'people'], ['personSkills', 'skillId', 'skills'],
-  ['connections', 'personA', 'people'], ['connections', 'personB', 'people'], ['tasks', 'skillIds', 'skills'],
+  ['connections', 'personA', 'people'], ['connections', 'personB', 'people'], ['tasks', 'skillIds', 'skills'], ['tasks', 'similar', 'skills'],
   ['taskMatches', 'taskId', 'tasks'], ['taskMatches', 'skillId', 'skills'], ['taskMatches', 'personId', 'people'],
   ['asks', 'taskId', 'tasks'], ['asks', 'personId', 'people'], ['asks', 'referralPersonId', 'people'],
   ['offers', 'skillId', 'skills'], ['nudges', 'personIds', 'people'],
@@ -75,8 +75,8 @@ export function parseBackup(text: string): AllData {
   })) as unknown as AllData
   const ids = Object.fromEntries(tableNames.map((n) => [n, new Set(data[n].map((row) => row.id))]))
   for (const [table, field, target] of links) for (const row of data[table]) {
-    const value = (row as unknown as Record<string, number | number[] | null>)[field]
-    if ([value ?? []].flat().some((v) => !ids[target].has(v))) throw new BackupError('damaged', `${table}.${field}`)
+    const value = (row as unknown as Record<string, number | number[] | number[][] | null>)[field]
+    if ([value ?? []].flat(2).some((v) => !ids[target].has(v))) throw new BackupError('damaged', `${table}.${field}`)
   }
   return data
 }

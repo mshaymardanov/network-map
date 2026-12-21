@@ -3,11 +3,14 @@ import { countData } from '../data'
 import { AddProject } from './AddProject'
 import type { Selected } from './drawMap'
 import { Home } from './Home'
+import { NewTask } from './NewTask'
 import { People } from './People'
 import { PersonForm } from './PersonForm'
 import { Profile } from './Profile'
 import { Settings } from './Settings'
 import { t } from './strings'
+import { TaskPage } from './TaskPage'
+import { Tasks } from './Tasks'
 
 export type Screen = keyof typeof t.screens
 export type Counts = Awaited<ReturnType<typeof countData>>
@@ -15,7 +18,10 @@ export type Counts = Awaited<ReturnType<typeof countData>>
 export function App() {
   const [screen, setScreen] = useState<Screen>('map')
   const [selected, setSelected] = useState<Selected>(null)
-  const [person, setPerson] = useState<{ id: number; from: 'map' | 'people' }>({ id: 0, from: 'map' })
+  const [person, setPerson] = useState<{ id: number; from: 'map' | 'people' | 'task' }>({ id: 0, from: 'map' })
+  const [task, setTask] = useState(0)
+  const [helpFrom, setHelpFrom] = useState<'map' | 'tasks'>('map')
+  const [skill, setSkill] = useState('') // set when a person is added from a task that needs this skill
   const [counts, setCounts] = useState<Counts>({ people: 0, projects: 0, skills: 0, empty: true })
   const [message, setMessage] = useState('')
   const refresh = async () => setCounts(await countData())
@@ -30,7 +36,7 @@ export function App() {
     dirty.current = false
     setMessage(note); setScreen(next)
   }
-  const openPerson = (id: number, from: 'map' | 'people') => { setPerson({ id, from }); setSelected({ person: id }); go('person') }
+  const openPerson = (id: number, from: typeof person.from) => { setPerson({ id, from }); setSelected({ person: id }); go('person') }
   useEffect(() => { window.scrollTo(0, 0) }, [screen])
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault() }
@@ -38,19 +44,22 @@ export function App() {
     return () => removeEventListener('beforeunload', warn)
   }, [])
 
-  if (screen === 'map') return <Home saved={counts.people} selected={selected} select={setSelected} go={go} openPerson={(id) => openPerson(id, 'map')} />
-  const back = screen === 'person' ? person.from : screen === 'addPerson' ? 'people' : 'map'
-  const saved = (id: number) => { dirty.current = false; openPerson(id, 'people') }
+  if (screen === 'map') return <Home saved={counts.people} selected={selected} select={setSelected} go={(next) => { setHelpFrom('map'); go(next) }} openPerson={(id) => openPerson(id, 'map')} />
+  const back = screen === 'person' ? person.from : screen === 'addPerson' ? (skill ? 'task' : 'people') : screen === 'task' ? 'tasks' : screen === 'newTask' ? helpFrom : 'map'
+  const openTask = (id: number) => { setTask(id); go('task') }
+  const saved = (id: number) => { dirty.current = false; if (skill) go('task', t.task.added); else openPerson(id, 'people') }
   return (
     <main class="page">
       <button type="button" class="pill" onClick={() => go(back)}><span aria-hidden="true">‹ </span>{t.screens[back]}</button>
       {screen !== 'person' && <h1>{t.screens[screen]}</h1>}
       {screen === 'settings' && <Settings counts={counts} refresh={refresh} />}
-      {screen === 'people' && <People message={message} openPerson={(id) => openPerson(id, 'people')} onAdd={() => go('addPerson')} />}
+      {screen === 'people' && <People message={message} openPerson={(id) => openPerson(id, 'people')} onAdd={() => { setSkill(''); go('addPerson') }} />}
       {screen === 'person' && <Profile id={person.id} setDirty={setDirty} openPerson={(id) => openPerson(id, person.from)}
         onDeleted={() => { dirty.current = false; setSelected(null); refresh().catch(() => {}); go(person.from, t.person.deleted) }} />}
-      {screen === 'addPerson' && <PersonForm setDirty={setDirty} onSaved={(id) => { refresh().catch(() => {}); saved(id) }} onCancel={() => go('people')} />}
-      {screen === 'tasks' && <p class="soft">{t.placeholder.tasks}</p>}
+      {screen === 'addPerson' && <PersonForm skill={skill} setDirty={setDirty} onSaved={(id) => { refresh().catch(() => {}); saved(id) }} onCancel={() => go(back)} />}
+      {screen === 'tasks' && <Tasks message={message} openTask={openTask} onNew={() => { setHelpFrom('tasks'); go('newTask') }} />}
+      {screen === 'newTask' && <NewTask setDirty={setDirty} onSettings={() => go('settings')} onSaved={(id) => { dirty.current = false; refresh().catch(() => {}); openTask(id) }} />}
+      {screen === 'task' && <TaskPage id={task} message={message} openPerson={(id) => openPerson(id, 'task')} addPerson={(s) => { setSkill(s); go('addPerson') }} onDeleted={() => go('tasks', t.task.deleted)} />}
       {screen === 'add' && <AddProject setDirty={setDirty} onSettings={() => go('settings')}
         onSaved={(n) => { dirty.current = false; refresh().catch(() => {}); go('people', t.add.saved(n)) }} />}
     </main>

@@ -34,7 +34,11 @@ export interface ProjectMember { id: number; projectId: number; personId: number
 export interface Skill { id: number; label: string; taxonomyRef: string; parentId: number | null }
 export interface PersonSkill { id: number; personId: number; skillId: number; level: 1 | 2 | 3 | 4; example: string; confirmedByUser: boolean }
 export interface Connection { id: number; personA: number; personB: number }
-export interface Task { id: number; description: string; date: string; status: 'open' | 'done'; skillIds: number[] }
+/** Decides whose help comes first: information = people you know less well, support = people close to you, practical = the most skilled. */
+export const taskKinds = ['practical', 'information', 'support'] as const
+export type TaskKind = (typeof taskKinds)[number]
+/** `similar` holds pairs: a needed skill, and another skill that would also do. */
+export interface Task { id: number; description: string; date: string; status: 'open' | 'done'; kind: TaskKind; skillIds: number[]; similar: [number, number][] }
 export interface TaskMatch { id: number; taskId: number; skillId: number; personId: number | null }
 export interface Ask { id: number; taskId: number; personId: number; message: string; dateSent: string; outcome: 'helped' | 'declined' | 'no reply' | null; thanked: boolean; referralPersonId: number | null }
 export interface Offer { id: number; skillId: number; description: string }

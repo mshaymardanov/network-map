@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { AiError, readProject, removeContacts, suggestSkills } from '../../src/ai'
+import { AiError, readProject, removeContacts, splitTask, suggestSkills } from '../../src/ai'
 import { buildRequest, schema, toDrafts } from '../../src/ai/readProject'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -82,4 +82,15 @@ test('suggested skills: contact details are never sent, odd answers become an em
   expect(String(f.mock.calls[0][1].body)).not.toMatch(/ana@example|bo@example/)
   fakeFetch(200, sse('end_turn', 'null'))
   expect(await suggestSkills(settings, { text: 'x', knownSkills: [] })).toEqual([])
+})
+
+test('splitting a task sends the task and skill names only, and trusts only known labels', async () => {
+  const f = fakeFetch(200, sse('end_turn', JSON.stringify({ kind: 'information', skills: [{ label: 'budgeting', similar: ['bookkeeping', 'Made up', 'Budgeting'] }, { label: 'Budgeting', similar: [] }, { label: '', similar: [] }, { label: 'Diving', similar: 'x' }] })))
+  expect(await splitTask(settings, { text: 'Plan the money, call +358 40 123 4567', knownSkills: ['Budgeting', 'Bookkeeping', 'bo@example.com'] }))
+    .toEqual({ kind: 'information', needs: [{ label: 'Budgeting', similar: ['Bookkeeping'] }, { label: 'Diving', similar: [] }] })
+  const body = String(f.mock.calls[0][1].body)
+  expect(body).toContain('Plan the money')
+  expect(body).not.toMatch(/123 4567|bo@example/)
+  fakeFetch(200, sse('end_turn', 'null'))
+  expect(await splitTask(settings, { text: 'x', knownSkills: [] })).toEqual({ kind: 'practical', needs: [] })
 })

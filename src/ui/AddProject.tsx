@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { AiError, MAX_TEXT, PdfError, readPdf, readProject, removeContacts } from '../ai'
-import { getSettings, listPeople, listSkillLabels, relationshipTypes, sameName, saveProjects, type PersonDraft, type ProjectDraft, type RelationshipType, type SkillDraft } from '../data'
+import { getSettings, listPeople, listUsedSkills, relationshipTypes, sameName, saveProjects, type PersonDraft, type ProjectDraft, type RelationshipType, type SkillDraft } from '../data'
 import { newSkill, replace, SkillRow, type Ticked } from './SkillRow'
 import { t } from './strings'
 
@@ -42,7 +42,7 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
     const stop = reading.current = new AbortController()
     setBusy('ai'); setProblem('')
     try {
-      const found = await readProject({ apiKey, model }, { text, knownSkills: await listSkillLabels(), sendContacts }, stop.signal)
+      const found = await readProject({ apiKey, model }, { text, knownSkills: await listUsedSkills(), sendContacts }, stop.signal)
       if (stop.signal.aborted) return
       if (!found.length) setProblem(t.add.nothingFound)
       else setRows(found.map((p) => ({ ...p, on: true, source, rawText: text, people: p.people.map((x, n) => {

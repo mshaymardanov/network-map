@@ -13,6 +13,7 @@ test('add, change and read a person', async () => {
 
   await savePerson(ana, edit({ skills: [{ label: 'Singing', level: 3, example: 'Choir' }], knowsByHand: [] }))
   expect(await getPerson(ana)).toMatchObject({ skills: [{ label: 'Singing', level: 3, example: 'Choir' }], knows: [], person: { contacts: [] } })
+  expect((await db.skills.toArray()).map((s) => s.label)).toEqual(['Singing']) // unused names do not stay behind
   await savePerson(ana, edit({ skills: [{ label: 'Singing', level: 3, example: 'Choir' }] })) // nothing changed is not an error
   await expect(savePerson(12345, edit({ skills: [{ label: 'Ghost', level: 1, example: '' }] }))).rejects.toThrow()
   expect(await db.skills.filter((s) => s.label === 'Ghost').count()).toBe(0)
@@ -20,7 +21,7 @@ test('add, change and read a person', async () => {
 
 test('deleting a person leaves a backup that can be restored', async () => {
   const data = sampleData()
-  data.tasks.push({ id: 1, description: 'x', date: '2026-01-01', status: 'open', skillIds: [1] })
+  data.tasks.push({ id: 1, description: 'x', date: '2026-01-01', status: 'open', kind: 'practical', skillIds: [1], similar: [[1, 2]] })
   data.taskMatches.push({ id: 1, taskId: 1, skillId: 1, personId: 1 })
   data.asks.push({ id: 1, taskId: 1, personId: 1, message: '', dateSent: '', outcome: null, thanked: false, referralPersonId: null }, { id: 2, taskId: 1, personId: 2, message: '', dateSent: '', outcome: null, thanked: false, referralPersonId: 1 })
   data.nudges.push({ id: 1, type: 'introduce', personIds: [1, 2], reason: '', dateShown: '', actedOn: false })

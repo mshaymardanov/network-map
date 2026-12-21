@@ -1,0 +1,74 @@
+import { useEffect, useState } from 'preact/hooks'
+import { deleteTask, getTask, updateTask, type Match, type Person, type TaskDetails } from '../data'
+import { Face } from './face'
+import { KindSelect } from './NewTask'
+import { t } from './strings'
+
+const SHOWN = 4 // people per skill before "Show more"
+
+export function TaskPage({ id, message, openPerson, addPerson, onDeleted }: { id: number; message: string; openPerson: (id: number) => void; addPerson: (skill: string) => void; onDeleted: () => void }) {
+  const [details, setDetails] = useState<TaskDetails | 'gone' | 'failed'>()
+  const [all, setAll] = useState<number[]>([]) // skills whose whole list is open
+  const load = () => getTask(id).then((d) => setDetails(d ?? 'gone'), () => setDetails('failed'))
+  useEffect(() => { load() }, [id])
+  if (!details) return null
+  if (details === 'gone' || details === 'failed') return <p role="alert">{details === 'gone' ? t.task.gone : t.loadFailed}</p>
+
+  const { task, needs } = details
+  const update = async (part: Parameters<typeof updateTask>[1]) => { try { await updateTask(id, part) } catch { alert(t.data.failed) } await load() }
+  const row = (p: Person, lines: (string | null | false)[]) => (
+    <li key={p.id}>
+      <button type="button" onClick={() => openPerson(p.id)}>
+        <Face name={p.name} type={p.relationshipType} />
+        <span><strong>{p.name}</strong>{lines.filter(Boolean).map((l, i) => <span class={i ? 'soft' : ''} key={i}>{l}</span>)}</span>
+      </button>
+    </li>
+  )
+  const match = (m: Match) => row(m.person, [
+    m.via ? t.task.similar(m.via, t.levels[m.level]) : t.levels[m.level],
+    m.example,
+    m.project && t.task.from(m.project),
+    [t.tie[m.person.tie], m.person.lastContact ? t.person.last(m.person.lastContact) : t.person.lastUnknown].join(' · '),
+    m.introducer && t.task.introduce(m.introducer.name),
+  ])
+  return (
+    <>
+      {message && <p role="status" class="message">{message}</p>}
+      <section class="leaf">
+        <p class="tasktext">{task.description}</p>
+        <KindSelect kind={task.kind} change={(kind) => update({ kind })} />
+      </section>
+      {needs.map((n) => {
+        const open = all.includes(n.skillId), first = (list: Match[]) => (open ? list : list.slice(0, SHOWN))
+        // People not seen for a year come forward only when nobody else fits; otherwise they wait behind "Show more".
+        const some = first(n.matches), dormant = open || !n.matches.length ? first(n.dormant) : []
+        const hidden = n.matches.length + n.dormant.length - some.length - dormant.length
+        return (
+          <section class="leaf" key={n.skillId} aria-label={n.label}>
+            <h2>{n.label}</h2>
+            {!!n.matches.length && <ul class="people">{some.map(match)}</ul>}
+            {!!dormant.length && <>
+              <h3>{t.task.dormant}</h3>
+              {!n.matches.length && <p class="soft">{t.task.dormantNote}</p>}
+              <ul class="people">{dormant.map(match)}</ul>
+            </>}
+            {hidden > 0 && <button type="button" class="quiet" onClick={() => setAll([...all, n.skillId])}>{t.task.more(hidden)}</button>}
+            {!n.matches.length && !n.dormant.length && <p>{t.task.nobody}</p>}
+            {!!n.mayKnow.length && <><h3>{t.task.mayKnow}</h3><p class="soft">{t.task.mayKnowNote}</p><ul class="people">{n.mayKnow.map((p) => row(p, [[p.circle, t.tie[p.tie]].filter(Boolean).join(' · ')]))}</ul></>}
+            {!n.matches.length && <>
+              <h3>{t.task.doYouKnow(n.label)}</h3>
+              <button type="button" class="pill" onClick={() => addPerson(n.label)}>{t.task.yesAdd}</button>
+            </>}
+          </section>
+        )
+      })}
+      <div class="buttons">
+        <button type="button" class="pill" onClick={() => update({ status: task.status === 'open' ? 'done' : 'open' })}>{task.status === 'open' ? t.task.markDone : t.task.reopen}</button>
+        <button type="button" class="pill danger" onClick={async () => {
+          if (!confirm(t.task.confirmDelete)) return
+          try { await deleteTask(id); onDeleted() } catch { alert(t.data.failed) }
+        }}>{t.task.delete}</button>
+      </div>
+    </>
+  )
+}

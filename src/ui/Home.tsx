@@ -122,7 +122,7 @@ export function Home({ saved, selected, select, go, openPerson }: { saved: numbe
       {!open && !chosen && !remind && (
         <div class="actions">
           <button type="button" class="pill main" onClick={() => go('add')}>{t.actions.addProject}</button>
-          <button type="button" class="pill" onClick={() => alert(t.comingSoon)}>{t.actions.getHelp}</button>
+          <button type="button" class="pill" onClick={() => go('newTask')}>{t.actions.getHelp}</button>
         </div>
       )}
     </main>

@@ -54,7 +54,7 @@ test('new people and projects are private, new skills unconfirmed', async () => 
 })
 
 test('sample data never replaces existing data, even a single task', async () => {
-  await db.tasks.add({ description: 'x', date: '', status: 'open', skillIds: [] })
+  await db.tasks.add({ description: 'x', date: '', status: 'open', kind: 'practical', skillIds: [], similar: [] })
   expect(await fillIfEmpty(sampleData())).toBe(false)
   expect(await db.people.count()).toBe(0)
   expect(await db.tasks.count()).toBe(1)
