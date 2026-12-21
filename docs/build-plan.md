@@ -1,6 +1,6 @@
 # Build plan: Network Map, version 1
 
-Status: **approved, milestone 1 in progress** · 21 Dec 2026
+Status: **approved, milestone 1 done, design accepted, milestone 2 built, waiting for OK** · 21 Dec 2026
 
 ## Decisions from the interview
 
@@ -19,6 +19,11 @@ Status: **approved, milestone 1 in progress** · 21 Dec 2026
 | Check-back | Shown inside the app on next open, one week after an ask. No push notifications. |
 | Backup | One plain JSON file. Never includes the API key. Password option later. |
 | Language | English only. All interface text lives in `src/ui/strings.ts` so Finnish can be added later. |
+| Home screen | The map fills the whole screen. Only small floating buttons on top: "Add a project", "Get help with a task", colour legend, menu. The menu holds Tasks, People and Settings (replaces the bottom tabs). |
+| Light and dark | Follows the device by default, manual switch in Settings. White background in light mode. |
+| Relationship type | New Person field `relationshipType`: work / family / friends / community / other. Sets the colour on the map; line thickness still shows tie strength. Type and colours can be changed by the user. |
+| Design | Accepted 21 Dec 2026: `public/design-options.html`. Inter (bundled), gradient background, glowing people with initials, soft shadows, gentle movement. Notebook feel only in small details. |
+| Contact details | Optional on each person: phone, email, LinkedIn or other links (`contacts` on Person, several allowed). Shown and editable on the profile, each one tappable. Stay on the device and in the backup file; never sent to the AI unless the user chooses to. |
 | Left out of v1 | In-app mic, "something you could offer back", showing kinds of help / career resources (stored only), "go back to 2024?" prompts, LinkedIn import, nudges, introductions, offers, give-and-take. All listed in `future-ideas.md`; the data model keeps room for them. |
 | Team | Six subagents in `.claude/agents/` (architect, data-layer, ai-layer, ui-layer, tester, privacy-reviewer). Work is split only when tasks are truly independent; the lead integrates and tests the core loop. Tester and privacy-reviewer check every milestone. |
 
@@ -39,37 +44,40 @@ Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad,
 
 ### 1 · Skeleton and design choice
 - CLAUDE.md, `.claude/settings.json`, the six agent files, `docs/decisions.md`, `docs/future-ideas.md`, `.gitignore` (exports, backups, `.env`, data dumps).
-- Git repo, empty PWA with the three bottom tabs, deploy to GitHub Pages via GitHub Actions.
-- **2–3 notebook-style design options** (fonts, colours, one sample map screen each) as a single page to compare. You pick one before any real screens are built.
+- Git repo, empty PWA (its three bottom tabs are replaced by the full-screen map and menu), deploy to GitHub Pages via GitHub Actions.
+- **Design preview** from the user's own design direction, as one working preview (`public/design-options.html`): full-screen draggable map, light and dark. **Accepted.**
 - *Try it:* open the Pages URL on iPhone/iPad → Share → Add to Home Screen → opens full-screen, works offline.
 
 ### 2 · Data layer, backup and restore
-- Full data model from the spec (all 11 entities, `visibility` default private, `confirmedByUser` default no).
+- Full data model from the spec (all 11 entities, plus `relationshipType` and `contacts` on Person, `visibility` default private, `confirmedByUser` default no).
 - Export everything to one file, restore from it (with a "this replaces your data" confirmation), backup reminder.
 - Made-up sample data (about 60 people, so the cluster view can be tested).
-- Settings screen: API key (stored only on the device), model switch.
+- Settings screen: API key (stored only on the device), model switch, light/dark switch, relationship colours.
 - *Try it:* load sample data, export, clear, restore, check that everything is back.
 
 ### 3 · Add a project
 - Paste first, then PDF upload. The AI pulls out project, dates, people, roles and skills. Confirm screen where you tick or fix each item.
+- Phone numbers, email addresses and links found in the text are taken out before it is sent, unless the user ticks "send contact details too". The user sees this next to the button.
 - Notice next to "Read this project": what is sent and where.
 - Works without a key: manual entry, plus a note on how to add a key.
 - *Try it:* paste a made-up project summary, confirm, see people appear in the People tab.
 
 ### 4 · Map, profile, add a person
-- Map home: you in the centre, thick solid / thin dashed lines, grey who-knows-whom lines, circles, clusters above ~50 people, bridge person highlighted.
+- Map home, full screen: drag, zoom, tap a person to highlight their links and fade the rest; node size by how connected someone is, colour by relationship type, legend. You in the centre, thick solid / thin dashed lines, grey who-knows-whom lines, circles, clusters above ~50 people, bridge person highlighted.
 - Preview card → full profile (skills 1–4 with example, projects together, dormant flag, visibility).
+- Contact details on the profile: add, edit, remove. Tapping one opens the phone, email or link (only `tel:`, `mailto:` and `http(s):` addresses are ever opened).
 - Add a person: "What do people come to them for?" → suggested skills to confirm.
 - *Try it:* with sample data, tap a circle, a person, the bridge.
 
 ### 5 · Get help with a task
 - Task in plain words → skills needed → people per skill, ranked by task type (information/opportunities → moderately weak ties; support → strong ties).
 - No match: dormant ties → second-degree → guided "Do you know anyone who…?" → Add a person pre-filled.
-- AI receives only the task plus a compact list of skill labels and person ids.
+- AI receives only the task plus a compact list of skill labels and person ids. Never contact details.
 - *Try it:* "Design and build a mobile app" with sample data.
 
 ### 6 · Focused ask
 - One ask per person: their part, time estimate, tie chips, "why you thought of them", editable draft ending with the referral ask, tone buttons, "People say yes more often than we expect."
+- Start small: asking can feel scary, so the first asks the app suggests are small ones, like asking for advice rather than a big favour. Bigger asks come later, once the user has a few good experiences (asks marked "helped" in the check-back).
 - Copy, log the ask, in-app check-back after a week (helped? thanked? update skill level?).
 - *Try it:* draft, change tone, copy into Notes; set the device date forward to see the check-back.
 
@@ -79,6 +87,7 @@ Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad,
 
 ### 8 · Full test and release
 - Core loop end to end on iPhone, iPad and MacBook (pinned and in the browser).
+- Check that no AI request contains contact details unless the user chose it.
 - Final privacy review: network calls go only to the Claude API, no key in any export, no user data in Git, no tracking.
 - Deploy, tag `v1.0`.
 

@@ -1,0 +1,82 @@
+import { readAll, tableNames } from './db'
+import { relationshipTypes, type AllData } from './types'
+
+const VERSION = 1
+type Check = (v: unknown) => boolean
+const str: Check = (v) => typeof v === 'string'
+const bool: Check = (v) => typeof v === 'boolean'
+const id: Check = (v) => Number.isInteger(v) && (v as number) > 0
+const list = (c: Check): Check => (v) => Array.isArray(v) && v.every(c)
+const oneOf = (...o: readonly unknown[]): Check => (v) => o.includes(v)
+const orNull = (c: Check): Check => (v) => v === null || c(v)
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const contact: Check = (v) => isObject(v) && oneOf('phone', 'email', 'link')(v.kind) && str(v.value) && (v.label === undefined || str(v.label))
+const visibility = oneOf('private', 'public')
+
+const shape: { [K in keyof AllData]: { [F in Exclude<keyof AllData[K][number], 'id'>]: Check } } = {
+  people: {
+    name: str, circle: str, relationshipType: oneOf(...relationshipTypes), contactFrequency: oneOf('weekly', 'monthly', 'yearly', 'rarely'),
+    lastContact: str, tie: oneOf('strong', 'weak'), contacts: list(contact), supportTypes: list(str), careerResources: list(str), notes: str, visibility,
+  },
+  projects: { name: str, description: str, start: str, end: str, source: oneOf('spoken', 'pasted', 'uploaded', 'linkedin', 'typed'), rawText: str, visibility },
+  projectMembers: { projectId: id, personId: id, role: str, skillIds: list(id), example: str, confirmedByUser: bool },
+  skills: { label: str, taxonomyRef: str, parentId: orNull(id) },
+  personSkills: { personId: id, skillId: id, level: oneOf(1, 2, 3, 4), example: str, confirmedByUser: bool },
+  connections: { personA: id, personB: id },
+  tasks: { description: str, date: str, status: oneOf('open', 'done'), skillIds: list(id) },
+  taskMatches: { taskId: id, skillId: id, personId: orNull(id) },
+  asks: { taskId: id, personId: id, message: str, dateSent: str, outcome: oneOf('helped', 'declined', 'no reply', null), thanked: bool, referralPersonId: orNull(id) },
+  offers: { skillId: id, description: str },
+  nudges: { type: oneOf('reconnect', 'introduce'), personIds: list(id), reason: str, dateShown: str, actedOn: bool },
+}
+
+// Which fields point at records in another table.
+const links: [keyof AllData, string, keyof AllData][] = [
+  ['projectMembers', 'projectId', 'projects'], ['projectMembers', 'personId', 'people'], ['projectMembers', 'skillIds', 'skills'],
+  ['skills', 'parentId', 'skills'], ['personSkills', 'personId', 'people'], ['personSkills', 'skillId', 'skills'],
+  ['connections', 'personA', 'people'], ['connections', 'personB', 'people'], ['tasks', 'skillIds', 'skills'],
+  ['taskMatches', 'taskId', 'tasks'], ['taskMatches', 'skillId', 'skills'], ['taskMatches', 'personId', 'people'],
+  ['asks', 'taskId', 'tasks'], ['asks', 'personId', 'people'], ['asks', 'referralPersonId', 'people'],
+  ['offers', 'skillId', 'skills'], ['nudges', 'personIds', 'people'],
+]
+
+// Only the database is read here. Settings and the API key live elsewhere and never reach this file.
+export async function createBackup(now = new Date()): Promise<File> {
+  const text = JSON.stringify({ app: 'network-map', version: VERSION, exportedAt: now.toISOString(), data: await readAll() })
+  return new File([text], `network-map-backup-${now.toISOString().slice(0, 10)}.json`, { type: 'application/json' })
+}
+
+export type BackupProblem = 'not-a-backup' | 'newer-version' | 'damaged'
+export class BackupError extends Error {
+  constructor(public problem: BackupProblem, detail = '') { super(`${problem} ${detail}`.trim()) }
+}
+
+/** Checks the whole file before anything is replaced. Fields the app doesn't know are dropped. */
+export function parseBackup(text: string): AllData {
+  let file: unknown
+  try { file = JSON.parse(text) } catch { throw new BackupError('not-a-backup') }
+  if (!isObject(file) || file.app !== 'network-map' || typeof file.version !== 'number' || !isObject(file.data)) throw new BackupError('not-a-backup')
+  if (file.version > VERSION) throw new BackupError('newer-version')
+  const source = file.data
+  const data = Object.fromEntries(tableNames.map((table) => {
+    const rows = source[table]
+    if (!Array.isArray(rows)) throw new BackupError('damaged', table)
+    const seen = new Set<unknown>()
+    return [table, rows.map((row) => {
+      if (!isObject(row) || !id(row.id) || seen.has(row.id)) throw new BackupError('damaged', table)
+      seen.add(row.id)
+      const clean: Record<string, unknown> = { id: row.id }
+      for (const [field, ok] of Object.entries(shape[table]) as [string, Check][]) {
+        if (!ok(row[field])) throw new BackupError('damaged', `${table}.${field}`)
+        clean[field] = row[field]
+      }
+      return clean
+    })]
+  })) as unknown as AllData
+  const ids = Object.fromEntries(tableNames.map((n) => [n, new Set(data[n].map((row) => row.id))]))
+  for (const [table, field, target] of links) for (const row of data[table]) {
+    const value = (row as unknown as Record<string, number | number[] | null>)[field]
+    if ([value ?? []].flat().some((v) => !ids[target].has(v))) throw new BackupError('damaged', `${table}.${field}`)
+  }
+  return data
+}

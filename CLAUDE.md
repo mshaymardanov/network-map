@@ -31,6 +31,7 @@ Every feature must serve this loop. Anything else goes to `docs/future-ideas.md`
 - All data stays on the device. The only network request the app makes is to `api.anthropic.com`, and only when the user presses an explicit AI button.
 - Each AI button has a short notice next to it: this text is sent to Claude (Anthropic) to be read; everything else stays on the device.
 - Send only the text a step needs (task matching: task + skill labels + person ids, never full profiles or notes).
+- Contact details (phone, email, links) are never sent to the AI unless the user chooses to.
 - Every Person and Project has `visibility`, default `private`. AI suggestions are stored with `confirmedByUser: false` until confirmed.
 - No analytics, trackers, CDNs or external fonts.
 - Sample and test data are made up. No real names, contacts, project texts, exports or keys in Git.
@@ -39,6 +40,7 @@ Every feature must serve this loop. Anything else goes to `docs/future-ideas.md`
 
 - `npm run dev`: local server, also reachable from the phone on the same Wi-Fi (the URL is shown in the output, path `/network-map/`).
 - `npm test`: unit tests.
+- `npm run test:e2e`: Playwright flows on Mac, iPhone and iPad sizes (first time: `npx playwright install webkit`).
 - `npm run build`: type-check and build to `dist/`.
 - Deploy: push to `main`; GitHub Actions builds and publishes to https://mshaymardanov.github.io/network-map/
 - Icons: `python3 scripts/make-icons.py public`.

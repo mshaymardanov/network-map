@@ -1,0 +1,55 @@
+// Data model. "Dormant" is worked out from lastContact, never stored.
+export const relationshipTypes = ['work', 'family', 'friends', 'community', 'other'] as const
+export type RelationshipType = (typeof relationshipTypes)[number]
+export type Visibility = 'private' | 'public'
+
+/** Phone, email or link. Stays on the device: never put this in an AI request unless the user chose to. */
+export interface ContactDetail { kind: 'phone' | 'email' | 'link'; value: string; label?: string }
+
+export interface Person {
+  id: number
+  name: string
+  circle: string
+  relationshipType: RelationshipType
+  contactFrequency: 'weekly' | 'monthly' | 'yearly' | 'rarely'
+  lastContact: string // YYYY-MM-DD, or '' if unknown
+  tie: 'strong' | 'weak'
+  contacts: ContactDetail[]
+  supportTypes: string[]
+  careerResources: string[]
+  notes: string
+  visibility: Visibility
+}
+export interface Project {
+  id: number
+  name: string
+  description: string
+  start: string
+  end: string
+  source: 'spoken' | 'pasted' | 'uploaded' | 'linkedin' | 'typed'
+  rawText: string
+  visibility: Visibility
+}
+export interface ProjectMember { id: number; projectId: number; personId: number; role: string; skillIds: number[]; example: string; confirmedByUser: boolean }
+export interface Skill { id: number; label: string; taxonomyRef: string; parentId: number | null }
+export interface PersonSkill { id: number; personId: number; skillId: number; level: 1 | 2 | 3 | 4; example: string; confirmedByUser: boolean }
+export interface Connection { id: number; personA: number; personB: number }
+export interface Task { id: number; description: string; date: string; status: 'open' | 'done'; skillIds: number[] }
+export interface TaskMatch { id: number; taskId: number; skillId: number; personId: number | null }
+export interface Ask { id: number; taskId: number; personId: number; message: string; dateSent: string; outcome: 'helped' | 'declined' | 'no reply' | null; thanked: boolean; referralPersonId: number | null }
+export interface Offer { id: number; skillId: number; description: string }
+export interface Nudge { id: number; type: 'reconnect' | 'introduce'; personIds: number[]; reason: string; dateShown: string; actedOn: boolean }
+
+export interface AllData {
+  people: Person[]
+  projects: Project[]
+  projectMembers: ProjectMember[]
+  skills: Skill[]
+  personSkills: PersonSkill[]
+  connections: Connection[]
+  tasks: Task[]
+  taskMatches: TaskMatch[]
+  asks: Ask[]
+  offers: Offer[]
+  nudges: Nudge[]
+}

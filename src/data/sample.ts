@@ -1,0 +1,53 @@
+import { emptyData } from './db'
+import type { AllData, RelationshipType } from './types'
+
+// Everyone here is made up. 60 people, so the map has to group them into circles.
+const circles: [string, RelationshipType, string][] = [
+  ['Old office', 'work', 'Lena Berg,Ben Okafor,Anna Lund,Clara Voss,Oskar Nym,Mira Sand,Tom Hale,Priya Dell,Jon Frost,Ada Quill'],
+  ['Harbour project', 'work', 'Dina Marsh,Emil Roth,Farah Bell,Jonas Wick,Sana Pohl,Viktor Ames,Lou Tarn,Ines Vale,Rafi Stone'],
+  ['Design course', 'work', 'Nora Finch,Hugo Lark,Tess Moor,Yan Birch,Elif Crane,Paul Reed,Suvi Glen,Omar Pike'],
+  ['Family', 'family', 'Rosa Hill,Leo Hill,Nina Hill,Max Hill,Eva Hill,Karl Hill'],
+  ['School friends', 'friends', 'Maya Snow,Theo Park,Zoe Lane,Felix Dorn,Iris Webb,Sam Holt,Lily Marsh,Abe Stern'],
+  ['Climbing club', 'community', 'Gus Thorn,Hana Ridge,Ivo Cliff,Petra Moss,Kai Slate,Yusra Fern,Bo Heath'],
+  ['Choir', 'community', 'Olga Reeve,Milo Harp,Vera Chime,Stan Low,Judy Alt,Remy Bass'],
+  ['Around town', 'other', 'Marta Lock,Sven Mill,Dora Well,Hal Gate,Pia Brook,Ned Forge'],
+]
+const skills = ['Planning events', 'Budgeting', 'Mobile app design', 'Testing apps with users', 'Writing grant applications', 'Photography', 'Web development', 'Negotiating contracts', 'Running workshops', 'Translating', 'Bookkeeping', 'Carpentry']
+const projects: [string, string, string, number][] = [ // name, start, end, circle
+  ['Spring open day', '2026-03-02', '2026-05-15', 0],
+  ['Harbour app pilot', '2026-01-10', '2026-09-30', 1],
+  ['Course final show', '2025-02-01', '2025-05-20', 2],
+  ['Climbing wall repair', '2025-06-01', '2025-08-10', 5],
+  ['Winter concert', '2024-10-01', '2024-12-18', 6],
+]
+
+export function sampleData(now = new Date()): AllData {
+  const d = emptyData()
+  const daysAgo = (n: number) => new Date(now.getTime() - n * 864e5).toISOString().slice(0, 10)
+  skills.forEach((label, i) => d.skills.push({ id: i + 1, label, taxonomyRef: '', parentId: null }))
+  const members = circles.map(([circle, relationshipType, names]) => names.split(',').map((name, i) => {
+    const id = d.people.length + 1
+    const tie = i < 3 ? 'strong' : 'weak'
+    d.people.push({
+      id, name, circle, relationshipType, tie,
+      contactFrequency: i < 2 ? 'weekly' : i < 4 ? 'monthly' : i < 6 ? 'yearly' : 'rarely',
+      lastContact: daysAgo(i === 2 ? 500 : 5 + i * 60), // the third person in each circle is a dormant tie
+      contacts: i ? [] : [{ kind: 'phone', value: '+358 00 000 0000' }, { kind: 'email', value: `${name.split(' ')[0].toLowerCase()}@example.com` }, { kind: 'link', value: 'https://example.com', label: 'LinkedIn' }],
+      supportTypes: [], careerResources: [], notes: '', visibility: 'private',
+    })
+    const skillId = (id * 5) % skills.length + 1
+    d.personSkills.push({ id, personId: id, skillId, level: ((id % 4) + 1) as 1 | 2 | 3 | 4, example: `Known for ${skills[skillId - 1].toLowerCase()}`, confirmedByUser: true })
+    return id
+  }))
+  const connect = (personA: number, personB: number) => d.connections.push({ id: d.connections.length + 1, personA, personB })
+  for (const m of members) m.forEach((id, i) => { if (i) connect(m[0], id); if (i > 1 && i % 2) connect(m[i - 1], id) })
+  for (const other of members[1].slice(0, 3)) connect(members[0][0], other) // Lena links two circles
+  projects.forEach(([name, start, end, c], p) => {
+    d.projects.push({ id: p + 1, name, description: '', start, end, source: 'typed', rawText: '', visibility: 'private' })
+    members[c].slice(0, 5).forEach((personId, i) => {
+      const skillId = d.personSkills[personId - 1].skillId
+      d.projectMembers.push({ id: d.projectMembers.length + 1, projectId: p + 1, personId, role: i ? 'Team member' : 'Lead', skillIds: [skillId], example: `${skills[skillId - 1]} for ${name}`, confirmedByUser: true })
+    })
+  })
+  return d
+}

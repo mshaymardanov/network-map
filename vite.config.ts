@@ -16,15 +16,15 @@ export default defineConfig({
         start_url: '/network-map/',
         scope: '/network-map/',
         display: 'standalone',
-        background_color: '#f6efe0',
-        theme_color: '#f6efe0',
+        background_color: '#eef2fb',
+        theme_color: '#eef2fb',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,png,svg}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,woff2}'], globIgnores: ['design-options.html'] },
     }),
   ],
 })

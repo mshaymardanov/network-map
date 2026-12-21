@@ -21,3 +21,15 @@ Short log: what was decided and why.
 | 2026-12-21 | PWA icon drawn by a stdlib Python script | No image tool dependency; redrawn after the design choice |
 | 2026-12-21 | `*.json` git-ignored except config files | Exports and data dumps can never be committed by accident |
 | 2026-12-21 | Spec and brief stay off GitHub (git-ignored, local only) | They hold private notes; the repo is public |
+| 2026-12-21 | First three design options rejected as too plain; two new ones made from the user's direction | Map should be the whole home screen, in the spirit of Kumu and Obsidian's graph view |
+| 2026-12-21 | Map fills the home screen, floating buttons only; Tasks, People and Settings move to a menu | Keeps all focus on the map |
+| 2026-12-21 | Person gets `relationshipType` (work, family, friends, community, other); colour = type, thickness = tie strength | A work colleague can still be a strong tie |
+| 2026-12-21 | Relationship colours are separate sets for light and dark, checked for colour-blind readers | One set does not work on both backgrounds; user can still change them |
+| 2026-12-21 | One design direction: Inter everywhere, gradient background, glowing nodes with initials, soft shadows, gentle movement | Earlier options felt flat and their fonts were disliked; notebook feel stays only in small details (dot grid, ribbon, margin line, dotted rules) |
+| 2026-12-21 | Inter is bundled in `public/fonts/` (SIL Open Font License), never loaded from the internet | Privacy rule: no external fonts |
+| 2026-12-21 | Design accepted: `public/design-options.html` is the reference for real screens until the map is built | User's choice |
+| 2026-12-21 | Person gets optional `contacts` (phone, email, link), several allowed, tappable on the profile | User's request; never sent to the AI unless the user chooses |
+| 2026-12-21 | Phone numbers, emails and links are taken out of pasted project text before sending, unless the user ticks a box | Follows from the rule above: pasted text often contains email signatures |
+| 2026-12-21 | "Dormant" is worked out from the last contact date, not stored | A stored flag would go out of date by itself |
+| 2026-12-21 | Settings and the API key live in localStorage, people and projects in IndexedDB | Backup reads only IndexedDB, so the key cannot end up in a backup |
+| 2026-12-21 | Record ids are numbers | Short to send to the AI; `crypto.randomUUID` is missing when testing over plain http on the phone |
