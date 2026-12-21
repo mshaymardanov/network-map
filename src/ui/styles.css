@@ -1,0 +1,14 @@
+/* Placeholder look; replaced by the chosen design option. */
+:root { --paper: #f6efe0; --ink: #2b2520; --muted: #6b5f52; --line: #d9ccb4; color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font: 17px/1.5 Charter, Georgia, serif; }
+.app { min-height: 100dvh; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
+.screen { flex: 1; padding: 1.5rem 1.25rem; }
+h1 { font-weight: 600; margin: 0 0 .5rem; }
+.muted { color: var(--muted); }
+.actions { display: grid; gap: .75rem; margin-top: 2rem; max-width: 24rem; }
+button { font: inherit; color: inherit; min-height: 44px; border-radius: 10px; border: 1.5px solid var(--ink); background: transparent; padding: .5rem 1rem; cursor: pointer; }
+button:focus-visible { outline: 3px solid #8a5a2b; outline-offset: 2px; }
+.tabbar { display: flex; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); background: var(--paper); position: sticky; bottom: 0; }
+.tabbar button { flex: 1; border: 0; border-radius: 0; min-height: 56px; }
+.tabbar button[aria-current='page'] { font-weight: 700; text-decoration: underline; text-underline-offset: 6px; }

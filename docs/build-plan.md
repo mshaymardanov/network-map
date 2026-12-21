@@ -1,0 +1,88 @@
+# Build plan: Network Map, version 1
+
+Status: **approved, milestone 1 in progress** · 21 Dec 2026
+
+## Decisions from the interview
+
+| # | Decision |
+|---|---|
+| Stack | Vite + TypeScript + Preact, Dexie (IndexedDB), vite-plugin-pwa, d3-force for the map. Vitest for logic, Playwright (iPhone/iPad viewports) for flows. No backend. |
+| Hosting | Public GitHub repo `network-map`, GitHub Pages. No user data in Git, ever. |
+| Devices | iPhone, iPad, MacBook Air. Tested pinned to the home screen on iPhone and iPad. Backup reminder mentions Safari's 7-day rule. |
+| AI | Claude API, user's own key stored only in the browser. Default model Sonnet (`claude-sonnet-5-5`), setting to switch to Opus (`claude-opus-5-5`). All calls go through one module (`src/ai/client.ts`). Text sent only on an explicit button press, with a notice next to it. |
+| Speech | No in-app mic. Large text box with hint "tap the mic on your keyboard to speak". In-app mic goes to future-ideas. |
+| PDF | Text extracted on the device (pdf.js); only the text is sent to Claude. |
+| Skills | Free-text labels; AI reuses existing labels. ESCO mapping later (`taxonomy reference` field stays empty for now). |
+| Circles | AI suggests by organisation; user can rename and move people. |
+| Ties | Strong / weak stored. "Moderately weak" = weak tie with contact in the last 12 months; dormant = no contact for 12+ months. No new field. |
+| Second degree | From shared projects plus who-knows-whom links added by hand. |
+| Check-back | Shown inside the app on next open, one week after an ask. No push notifications. |
+| Backup | One plain JSON file. Never includes the API key. Password option later. |
+| Language | English only. All interface text lives in `src/ui/strings.ts` so Finnish can be added later. |
+| Left out of v1 | In-app mic, "something you could offer back", showing kinds of help / career resources (stored only), "go back to 2024?" prompts, LinkedIn import, nudges, introductions, offers, give-and-take. All listed in `future-ideas.md`; the data model keeps room for them. |
+| Team | Six subagents in `.claude/agents/` (architect, data-layer, ai-layer, ui-layer, tester, privacy-reviewer). Work is split only when tasks are truly independent; the lead integrates and tests the core loop. Tester and privacy-reviewer check every milestone. |
+
+## Folder layout
+
+```
+src/data/   data-layer   model types, Dexie database, export/backup/restore, sample data
+src/ai/     ai-layer     client.ts (the one API module), prompts, extraction, matching, ask drafts
+src/ui/     ui-layer     screens, map, i-buttons, guide cards, strings.ts
+tests/      tester       unit + Playwright flows
+```
+
+Layers talk only through `src/data/index.ts` and `src/ai/index.ts`. The architect writes these interfaces first in each milestone.
+
+## Milestones
+
+Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad, and what comes next. Then I wait for your OK.
+
+### 1 · Skeleton and design choice
+- CLAUDE.md, `.claude/settings.json`, the six agent files, `docs/decisions.md`, `docs/future-ideas.md`, `.gitignore` (exports, backups, `.env`, data dumps).
+- Git repo, empty PWA with the three bottom tabs, deploy to GitHub Pages via GitHub Actions.
+- **2–3 notebook-style design options** (fonts, colours, one sample map screen each) as a single page to compare. You pick one before any real screens are built.
+- *Try it:* open the Pages URL on iPhone/iPad → Share → Add to Home Screen → opens full-screen, works offline.
+
+### 2 · Data layer, backup and restore
+- Full data model from the spec (all 11 entities, `visibility` default private, `confirmedByUser` default no).
+- Export everything to one file, restore from it (with a "this replaces your data" confirmation), backup reminder.
+- Made-up sample data (about 60 people, so the cluster view can be tested).
+- Settings screen: API key (stored only on the device), model switch.
+- *Try it:* load sample data, export, clear, restore, check that everything is back.
+
+### 3 · Add a project
+- Paste first, then PDF upload. The AI pulls out project, dates, people, roles and skills. Confirm screen where you tick or fix each item.
+- Notice next to "Read this project": what is sent and where.
+- Works without a key: manual entry, plus a note on how to add a key.
+- *Try it:* paste a made-up project summary, confirm, see people appear in the People tab.
+
+### 4 · Map, profile, add a person
+- Map home: you in the centre, thick solid / thin dashed lines, grey who-knows-whom lines, circles, clusters above ~50 people, bridge person highlighted.
+- Preview card → full profile (skills 1–4 with example, projects together, dormant flag, visibility).
+- Add a person: "What do people come to them for?" → suggested skills to confirm.
+- *Try it:* with sample data, tap a circle, a person, the bridge.
+
+### 5 · Get help with a task
+- Task in plain words → skills needed → people per skill, ranked by task type (information/opportunities → moderately weak ties; support → strong ties).
+- No match: dormant ties → second-degree → guided "Do you know anyone who…?" → Add a person pre-filled.
+- AI receives only the task plus a compact list of skill labels and person ids.
+- *Try it:* "Design and build a mobile app" with sample data.
+
+### 6 · Focused ask
+- One ask per person: their part, time estimate, tie chips, "why you thought of them", editable draft ending with the referral ask, tone buttons, "People say yes more often than we expect."
+- Copy, log the ask, in-app check-back after a week (helped? thanked? update skill level?).
+- *Try it:* draft, change tone, copy into Notes; set the device date forward to see the check-back.
+
+### 7 · Plain language and guide
+- i-buttons with the spec glossary (44 px tap area), each shown once in context the first time.
+- Four guide cards with the spec text; "Skip the guide" for returning users, turned back on in Settings.
+
+### 8 · Full test and release
+- Core loop end to end on iPhone, iPad and MacBook (pinned and in the browser).
+- Final privacy review: network calls go only to the Claude API, no key in any export, no user data in Git, no tracking.
+- Deploy, tag `v1.0`.
+
+## Project skills to write as we go
+- `add-screen`: new screen + route + strings + test.
+- `add-i-term`: glossary entry + i-button + first-time display.
+- `add-ai-action`: new AI button with its notice, going through `client.ts`.

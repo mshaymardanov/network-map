@@ -1,0 +1,28 @@
+node_modules/
+dist/
+.DS_Store
+# secrets
+.env
+.env.*
+# user data: exports, backups, data dumps (sample data lives in src/data as .ts, never .json)
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+!.claude/settings.json
+*.backup
+*.nmbackup
+exports/
+backups/
+test-results/
+playwright-report/
+# local Claude settings
+.claude/settings.local.json
+# documents and data exports (test CVs, LinkedIn exports)
+*.pdf
+*.csv
+*.zip
+# product spec and brief stay on the owner's Mac only
+docs/network-app-spec.md
+docs/network-app-claude-code-brief.md
+docs/strategy-private.md

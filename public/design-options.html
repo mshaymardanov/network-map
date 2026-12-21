@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Network Map · three notebook design options</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #E9E6E0; color: #2B2B2B;
+    font: 16px/1.45 Georgia, "Times New Roman", serif;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; font-weight: normal; }
+  .intro { margin: 0 0 20px; max-width: 60ch; }
+  .grid { display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 375px), 1fr)); justify-items: center; }
+  .option { width: 100%; max-width: 375px; }
+  .option > h2 { font-size: 1.25rem; margin: 0 0 2px; font-weight: normal; }
+  .feel { margin: 0 0 10px; font-style: italic; }
+  .fonts { margin: 0 0 10px; font-size: .9rem; }
+  .swatches { list-style: none; padding: 0; margin: 0 0 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: .82rem; }
+  .swatches li { display: flex; align-items: center; gap: 8px; }
+  .swatches i { width: 26px; height: 26px; border-radius: 6px; border: 1px solid rgba(0,0,0,.2); flex: none; }
+  .swatches code { font-size: .78rem; }
+
+  /* ---- the phone frame; every colour and font comes from the option's variables ---- */
+  .phone {
+    width: 100%; max-width: 375px; aspect-ratio: 375 / 700; border-radius: 34px; overflow: hidden;
+    display: flex; flex-direction: column; color: var(--ink); background-color: var(--paper);
+    font-family: var(--body); box-shadow: 0 10px 30px rgba(60,40,20,.18), 0 0 0 8px #2A2623;
+    margin: 8px 0;
+  }
+  .top { padding: 18px 20px 0; display: flex; align-items: baseline; justify-content: space-between; }
+  .top b { font-family: var(--hand); font-weight: normal; font-size: 1.6rem; color: var(--accent); }
+  .top span { font-size: .85rem; }
+  .map { flex: 1; min-height: 0; width: 100%; }
+  .legend { display: flex; align-items: center; gap: 14px; padding: 0 16px; font-size: .8rem; flex-wrap: wrap; }
+  .legend svg { vertical-align: middle; }
+  .ibtn {
+    position: relative; width: 20px; height: 20px; border-radius: 50%; padding: 0; margin-left: 2px;
+    border: 1.5px solid var(--ink); background: transparent; color: var(--ink);
+    font: italic bold 12px/1 Georgia, serif; cursor: pointer;
+  }
+  .ibtn::after { content: ""; position: absolute; inset: -12px; } /* 44 px tap area */
+  .actions { display: grid; gap: 10px; padding: 12px 20px 12px; }
+  .actions button {
+    min-height: 48px; border-radius: 14px; font: inherit; font-size: 1.02rem; cursor: pointer;
+    border: 2px solid var(--accent);
+  }
+  .actions .primary { background: var(--accent); color: var(--paper); }
+  .actions .secondary { background: transparent; color: var(--accent); }
+  .tabs { display: flex; border-top: 1px solid var(--weak); padding-bottom: 6px; }
+  .tabs a { flex: 1; min-height: 52px; display: grid; place-items: center; color: var(--ink); text-decoration: none; font-size: .9rem; }
+  .tabs a[aria-current] { font-family: var(--hand); font-size: 1.15rem; color: var(--accent); text-decoration: underline; text-underline-offset: 5px; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+
+  /* SVG map styles: bare class selectors so they also reach the <use> copies */
+  .c  { fill: var(--circle); stroke: var(--weak); stroke-width: 1; stroke-dasharray: 2 4; }
+  .cl { fill: var(--accent); font-family: var(--hand); font-size: 15px; }
+  .s  { stroke: var(--strong); stroke-width: 4; stroke-linecap: round; }
+  .w  { stroke: var(--weak); stroke-width: 1.5; stroke-dasharray: 5 5; }
+  .k  { stroke: var(--know); stroke-width: 1; }
+  .b  { stroke: var(--highlight); stroke-width: 3; }
+  .halo { fill: none; stroke: var(--highlight); stroke-width: 4; }
+  .p  { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+  .me { fill: var(--accent); }
+  .n  { fill: var(--ink); font-family: var(--body); font-size: 12.5px; text-anchor: middle; }
+  .men { fill: var(--paper); font-family: var(--hand); font-size: 16px; text-anchor: middle; }
+  .note { fill: var(--ink); font-family: var(--hand); font-size: 13px; text-anchor: middle; }
+
+  /* ---- option 1: Kraft notebook ---- */
+  .kraft {
+    --paper: #F3E8D4; --ink: #3A2C21; --accent: #9A3F24; --strong: #5B3D28; --weak: #8A735C;
+    --know: #BBAA92; --highlight: #D8922A; --circle: rgba(154,63,36,.06);
+    --body: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --hand: "Bradley Hand", "Noteworthy", "Segoe Print", cursive;
+  }
+  .kraft .phone { background-image: repeating-linear-gradient(transparent 0 27px, rgba(90,61,40,.12) 27px 28px); }
+  /* ---- option 2: Ink & linen ---- */
+  .linen {
+    --paper: #F8F5EF; --ink: #1E2A45; --accent: #2C5582; --strong: #1E2A45; --weak: #6E7C99;
+    --know: #C3C7CF; --highlight: #E0795A; --circle: rgba(44,85,130,.05);
+    --body: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+    --hand: "Snell Roundhand", "Apple Chancery", "Lucida Handwriting", cursive;
+  }
+  .linen .phone { background-image: repeating-linear-gradient(90deg, rgba(30,42,69,.03) 0 1px, transparent 1px 4px), repeating-linear-gradient(rgba(30,42,69,.03) 0 1px, transparent 1px 4px); }
+  /* ---- option 3: Field journal ---- */
+  .field {
+    --paper: #EEF0E1; --ink: #24301F; --accent: #3B6635; --strong: #2E4829; --weak: #7A8A6B;
+    --know: #B9C0A8; --highlight: #C8612A; --circle: rgba(59,102,53,.07);
+    --body: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --hand: "Marker Felt", "Noteworthy", "Comic Sans MS", cursive;
+  }
+  .field .phone { background-image: radial-gradient(rgba(36,48,31,.16) 1px, transparent 1.4px); background-size: 18px 18px; }
+</style>
+</head>
+<body>
+<h1>Network Map: three notebook looks</h1>
+<p class="intro">Same home screen, three moods. Pick the one that feels most like your notebook. Fonts are all built into Apple devices, so nothing loads from the internet.</p>
+
+<!-- The map is drawn once here and reused in each phone; colours come from each option. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="map" viewBox="0 0 375 430">
+    <circle class="c" cx="92" cy="112" r="72"/><text class="cl" x="40" y="34">Old office</text>
+    <circle class="c" cx="285" cy="112" r="72"/><text class="cl" x="236" y="34">Design course</text>
+    <circle class="c" cx="188" cy="345" r="68"/><text class="cl" x="150" y="425">Climbing club</text>
+    <!-- people who know each other -->
+    <line class="k" x1="62" y1="92" x2="118" y2="80"/><line class="k" x1="118" y1="80" x2="88" y2="152"/><line class="k" x1="62" y1="92" x2="88" y2="152"/>
+    <line class="k" x1="262" y1="82" x2="316" y2="104"/><line class="k" x1="316" y1="104" x2="282" y2="152"/>
+    <line class="k" x1="150" y1="335" x2="226" y2="328"/><line class="k" x1="226" y1="328" x2="190" y2="382"/>
+    <!-- bridge: Lena links the two circles -->
+    <line class="b" x1="118" y1="80" x2="188" y2="70"/><line class="b" x1="188" y1="70" x2="262" y2="82"/>
+    <!-- weak ties -->
+    <line class="w" x1="188" y1="222" x2="62" y2="92"/><line class="w" x1="188" y1="222" x2="262" y2="82"/>
+    <line class="w" x1="188" y1="222" x2="316" y2="104"/><line class="w" x1="188" y1="222" x2="150" y2="335"/>
+    <line class="w" x1="188" y1="222" x2="190" y2="382"/>
+    <!-- strong ties -->
+    <line class="s" x1="188" y1="222" x2="118" y2="80"/><line class="s" x1="188" y1="222" x2="88" y2="152"/>
+    <line class="s" x1="188" y1="222" x2="282" y2="152"/><line class="s" x1="188" y1="222" x2="226" y2="328"/>
+    <line class="s" x1="188" y1="222" x2="188" y2="70"/>
+    <!-- people -->
+    <circle class="halo" cx="188" cy="70" r="17"/>
+    <g>
+      <circle class="p" cx="62" cy="92" r="10"/><text class="n" x="48" y="117">Anna</text>
+      <circle class="p" cx="118" cy="80" r="10"/><text class="n" x="128" y="105">Ben</text>
+      <circle class="p" cx="88" cy="152" r="10"/><text class="n" x="66" y="174">Clara</text>
+      <circle class="p" cx="262" cy="82" r="10"/><text class="n" x="250" y="108">Dina</text>
+      <circle class="p" cx="316" cy="104" r="10"/><text class="n" x="334" y="128">Emil</text>
+      <circle class="p" cx="282" cy="152" r="10"/><text class="n" x="306" y="172">Farah</text>
+      <circle class="p" cx="150" cy="335" r="10"/><text class="n" x="128" y="360">Gus</text>
+      <circle class="p" cx="226" cy="328" r="10"/><text class="n" x="252" y="350">Hana</text>
+      <circle class="p" cx="190" cy="382" r="10"/><text class="n" x="190" y="406">Ivo</text>
+      <circle class="p" cx="188" cy="70" r="11"/><text class="n" x="188" y="48">Lena</text>
+      <text class="note" x="188" y="20">links two circles</text>
+    </g>
+    <circle class="me" cx="188" cy="222" r="24"/><text class="men" x="188" y="228">You</text>
+  </symbol>
+</svg>
+
+<main class="grid">
+
+<section class="option kraft">
+  <h2>1 · Kraft notebook</h2>
+  <p class="feel">A brown paper notebook from the stationery shop: cosy, lined, a bit old-fashioned.</p>
+  <p class="fonts"><b>Body:</b> Iowan Old Style (Palatino, Georgia) · <b>Accent:</b> Bradley Hand (Noteworthy)</p>
+  <ul class="swatches">
+    <li><i style="background:#F3E8D4"></i><span>Paper <code>#F3E8D4</code></span></li>
+    <li><i style="background:#3A2C21"></i><span>Ink <code>#3A2C21</code></span></li>
+    <li><i style="background:#9A3F24"></i><span>Accent <code>#9A3F24</code></span></li>
+    <li><i style="background:#5B3D28"></i><span>Strong tie <code>#5B3D28</code></span></li>
+    <li><i style="background:#8A735C"></i><span>Weak tie <code>#8A735C</code></span></li>
+    <li><i style="background:#D8922A"></i><span>Bridge person <code>#D8922A</code></span></li>
+  </ul>
+  <div class="phone">
+    <div class="top"><b>My people</b><span>23 Dec</span></div>
+    <svg class="map" viewBox="0 0 375 430" role="img" aria-label="Map of your people: you in the centre, three circles, Lena links two of them"><use href="#map"/></svg>
+    <div class="legend">
+      <span><svg width="26" height="8"><line class="s" x1="2" y1="4" x2="24" y2="4"/></svg> Strong tie <button class="ibtn" aria-label="What is a strong tie?">i</button></span>
+      <span><svg width="26" height="8"><line class="w" x1="2" y1="4" x2="24" y2="4"/></svg> Weak tie</span>
+    </div>
+    <div class="actions"><button class="primary">Add a project</button><button class="secondary">Get help with a task</button></div>
+    <nav class="tabs"><a href="#" aria-current="page">Map</a><a href="#">Tasks</a><a href="#">People</a></nav>
+  </div>
+</section>
+
+<section class="option linen">
+  <h2>2 · Ink &amp; linen</h2>
+  <p class="feel">A fountain pen on linen paper: quiet, tidy and a little elegant.</p>
+  <p class="fonts"><b>Body:</b> Charter (Georgia) · <b>Accent:</b> Snell Roundhand (Apple Chancery), titles only</p>
+  <ul class="swatches">
+    <li><i style="background:#F8F5EF"></i><span>Paper <code>#F8F5EF</code></span></li>
+    <li><i style="background:#1E2A45"></i><span>Ink <code>#1E2A45</code></span></li>
+    <li><i style="background:#2C5582"></i><span>Accent <code>#2C5582</code></span></li>
+    <li><i style="background:#1E2A45"></i><span>Strong tie <code>#1E2A45</code></span></li>
+    <li><i style="background:#6E7C99"></i><span>Weak tie <code>#6E7C99</code></span></li>
+    <li><i style="background:#E0795A"></i><span>Bridge person <code>#E0795A</code></span></li>
+  </ul>
+  <div class="phone">
+    <div class="top"><b>My people</b><span>23 Dec</span></div>
+    <svg class="map" viewBox="0 0 375 430" role="img" aria-label="Map of your people: you in the centre, three circles, Lena links two of them"><use href="#map"/></svg>
+    <div class="legend">
+      <span><svg width="26" height="8"><line class="s" x1="2" y1="4" x2="24" y2="4"/></svg> Strong tie <button class="ibtn" aria-label="What is a strong tie?">i</button></span>
+      <span><svg width="26" height="8"><line class="w" x1="2" y1="4" x2="24" y2="4"/></svg> Weak tie</span>
+    </div>
+    <div class="actions"><button class="primary">Add a project</button><button class="secondary">Get help with a task</button></div>
+    <nav class="tabs"><a href="#" aria-current="page">Map</a><a href="#">Tasks</a><a href="#">People</a></nav>
+  </div>
+</section>
+
+<section class="option field">
+  <h2>3 · Field journal</h2>
+  <p class="feel">An outdoor sketchbook with dot-grid pages: friendly, fresh and relaxed.</p>
+  <p class="fonts"><b>Body:</b> SF Rounded (system-ui) · <b>Accent:</b> Marker Felt (Noteworthy)</p>
+  <ul class="swatches">
+    <li><i style="background:#EEF0E1"></i><span>Paper <code>#EEF0E1</code></span></li>
+    <li><i style="background:#24301F"></i><span>Ink <code>#24301F</code></span></li>
+    <li><i style="background:#3B6635"></i><span>Accent <code>#3B6635</code></span></li>
+    <li><i style="background:#2E4829"></i><span>Strong tie <code>#2E4829</code></span></li>
+    <li><i style="background:#7A8A6B"></i><span>Weak tie <code>#7A8A6B</code></span></li>
+    <li><i style="background:#C8612A"></i><span>Bridge person <code>#C8612A</code></span></li>
+  </ul>
+  <div class="phone">
+    <div class="top"><b>My people</b><span>23 Dec</span></div>
+    <svg class="map" viewBox="0 0 375 430" role="img" aria-label="Map of your people: you in the centre, three circles, Lena links two of them"><use href="#map"/></svg>
+    <div class="legend">
+      <span><svg width="26" height="8"><line class="s" x1="2" y1="4" x2="24" y2="4"/></svg> Strong tie <button class="ibtn" aria-label="What is a strong tie?">i</button></span>
+      <span><svg width="26" height="8"><line class="w" x1="2" y1="4" x2="24" y2="4"/></svg> Weak tie</span>
+    </div>
+    <div class="actions"><button class="primary">Add a project</button><button class="secondary">Get help with a task</button></div>
+    <nav class="tabs"><a href="#" aria-current="page">Map</a><a href="#">Tasks</a><a href="#">People</a></nav>
+  </div>
+</section>
+
+</main>
+</body>
+</html>
