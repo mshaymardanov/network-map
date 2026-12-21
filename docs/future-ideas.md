@@ -21,3 +21,6 @@ The data model keeps room for these; no UI in version 1.
 - Password-protected backup file.
 - Finnish interface (text already in one file).
 - Small server between the app and Claude, so people without their own key can use it.
+
+## Asked for later
+- A picture for each person: added on the profile, shown on the profile and in the map ball instead of the initials. Shrunk before saving, stays on the device, never sent to Claude, and part of the backup file (which gets bigger).

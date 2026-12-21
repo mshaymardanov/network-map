@@ -1,3 +1,4 @@
+import { localDay } from './day'
 import { db } from './db'
 import type { ContactDetail, Person, PersonSkill, Project, RelationshipType } from './types'
 
@@ -15,14 +16,14 @@ export interface PersonDraft {
 export interface ProjectDraft extends Pick<Project, 'name' | 'description' | 'start' | 'end' | 'source' | 'rawText'> { people: PersonDraft[] }
 
 export const sameName = (a: string, b: string) => key(a) === key(b)
-const key = (s: string) => s.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+export const key = (s: string) => s.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
 
 /**
  * Saves what the user confirmed and returns how many people were in it. Known people keep their details and gain
  * new skills, the chosen skill levels, contacts and a later last-contact date. The same new name in several projects
  * becomes one person; twice in one project means two people.
  */
-export async function saveProjects(drafts: ProjectDraft[], today = new Date().toISOString().slice(0, 10)) {
+export async function saveProjects(drafts: ProjectDraft[], today = localDay()) {
   return db.transaction('rw', [db.projects, db.people, db.projectMembers, db.skills, db.personSkills], async () => {
     const skillIds = new Map((await db.skills.toArray()).map((s) => [key(s.label), s.id]))
     const created: { id: number; name: string; circle: string }[] = []

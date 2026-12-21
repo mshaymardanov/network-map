@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { AiError, readProject, removeContacts } from '../../src/ai'
+import { AiError, readProject, removeContacts, suggestSkills } from '../../src/ai'
 import { buildRequest, schema, toDrafts } from '../../src/ai/readProject'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -74,4 +74,12 @@ test('odd answers never break the screen', () => {
   expect(toDrafts({ projects: [{ people: [{ name: ' ' }, { name: 'Bo', relationship: 'enemy', skills: [{ label: 'X', level: 9 }], contacts: [{ kind: 'fax', value: '1' }] }] }] })[0].people)
     .toMatchObject([{ name: 'Bo', relationshipType: 'work', skills: [{ label: 'X', level: 2 }], contacts: [] }])
   expect(buildRequest('t', [], '2026-12-21').schema).toBe(schema)
+})
+
+test('suggested skills: contact details are never sent, odd answers become an empty list', async () => {
+  const f = fakeFetch(200, sse('end_turn', JSON.stringify({ skills: [{ label: 'Budgeting', level: 3, example: 'x' }, { label: '' }] })))
+  expect(await suggestSkills(settings, { text: 'Money questions, ask ana@example.com', knownSkills: ['Budgeting', 'bo@example.com'] })).toEqual([{ label: 'Budgeting', level: 3, example: 'x' }])
+  expect(String(f.mock.calls[0][1].body)).not.toMatch(/ana@example|bo@example/)
+  fakeFetch(200, sse('end_turn', 'null'))
+  expect(await suggestSkills(settings, { text: 'x', knownSkills: [] })).toEqual([])
 })

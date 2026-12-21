@@ -1,0 +1,130 @@
+import type { ComponentChildren } from 'preact'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { backupIsDue, findBridges, getSettings, isDormant, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setRelationship, type MapData, type RelationshipType } from '../data'
+import type { Screen } from './App'
+import { drawMap, groupCircles, type Selected } from './drawMap'
+import { Face } from './face'
+import { saveBackup } from './saveBackup'
+import { t } from './strings'
+
+let later = false // "Later" on the backup reminder lasts until the app is opened again
+
+export function Home({ saved, selected, select, go, openPerson }: { saved: number; selected: Selected; select: (s: Selected) => void; go: (screen: Screen) => void; openPerson: (id: number) => void }) {
+  const [data, setData] = useState<MapData>()
+  const [skills, setSkills] = useState(new Map<number, string[]>())
+  const [failed, setFailed] = useState(false)
+  const [open, setOpen] = useState<'menu' | 'legend' | null>(null)
+  const [, redraw] = useState(0)
+  const svg = useRef<SVGSVGElement>(null), sheet = useRef<HTMLElement>(null), map = useRef<ReturnType<typeof drawMap> | null>(null)
+
+  const load = async () => {
+    const [m, people] = await Promise.all([loadMap(), listPeople()])
+    setData(m); setSkills(new Map(people.map((p) => [p.id, p.skills])))
+  }
+  useEffect(() => { load().catch(() => setFailed(true)) }, [])
+
+  const circles = useMemo(() => groupCircles(data?.people ?? []), [data])
+  const bridges = useMemo(() => findBridges(data ?? { people: [], links: [] }), [data])
+  const person = selected && 'person' in selected ? data?.people.find((p) => p.id === selected.person) : undefined
+  const circle = selected && 'circle' in selected ? circles.get(selected.circle) : undefined
+  const chosen: Selected = person || circle ? selected : null
+
+  // Cards cover the bottom of a narrow screen and the right side of a wide one (see .sheet in styles.css).
+  const covered = () => !sheet.current ? { bottom: 84, right: 0 } : innerWidth < 700 ? { bottom: sheet.current.offsetHeight + 24, right: 0 } : { bottom: 24, right: sheet.current.offsetWidth + 24 }
+  const tap = useRef(select)
+  tap.current = (s) => { setOpen(null); select(s) }
+  useLayoutEffect(() => {
+    map.current = drawMap(svg.current!, data ?? { people: [], links: [] }, (s) => tap.current(s), chosen, covered())
+    return () => map.current?.stop()
+  }, [data])
+
+  const change = async (what: () => Promise<unknown>) => { try { await what(); await load(); return true } catch { alert(t.data.failed); return false } }
+  const rename = () => {
+    const name = prompt(t.map.renameTo, circle!.name)?.trim()
+    if (!name || name === circle!.name) return
+    const other = circles.get(nameKey(name))
+    if (other && other !== circle && !confirm(t.map.confirmMerge(other.name))) return
+    change(async () => { await renameCircle(circle!.name, name); select({ circle: nameKey(name) }) })
+  }
+  const backup = async () => { try { if (await saveBackup()) { later = true; redraw((n) => n + 1) } } catch { alert(t.data.failed) } }
+  const remind = !open && !chosen && !later && backupIsDue(getSettings().lastBackup, saved)
+  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, circle?.key, open, remind])
+
+  const card = (title: string, content: ComponentChildren, face?: ComponentChildren) => (
+    <section class="sheet" ref={sheet} aria-label={title}>
+      <div class="head">{face}<h2>{title}</h2><button type="button" class="round" aria-label={t.close} onClick={() => tap.current(null)}>✕</button></div>
+      {content}
+    </section>
+  )
+  const knows = person ? data!.links.filter((l) => l.includes(person.id)).length : 0
+  const topSkills = () => {
+    const count = new Map<string, number>()
+    circle!.people.forEach((p) => skills.get(p.id)?.forEach((s) => count.set(s, (count.get(s) ?? 0) + 1)))
+    return [...count].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([s]) => s).join(', ')
+  }
+
+  return (
+    <main class="home">
+      <div class="sky" aria-hidden="true"><i /><i /><i /></div>
+      <h1 class="hidden">{t.appName}</h1>
+      <svg ref={svg} class="map" role="group" aria-label={t.map.label} />
+      {(data || failed) && <p class={failed || !data?.people.length ? 'soft hint' : 'hidden'} role="status">{failed ? t.loadFailed : data!.people.length ? t.map.saved(data!.people.length) : t.placeholder.map}</p>}
+      <button type="button" class="pill round corner left" aria-label={t.map.legend} aria-expanded={open === 'legend'} onClick={() => { select(null); setOpen(open === 'legend' ? null : 'legend') }}>
+        <svg width="20" height="20" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="var(--work)" /><circle cx="15" cy="7" r="3.5" fill="var(--friends)" /><circle cx="10" cy="15" r="4" fill="var(--family)" /></svg>
+      </button>
+      <button type="button" class="pill round corner" aria-label={t.menu} aria-expanded={open === 'menu'} onClick={() => { select(null); setOpen(open === 'menu' ? null : 'menu') }}>
+        <svg width="20" height="20" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+      </button>
+
+      {open === 'menu' && (
+        <nav class="sheet menu" aria-label={t.menu} ref={sheet}>
+          {(['tasks', 'people', 'settings'] as const).map((id) => <button type="button" key={id} onClick={() => go(id)}>{t.screens[id]}</button>)}
+          <button type="button" class="soft" onClick={() => setOpen(null)}>{t.close}</button>
+        </nav>
+      )}
+      {open === 'legend' && card(t.map.legend, <>
+        <ul class="key">{relationshipTypes.map((r) => <li key={r}><span class="dot" style={{ background: `var(--${r})` }} />{t.relationship[r]}</li>)}</ul>
+        <ul class="key wide">
+          {(['strong', 'weak', 'know', 'bridge'] as const).map((k) => <li key={k}><svg width="34" height="12" aria-hidden="true"><path class={`wire ${k}`} d="M2,6H32" style={k === 'strong' || k === 'weak' ? { stroke: 'var(--work)' } : undefined} /></svg>{t.map.lines[k]}</li>)}
+        </ul>
+        <p class="soft">{t.map.sizes}</p>
+      </>)}
+      {!open && person && card(person.name, <>
+        <p class="soft">{[person.circle, t.tie[person.tie], t.map.knows(knows)].filter(Boolean).join(' · ')}</p>
+        {bridges.has(person.id) && <p>{t.map.bridge([person.circle, ...bridges.get(person.id)!.map((k) => circles.get(k)!.name)])}</p>}
+        {isDormant(person) && <p>{t.person.dormant}</p>}
+        {!!skills.get(person.id)?.length && <p>{skills.get(person.id)!.slice(0, 4).join(', ')}</p>}
+        <label class="row plain">{t.add.relationship}
+          <select value={person.relationshipType} onChange={async (e) => {
+            const list = e.currentTarget, type = list.value as RelationshipType
+            if (!await change(() => setRelationship(person.id, type))) list.value = person.relationshipType
+          }}>
+            {relationshipTypes.map((r) => <option key={r} value={r}>{t.relationship[r]}</option>)}
+          </select>
+        </label>
+        <button type="button" class="pill main full" onClick={() => openPerson(person.id)}>{t.map.openPerson}</button>
+      </>, <Face name={person.name} type={person.relationshipType} />)}
+      {!open && circle && card(circle.name, <>
+        <p class="soft">{t.map.people(circle.people.length)}</p>
+        {topSkills() && <p>{t.map.goodAt(topSkills())}</p>}
+        <div class="buttons"><button type="button" class="pill" onClick={rename}>{t.map.rename}</button></div>
+      </>)}
+      {remind && (
+        <section class="sheet" aria-label={t.reminder.title} ref={sheet}>
+          <h2>{t.reminder.title}</h2>
+          <p class="soft">{t.reminder.text}</p>
+          <div class="buttons">
+            <button type="button" class="pill main" onClick={backup}>{t.reminder.save}</button>
+            <button type="button" class="pill" onClick={() => { later = true; redraw((n) => n + 1) }}>{t.reminder.later}</button>
+          </div>
+        </section>
+      )}
+      {!open && !chosen && !remind && (
+        <div class="actions">
+          <button type="button" class="pill main" onClick={() => go('add')}>{t.actions.addProject}</button>
+          <button type="button" class="pill" onClick={() => alert(t.comingSoon)}>{t.actions.getHelp}</button>
+        </div>
+      )}
+    </main>
+  )
+}

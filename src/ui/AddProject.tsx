@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { AiError, MAX_TEXT, PdfError, readPdf, readProject, removeContacts } from '../ai'
 import { getSettings, listPeople, listSkillLabels, relationshipTypes, sameName, saveProjects, type PersonDraft, type ProjectDraft, type RelationshipType, type SkillDraft } from '../data'
+import { newSkill, replace, SkillRow, type Ticked } from './SkillRow'
 import { t } from './strings'
 
 // Drafts on the confirm step: every item has a tick, and only ticked items are saved.
-type Ticked<T> = T & { on: boolean }
 type PersonRow = Ticked<Omit<PersonDraft, 'skills'> & { skills: Ticked<SkillDraft>[] }>
 type ProjectRow = Ticked<Omit<ProjectDraft, 'people'> & { people: PersonRow[] }>
 type People = Awaited<ReturnType<typeof listPeople>>
 
-const newSkill = (): Ticked<SkillDraft> => ({ on: true, label: '', level: 2, example: '' })
 const newPerson = (): PersonRow => ({ on: true, existingId: null, name: '', circle: '', relationshipType: 'work', role: '', example: '', skills: [newSkill()], contacts: [] })
-const replace = <T,>(list: T[], i: number, part: Partial<T>) => list.map((x, n) => (n === i ? { ...x, ...part } : x))
 
 // A skill the person already has starts at the saved level, so saving never changes it by accident.
 const savedLevel = (s: Ticked<SkillDraft>, person?: People[number]) => {
@@ -172,19 +170,7 @@ function PersonFields({ row, known, change }: { row: PersonRow; known: People; c
           </label>
         </div>}
         <p class="label">{t.add.skills}</p>
-        {row.skills.map((s, i) => {
-          const set = (part: Partial<Ticked<SkillDraft>>) => change({ skills: replace(row.skills, i, part) })
-          return (
-            <div class={s.on ? 'skill' : 'skill off'} key={i}>
-              <label class="box"><input type="checkbox" aria-label={t.add.keepSkill(s.label)} checked={s.on} onChange={(e) => set({ on: e.currentTarget.checked })} /></label>
-              <input aria-label={t.add.skill} placeholder={t.add.skillExample} value={s.label} onInput={(e) => set(savedLevel({ ...s, label: e.currentTarget.value }, linked))} />
-              <select aria-label={t.add.level(s.label)} value={s.level} onChange={(e) => set({ level: Number(e.currentTarget.value) as SkillDraft['level'] })}>
-                {([1, 2, 3, 4] as const).map((n) => <option key={n} value={n}>{t.levels[n]}</option>)}
-              </select>
-              {s.example && <p class="soft">{s.example}</p>}
-            </div>
-          )
-        })}
+        {row.skills.map((s, i) => <SkillRow key={i} skill={s} change={(part) => change({ skills: replace(row.skills, i, 'label' in part ? savedLevel({ ...s, ...part }, linked) : part) })} />)}
         <button type="button" class="quiet" onClick={() => change({ skills: [...row.skills, newSkill()] })}>{t.add.addSkill}</button>
         {row.contacts.map((c, i) => (
           <label class="tick" key={c.value}><input type="checkbox" checked onChange={() => change({ contacts: row.contacts.filter((_, n) => n !== i) })} />{t.contact[c.kind]}: {c.value}</label>

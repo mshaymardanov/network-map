@@ -1,0 +1,137 @@
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { AiError, suggestSkills } from '../ai'
+import { getSettings, listPeople, listSkillLabels, localDay, relationshipTypes, sameName, savePerson, type ContactDetail, type Person, type PersonDetails, type RelationshipType } from '../data'
+import { newSkill, replace, SkillRow } from './SkillRow'
+import { t } from './strings'
+
+/** Adds a person, or changes `details`. */
+export function PersonForm({ details, onSaved, onCancel, setDirty: tellDirty }: { details?: PersonDetails; onSaved: (id: number) => void; onCancel: () => void; setDirty: (dirty: boolean) => void }) {
+  const [p, setP] = useState<Omit<Person, 'id' | 'supportTypes' | 'careerResources' | 'visibility'>>(() => {
+    if (details) { const { id: _, supportTypes: _s, careerResources: _c, visibility: _v, ...rest } = details.person; return rest }
+    return { name: '', circle: '', relationshipType: 'other', contactFrequency: 'rarely', lastContact: localDay(), tie: 'weak', contacts: [], notes: '' }
+  })
+  const [skills, setSkills] = useState(() => details ? details.skills.map((s) => ({ ...s, on: true })) : [])
+  const [knows, setKnows] = useState(details?.knowsByHand ?? [])
+  const [people, setPeople] = useState<Awaited<ReturnType<typeof listPeople>>>([])
+  const [answer, setAnswer] = useState('')
+  const [problem, setProblem] = useState('')
+  const [busy, setBusy] = useState<'' | 'ai' | 'save'>('')
+  const tieChosen = useRef(!!details), reading = useRef<AbortController | null>(null)
+  const { apiKey, model } = getSettings()
+  const dirty = useRef(false)
+  const setDirty = (d: boolean) => { dirty.current = d; tellDirty(d) }
+  const cancel = () => { if (dirty.current && !confirm(t.add.confirmLeave)) return; setDirty(false); onCancel() }
+
+  useEffect(() => { listPeople().then(setPeople, () => setProblem(t.loadFailed)); return () => { reading.current?.abort(); setDirty(false) } }, [])
+  const change = (part: Partial<typeof p>) => { setDirty(true); setProblem(''); setP((was) => ({ ...was, ...part })) }
+  const changeSkills = (next: typeof skills) => { setDirty(true); setSkills(next) }
+  const setContact = (i: number, part: Partial<ContactDetail>) => change({ contacts: replace(p.contacts, i, part) })
+
+  async function suggest() {
+    const stop = reading.current = new AbortController()
+    setBusy('ai'); setProblem('')
+    try {
+      const found = await suggestSkills({ apiKey, model }, { text: answer, knownSkills: await listSkillLabels() }, stop.signal)
+      if (stop.signal.aborted) return
+      if (!found.length) setProblem(t.person.noSkillsFound)
+      setSkills((was) => [...was.filter((s) => s.label.trim()), ...found.filter((f) => !was.some((s) => sameName(s.label, f.label))).map((f) => ({ ...f, on: true }))])
+    } catch (e) {
+      const why = e instanceof AiError ? e.problem : 'failed'
+      if (stop.signal.aborted || why === 'cancelled') return
+      setProblem(t.add.ai[why])
+    }
+    setBusy('')
+  }
+  async function save() {
+    if (!p.name.trim()) return setProblem(t.person.needsName)
+    if (p.lastContact > localDay()) return setProblem(t.person.future)
+    if (skills.some((s) => s.on && !s.label.trim() && s.example.trim())) return setProblem(t.person.needsSkill)
+    const same = people.find((o) => o.id !== details?.person.id && sameName(o.name, p.name))
+    if (same && !(details && sameName(details.person.name, p.name)) && !confirm(t.person.confirmSame(same.name, same.circle))) return
+    setBusy('save'); setProblem('')
+    try { onSaved(await savePerson(details?.person.id ?? null, { ...p, skills: skills.filter((s) => s.on), knowsByHand: knows })) } catch { setProblem(t.data.failed); setBusy('') }
+  }
+
+  const others = people.filter((o) => o.id !== details?.person.id)
+  return (
+    <>
+      <section class="leaf">
+        <datalist id="circles">{[...new Set(people.map((k) => k.circle).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist>
+        <label class="field">{t.add.name}<input value={p.name} autocomplete="off" onInput={(e) => change({ name: e.currentTarget.value })} /></label>
+        <div class="pair">
+          <label class="field">{t.add.circle}<input value={p.circle} list="circles" onInput={(e) => change({ circle: e.currentTarget.value })} /></label>
+          <label class="field">{t.add.relationship}
+            <select value={p.relationshipType} onChange={(e) => change({ relationshipType: e.currentTarget.value as RelationshipType })}>
+              {relationshipTypes.map((r) => <option key={r} value={r}>{t.relationship[r]}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <h3>{t.add.skills}</h3>
+        {apiKey ? <>
+          <label class="field">{t.person.question}<textarea rows={3} value={answer} disabled={busy === 'ai'} placeholder={t.person.answerExample} onInput={(e) => { setDirty(true); setAnswer(e.currentTarget.value) }} /></label>
+          <div class="buttons">
+            {busy === 'ai'
+              ? <><span role="status" class="reading">{t.add.reading}</span><button type="button" class="pill" onClick={() => { reading.current?.abort(); setBusy('') }}>{t.add.stop}</button></>
+              : <button type="button" class="pill" disabled={!answer.trim() || busy !== ''} onClick={suggest}>{t.person.suggest}</button>}
+          </div>
+          <p class="soft">{t.person.notice}</p>
+        </> : <><p>{t.person.question}</p><p class="soft">{t.person.noKey}</p></>}
+        {skills.map((s, i) => <SkillRow key={i} skill={s} change={(part) => changeSkills(replace(skills, i, part))} editExample />)}
+        <button type="button" class="quiet" disabled={busy === 'ai'} onClick={() => changeSkills([...skills, newSkill()])}>{t.add.addSkill}</button>
+
+        <h3>{t.person.contactTitle}</h3>
+        <div class="pair">
+          <label class="field">{t.person.often}
+            <select value={p.contactFrequency} onChange={(e) => {
+              const contactFrequency = e.currentTarget.value as Person['contactFrequency']
+              // How often you talk suggests how close you are, until the user says otherwise.
+              change(tieChosen.current ? { contactFrequency } : { contactFrequency, tie: contactFrequency === 'weekly' || contactFrequency === 'monthly' ? 'strong' : 'weak' })
+            }}>
+              {(['weekly', 'monthly', 'yearly', 'rarely'] as const).map((f) => <option key={f} value={f}>{t.often[f]}</option>)}
+            </select>
+          </label>
+          <label class="field">{t.person.tie}
+            <select value={p.tie} onChange={(e) => { tieChosen.current = true; change({ tie: e.currentTarget.value as Person['tie'] }) }}>
+              {(['strong', 'weak'] as const).map((k) => <option key={k} value={k}>{t.person.ties[k]}</option>)}
+            </select>
+          </label>
+          <label class="field">{t.person.lastContact}<input type="date" max={localDay()} value={p.lastContact} onChange={(e) => change({ lastContact: e.currentTarget.value })} /></label>
+        </div>
+
+        <h3>{t.person.details}</h3>
+        <p class="soft">{t.person.detailsNote}</p>
+        {p.contacts.map((c, i) => (
+          <div class="contact" key={i}>
+            <select aria-label={t.person.kind} value={c.kind} onChange={(e) => setContact(i, { kind: e.currentTarget.value as ContactDetail['kind'], label: undefined })}>
+              {(['phone', 'email', 'link'] as const).map((k) => <option key={k} value={k}>{t.contact[k]}</option>)}
+            </select>
+            <input aria-label={t.contact[c.kind]} inputMode={c.kind === 'phone' ? 'tel' : c.kind === 'email' ? 'email' : 'url'} autocapitalize="off" value={c.value} onInput={(e) => setContact(i, { value: e.currentTarget.value })} />
+            <button type="button" class="round" aria-label={t.person.remove(c.value || t.contact[c.kind])} onClick={() => change({ contacts: p.contacts.filter((_, n) => n !== i) })}>✕</button>
+          </div>
+        ))}
+        <button type="button" class="quiet" onClick={() => change({ contacts: [...p.contacts, { kind: 'phone', value: '' }] })}>{t.person.addContact}</button>
+
+        {!!others.length && <>
+          <h3>{t.person.knows}</h3>
+          {knows.map((id) => {
+            const name = people.find((o) => o.id === id)?.name ?? ''
+            return <div class="row" key={id}>{name}<button type="button" class="round" aria-label={t.person.remove(name)} onClick={() => { setDirty(true); setKnows(knows.filter((k) => k !== id)) }}>✕</button></div>
+          })}
+          <label class="field">{t.person.addKnows}
+            <select value="" onChange={(e) => { const id = Number(e.currentTarget.value); e.currentTarget.value = ''; if (id) { setDirty(true); setKnows([...knows, id]) } }}>
+              <option value="">{t.person.choose}</option>
+              {others.filter((o) => !knows.includes(o.id)).map((o) => <option key={o.id} value={o.id}>{o.circle ? `${o.name} (${o.circle})` : o.name}</option>)}
+            </select>
+          </label>
+        </>}
+        <label class="field">{t.person.notes}<textarea rows={3} value={p.notes} onInput={(e) => change({ notes: e.currentTarget.value })} /></label>
+      </section>
+      <p role="alert" class="message">{problem}</p>
+      <div class="buttons">
+        <button type="button" class="pill main" disabled={busy !== ''} onClick={save}>{t.add.save}</button>
+        <button type="button" class="pill" onClick={cancel}>{t.cancel}</button>
+      </div>
+    </>
+  )
+}

@@ -1,0 +1,139 @@
+import { localDay } from './day'
+import { db } from './db'
+import { key, type SkillDraft } from './projects'
+import type { ContactDetail, Person } from './types'
+
+/** No contact for a year or more. Unknown dates do not count. */
+export function isDormant(p: Pick<Person, 'lastContact'>, now = new Date()) {
+  const yearAgo = new Date(now)
+  yearAgo.setFullYear(yearAgo.getFullYear() - 1)
+  return p.lastContact !== '' && p.lastContact <= localDay(yearAgo)
+}
+
+/** Everyone, and who knows whom: links added by hand plus people who were in the same project. */
+export async function loadMap() {
+  const [people, connections, members] = await db.transaction('r', [db.people, db.connections, db.projectMembers], () =>
+    Promise.all([db.people.toArray(), db.connections.toArray(), db.projectMembers.toArray()]))
+  const pairs = new Map<string, [number, number]>()
+  const add = (a: number, b: number) => { if (a !== b) pairs.set(a < b ? `${a}-${b}` : `${b}-${a}`, a < b ? [a, b] : [b, a]) }
+  connections.forEach((c) => add(c.personA, c.personB))
+  const inProject = new Map<number, number[]>()
+  for (const m of members) {
+    const others = inProject.get(m.projectId) ?? []
+    others.forEach((o) => add(o, m.personId))
+    inProject.set(m.projectId, [...others, m.personId])
+  }
+  return { people, links: [...pairs.values()] }
+}
+export type MapData = Awaited<ReturnType<typeof loadMap>>
+
+/** People who are the only link between two circles, with the keys of the circles they link to. */
+export function findBridges({ people, links }: MapData) {
+  const circle = new Map(people.map((p) => [p.id, key(p.circle)]))
+  const size = new Map<string, number>()
+  circle.forEach((c) => size.set(c, (size.get(c) ?? 0) + 1))
+  const between = new Map<string, [number, number][]>()
+  for (const [a, b] of links) {
+    const ca = circle.get(a)!, cb = circle.get(b)!
+    if (!ca || !cb || ca === cb || size.get(ca)! < 2 || size.get(cb)! < 2) continue
+    const pair = JSON.stringify([ca, cb].sort())
+    between.set(pair, [...(between.get(pair) ?? []), [a, b]])
+  }
+  const bridges = new Map<number, string[]>()
+  between.forEach((list, pair) => {
+    for (const id of list[0]) if (list.every((l) => l.includes(id))) {
+      const other = (JSON.parse(pair) as string[]).find((c) => c !== circle.get(id))!
+      bridges.set(id, [...(bridges.get(id) ?? []), other])
+    }
+  })
+  return bridges
+}
+
+/** One person with their skills, shared projects and the people they know. */
+export async function getPerson(id: number) {
+  return db.transaction('r', [db.people, db.skills, db.personSkills, db.projects, db.projectMembers, db.connections], async () => {
+    const person = await db.people.get(id)
+    if (!person) return undefined
+    const skills = await Promise.all((await db.personSkills.where({ personId: id }).toArray()).map(async (s) => ({ label: (await db.skills.get(s.skillId))?.label ?? '', level: s.level, example: s.example })))
+    const mine = await db.projectMembers.where({ personId: id }).toArray()
+    const projects = await Promise.all(mine.map(async (m) => ({ ...(await db.projects.get(m.projectId))!, role: m.role, did: m.example })))
+    const { links } = await loadMap()
+    const byHand = (await db.connections.toArray()).filter((c) => c.personA === id || c.personB === id).map((c) => (c.personA === id ? c.personB : c.personA))
+    return {
+      person,
+      skills: skills.sort((a, b) => b.level - a.level),
+      projects: projects.sort((a, b) => (b.end || b.start).localeCompare(a.end || a.start)),
+      knows: links.filter((l) => l.includes(id)).map(([a, b]) => (a === id ? b : a)),
+      knowsByHand: [...new Set(byHand)],
+    }
+  })
+}
+export type PersonDetails = NonNullable<Awaited<ReturnType<typeof getPerson>>>
+
+export interface PersonEdit extends Omit<Person, 'id' | 'supportTypes' | 'careerResources' | 'visibility'> { skills: SkillDraft[]; knowsByHand: number[] }
+
+/** Adds a person (id null) or changes one, with their skills and the people they know. All or nothing. Returns the id. */
+export async function savePerson(id: number | null, { skills, knowsByHand, ...edit }: PersonEdit) {
+  return db.transaction('rw', [db.people, db.skills, db.personSkills, db.connections], async () => {
+    const fields = { ...edit, name: edit.name.trim(), circle: edit.circle.trim(), contacts: edit.contacts.map((c) => ({ ...c, value: c.value.trim() })).filter((c) => c.value) satisfies ContactDetail[] }
+    if (id === null) id = await db.people.add({ ...fields, supportTypes: [], careerResources: [], visibility: 'private' })
+    else if (!(await db.people.update(id, fields)) && !(await db.people.get(id))) throw new Error('This person no longer exists')
+
+    const personId = id
+    const known = new Map((await db.skills.toArray()).map((s) => [key(s.label), s.id]))
+    const before = await db.personSkills.where({ personId }).toArray()
+    const kept = new Set<number>()
+    for (const s of skills) {
+      if (!s.label.trim()) continue
+      const skillId = known.get(key(s.label)) ?? await db.skills.add({ label: s.label.trim(), taxonomyRef: '', parentId: null })
+      known.set(key(s.label), skillId)
+      if (kept.has(skillId)) continue // the same skill typed twice: the first one counts
+      kept.add(skillId)
+      const old = before.find((b) => b.skillId === skillId)
+      const values = { level: s.level, example: s.example.trim(), confirmedByUser: true }
+      if (old) await db.personSkills.update(old.id, values)
+      else await db.personSkills.add({ personId, skillId, ...values })
+    }
+    await db.personSkills.bulkDelete(before.filter((b) => !kept.has(b.skillId)).map((b) => b.id))
+
+    const links = (await db.connections.toArray()).filter((c) => c.personA === personId || c.personB === personId)
+    const other = (c: { personA: number; personB: number }) => (c.personA === personId ? c.personB : c.personA)
+    await db.connections.bulkDelete(links.filter((c) => !knowsByHand.includes(other(c))).map((c) => c.id))
+    for (const k of new Set(knowsByHand)) if (k !== personId && !links.some((c) => other(c) === k) && await db.people.get(k)) await db.connections.add({ personA: personId, personB: k })
+    return personId
+  })
+}
+
+/** Deletes a person, everything that points to them, and the original text of their projects, which no screen shows. Projects and skills stay. */
+export async function deletePerson(id: number) {
+  await db.transaction('rw', [db.people, db.projects, db.projectMembers, db.personSkills, db.connections, db.taskMatches, db.asks, db.nudges], async () => {
+    await db.people.delete(id)
+    const projectIds = (await db.projectMembers.where({ personId: id }).toArray()).map((m) => m.projectId)
+    await db.projects.where('id').anyOf(projectIds).modify({ rawText: '' })
+    await db.projectMembers.where({ personId: id }).delete()
+    await db.personSkills.where({ personId: id }).delete()
+    await db.connections.filter((c) => c.personA === id || c.personB === id).delete()
+    await db.taskMatches.filter((m) => m.personId === id).modify({ personId: null })
+    await db.asks.where({ personId: id }).delete()
+    await db.asks.filter((a) => a.referralPersonId === id).modify({ referralPersonId: null })
+    await db.nudges.filter((n) => n.personIds.includes(id)).delete()
+  })
+}
+
+export const setRelationship = (id: number, relationshipType: Person['relationshipType']) => db.people.update(id, { relationshipType })
+export const renameCircle = (from: string, to: string) => db.people.filter((p) => key(p.circle) === key(from)).modify({ circle: to.trim() })
+
+/** Address for a contact detail, or null if it is not a plain phone number, email or web link. */
+export function contactHref({ kind, value }: ContactDetail) {
+  const v = value.trim()
+  if (kind === 'phone') {
+    // Two numbers, an extension or a service code (*21#) is shown but not dialled: guessing could call the wrong person.
+    const n = v.replace(/^((?:\+|00)[\d\s-]*)\(0\)/, '$1').replace(/[\s().\/\-\u2010-\u2015]/g, '')
+    return /^\+?\d{3,15}$/.test(n) ? `tel:${n}` : null
+  }
+  if (kind === 'email') return /^[^\s@]+@[^\s@]+$/.test(v) ? `mailto:${encodeURIComponent(v).replace('%40', '@')}` : null
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(v) && !/^[^/:]+\.[^/:]+:\d/.test(v) ? v : `https://${v}`)
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null
+  } catch { return null }
+}

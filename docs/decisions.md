@@ -39,3 +39,10 @@ Short log: what was decided and why.
 | 2026-12-21 | The published page carries a content security policy: it can connect only to its own site and api.anthropic.com | Backs up the privacy rule; does not cover the PDF worker or service worker |
 | 2026-12-21 | Contact-detail removal prefers removing too much over too little, and the notice says it can miss some | No filter finds every way of writing them |
 | 2026-12-21 | Same new name in several projects = one person; twice in one project = two people | Fits CVs and still allows namesakes |
+| 2026-12-21 | The map is SVG drawn by our own code; d3-force only decides positions | Keeps the accepted look; the drawing stays reachable by keyboard and screen reader |
+| 2026-12-21 | Above 50 people each circle is one ball; a person who is the only link between two circles stays visible next to it | The bridge is the insight the map is for, so grouping must not hide it |
+| 2026-12-21 | People from the same project are drawn as knowing each other | No extra typing; links can also be added by hand |
+| 2026-12-21 | Deleting a person also deletes the original text of their projects | No screen shows that text, so the user could not remove the person from it |
+| 2026-12-21 | A phone field with two numbers, an extension or a service code is shown but not tappable | Guessing could call the wrong person |
+| 2026-12-21 | Cards sit at the bottom on narrow screens and on the right from 700 px | The chosen person is never behind their own card |
+| 2026-12-21 | Profile pictures are planned for later (`docs/future-ideas.md`) | User's request |
