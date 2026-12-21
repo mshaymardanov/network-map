@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { backupIsDue, countData, getSettings } from '../data'
+import { AddProject } from './AddProject'
+import { People } from './People'
 import { saveBackup } from './saveBackup'
 import { Settings } from './Settings'
 import { t } from './strings'
@@ -16,6 +18,21 @@ export function App() {
   const refresh = async () => setCounts(await countData())
   useEffect(() => { refresh().catch(() => setFailed(true)) }, [])
 
+  const [message, setMessage] = useState('')
+  const dirty = useRef(false)
+  // Asks first when something typed would be lost.
+  const go = (next: Screen, note = '') => {
+    if (dirty.current && !confirm(t.add.confirmLeave)) return
+    dirty.current = false
+    setMessage(note); setScreen(next)
+  }
+  useEffect(() => { window.scrollTo(0, 0) }, [screen])
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault() }
+    addEventListener('beforeunload', warn)
+    return () => removeEventListener('beforeunload', warn)
+  }, [])
+
   const soon = () => alert(t.comingSoon)
   const remind = screen === 'map' && !menu && !later && backupIsDue(getSettings().lastBackup, counts.people)
   const backup = async () => {
@@ -24,9 +41,13 @@ export function App() {
 
   if (screen !== 'map') return (
     <main class="page">
-      <button type="button" class="pill" onClick={() => setScreen('map')}><span aria-hidden="true">‹ </span>{t.back}</button>
+      <button type="button" class="pill" onClick={() => go('map')}><span aria-hidden="true">‹ </span>{t.back}</button>
       <h1>{t.screens[screen]}</h1>
-      {screen === 'settings' ? <Settings counts={counts} refresh={refresh} /> : <p class="soft">{t.placeholder[screen]}</p>}
+      {screen === 'settings' && <Settings counts={counts} refresh={refresh} />}
+      {screen === 'people' && <People message={message} />}
+      {screen === 'tasks' && <p class="soft">{t.placeholder.tasks}</p>}
+      {screen === 'add' && <AddProject setDirty={(d) => { dirty.current = d }} onSettings={() => go('settings')}
+        onSaved={(n) => { dirty.current = false; refresh().catch(() => setFailed(true)); go('people', t.add.saved(n)) }} />}
     </main>
   )
   return (
@@ -41,7 +62,7 @@ export function App() {
       {menu && (
         <nav class="sheet menu" aria-label={t.menu}>
           {(['tasks', 'people', 'settings'] as const).map((id) => (
-            <button type="button" key={id} onClick={() => { setMenu(false); setScreen(id) }}>{t.screens[id]}</button>
+            <button type="button" key={id} onClick={() => { setMenu(false); go(id) }}>{t.screens[id]}</button>
           ))}
           <button type="button" class="soft" onClick={() => setMenu(false)}>{t.close}</button>
         </nav>
@@ -58,7 +79,7 @@ export function App() {
       )}
       {!menu && !remind && (
         <div class="actions">
-          <button type="button" class="pill main" onClick={soon}>{t.actions.addProject}</button>
+          <button type="button" class="pill main" onClick={() => go('add')}>{t.actions.addProject}</button>
           <button type="button" class="pill" onClick={soon}>{t.actions.getHelp}</button>
         </div>
       )}

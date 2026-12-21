@@ -33,3 +33,9 @@ Short log: what was decided and why.
 | 2026-12-21 | "Dormant" is worked out from the last contact date, not stored | A stored flag would go out of date by itself |
 | 2026-12-21 | Settings and the API key live in localStorage, people and projects in IndexedDB | Backup reads only IndexedDB, so the key cannot end up in a backup |
 | 2026-12-21 | Record ids are numbers | Short to send to the AI; `crypto.randomUUID` is missing when testing over plain http on the phone |
+| 2026-12-21 | Claude is called with Anthropic's official SDK, loaded only when the AI button is pressed | Handles retries and errors; keeps the first load small |
+| 2026-12-21 | Anthropic's automatic fallback is on: a text wrongly declined by a safety filter is retried on another Claude model | Fewer dead ends; the text still goes only to Anthropic |
+| 2026-12-21 | PDFs are read with the "legacy" build of pdf.js | Also runs on older iPhones and iPads |
+| 2026-12-21 | The published page carries a content security policy: it can connect only to its own site and api.anthropic.com | Backs up the privacy rule; does not cover the PDF worker or service worker |
+| 2026-12-21 | Contact-detail removal prefers removing too much over too little, and the notice says it can miss some | No filter finds every way of writing them |
+| 2026-12-21 | Same new name in several projects = one person; twice in one project = two people | Fits CVs and still allows namesakes |

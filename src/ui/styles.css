@@ -24,11 +24,11 @@ body { background:var(--bg2); color:var(--ink); font:16px/1.5 Inter, system-ui, 
 .hint { max-width:34ch; margin:0; }
 @media (max-height:560px) { .home:has(.sheet) > :is(.you,.hint) { visibility:hidden; } }
 
-button, select, input { font:inherit; color:inherit; }
+button, select, input, textarea { font:inherit; color:inherit; }
 button, .file { min-height:44px; min-width:44px; border:0; background:none; cursor:pointer; border-radius:24px; padding:0 18px; transition:transform .18s; }
 button:active { transform:scale(.96); }
 button:disabled { opacity:.45; cursor:default; }
-:is(button,select,input):focus-visible, .file:focus-within { outline:3px solid var(--work); outline-offset:2px; }
+:is(button,select,input,textarea):focus-visible, .file:focus-within { outline:3px solid var(--work); outline-offset:2px; }
 .pill { background:var(--card); -webkit-backdrop-filter:blur(18px) saturate(1.5); backdrop-filter:blur(18px) saturate(1.5); border:1px solid var(--line); box-shadow:var(--shadow), inset 0 1px 0 var(--edge); font-size:14.5px; font-weight:600; letter-spacing:-.01em; white-space:nowrap; }
 .pill.main { background:linear-gradient(180deg,#4f76f5,#3357dc); color:#fff; border-color:transparent; box-shadow:0 8px 24px rgba(62,103,239,.4), inset 0 1px 0 rgba(255,255,255,.35); }
 .pill.danger { color:color-mix(in oklab,var(--family),var(--ink) 25%); }
@@ -59,7 +59,24 @@ p { margin:6px 0; }
 .message { font-weight:600; min-height:1.5em; }
 .row { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:52px; border-bottom:1.5px dotted color-mix(in srgb,var(--soft),transparent 55%); }
 .field { display:grid; gap:6px; margin-top:14px; font-weight:500; }
-select, .field input { min-height:44px; min-width:0; background:var(--bg); border:1px solid var(--line); border-radius:14px; padding:0 12px; font-size:16px; font-weight:400; }
+select, textarea, .field input, .skill > input { min-height:44px; min-width:0; background:var(--bg); border:1px solid var(--line); border-radius:14px; padding:0 12px; font-size:16px; font-weight:400; }
+textarea { padding:10px 12px; width:100%; resize:vertical; line-height:1.5; }
+::placeholder { color:var(--soft); opacity:.8; }
+.pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:0 12px; }
+.pair .field { align-content:end; min-width:0; } .pair :is(input,select) { width:100%; }
+.label { font-weight:500; margin-top:14px; }
+.tick { display:flex; align-items:center; gap:10px; min-height:44px; overflow-wrap:anywhere; } .tick.strong { font-weight:650; }
+input[type=checkbox] { width:22px; height:22px; margin:0; flex:none; accent-color:#3e67ef; }
+.person { border:0; margin:0; padding:8px 0 14px; min-width:0; border-bottom:1.5px dotted color-mix(in srgb,var(--soft),transparent 55%); }
+.person + .pill { margin-top:14px; }
+.off { opacity:.6; }
+.skill { display:grid; grid-template-columns:32px minmax(0,1fr); gap:6px; align-items:center; margin:6px 0; } .skill :is(select,.soft) { grid-column:2; } .skill .soft { margin:0 0 6px; overflow-wrap:anywhere; }
+@media (min-width:560px) { .skill { grid-template-columns:32px minmax(0,1fr) 150px; } .skill select { grid-column:auto; } .skill .soft { grid-column:2/-1; } }
+.box { display:grid; align-items:center; min-height:44px; }
+.quiet { padding:0 4px; font-weight:600; font-size:14.5px; color:color-mix(in oklab,var(--work),var(--ink) 25%); }
+.reading { display:inline-flex; align-items:center; font-weight:600; animation:breathe 1.8s ease-in-out infinite; } @keyframes breathe { 50% { opacity:.45; } }
+.people { list-style:none; } .people li { display:flex; gap:12px; padding:10px 0; border-bottom:1.5px dotted color-mix(in srgb,var(--soft),transparent 55%); } .people li:last-child { border:0; } .people div { min-width:0; overflow-wrap:anywhere; } .people p { margin:0; }
+.dot { width:14px; height:14px; margin-top:5px; border-radius:50%; flex:none; box-shadow:inset 0 2px 3px rgba(255,255,255,.4); }
 /* own arrow: Safari ignores the height of its native drop-down */
 select { -webkit-appearance:none; appearance:none; padding-right:36px; background:linear-gradient(45deg,transparent 50%,var(--soft) 50%) right 18px center/6px 6px no-repeat, linear-gradient(-45deg,transparent 50%,var(--soft) 50%) right 12px center/6px 6px no-repeat, var(--bg); }
 input[type=color] { width:52px; height:44px; border:0; background:none; padding:4px; }

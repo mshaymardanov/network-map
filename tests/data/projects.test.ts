@@ -1,0 +1,30 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, expect, test } from 'vitest'
+import { createBackup, db, emptyData, listPeople, parseBackup, replaceAll, saveProjects, type PersonDraft, type ProjectDraft } from '../../src/data'
+
+beforeEach(() => replaceAll(emptyData()))
+const person = (p: Partial<PersonDraft> = {}): PersonDraft => ({ existingId: null, name: 'Ana Test', circle: 'HQ', relationshipType: 'work', role: 'Lead', example: '', skills: [{ label: 'Budgeting', level: 3, example: '' }], contacts: [], ...p })
+const project = (people: PersonDraft[], p: Partial<ProjectDraft> = {}): ProjectDraft => ({ name: 'Trip', description: '', start: '', end: '2025-05-01', source: 'pasted', rawText: 'raw', people, ...p })
+
+test('one new person in two projects is saved once, and skills are shared', async () => {
+  await saveProjects([project([person()]), project([person({ name: ' ana  test ', skills: [{ label: 'budgeting', level: 1, example: '' }, { label: 'Singing', level: 2, example: '' }] })], { end: '2026-02-01' })], '2026-12-21')
+  const people = await listPeople()
+  expect(people).toHaveLength(1)
+  expect(people[0]).toMatchObject({ name: 'Ana Test', lastContact: '2026-02-01', visibility: 'private', skills: ['Budgeting', 'Singing'] })
+  expect(await db.skills.count()).toBe(2)
+  expect(await db.projectMembers.count()).toBe(2)
+  expect((await db.personSkills.toArray())[0].level).toBe(3)
+  expect(parseBackup(await (await createBackup()).text()).people).toHaveLength(1)
+})
+
+test('a known person keeps their details; an unlinked same name becomes a second person', async () => {
+  await saveProjects([project([person({ contacts: [{ kind: 'email', value: 'a@example.com' }] })])], '2026-12-21')
+  const [{ id }] = await listPeople()
+  await db.people.update(id, { circle: 'Friends of mine', tie: 'strong' })
+  await saveProjects([project([person({ existingId: id, circle: 'Other', contacts: [{ kind: 'email', value: 'A@example.com' }, { kind: 'phone', value: '1' }] })], { end: '2020-01-01' })], '2026-12-21')
+  expect(await db.people.get(id)).toMatchObject({ circle: 'Friends of mine', tie: 'strong', lastContact: '2025-05-01', contacts: [{ value: 'a@example.com' }, { value: '1' }] })
+  await saveProjects([project([person()], { end: '2030-01-01' })], '2026-12-21')
+  const people = await listPeople()
+  expect(people).toHaveLength(2)
+  expect(people.find((p) => p.id !== id)?.lastContact).toBe('2026-12-21') // never in the future
+})
