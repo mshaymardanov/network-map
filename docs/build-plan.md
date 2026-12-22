@@ -1,6 +1,6 @@
 # Build plan: Network Map, version 1
 
-Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 done, milestone 13 done, milestone 14 done (on this branch, to try out)** · 22 Dec 2026
+Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 done, milestone 13 done, milestone 14 done, milestone 15 next (no hurry)** · 22 Dec 2026
 
 ## Decisions from the interview
 
@@ -131,7 +131,7 @@ Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad,
 - Quieter lines between people, gold bridge lines stand out. Names show on hover or tap, and always for bridges and close ties. People with the same initials get a small number. The card of a bridge says in plain words which circles they link.
 - *Try it:* load the sample people; tap yourself; tap a circle; give someone a second circle and type.
 
-### 14 · Richer tie strength, reach and current needs (on the branch `tie-dimensions`, to try out)
+### 14 · Richer tie strength, reach and current needs (tried on a branch, kept 22 Dec 2026)
 - Four 1 to 5 ratings per person (time, emotional closeness, trust and confiding, mutual help), each with an "i"; an overall closeness score sets the distance on the map, and strong / weak / dormant is worked out from it. Existing strong / weak become starting values. Claude may suggest starting values when reading a project; you confirm them.
 - Their reach (where they have connections, position and influence, who they can introduce you to) and what they are working on (with its date; "may be out of date" after about 6 months), in a closed "More about them" section. Never sent to Claude unless a button clearly says so.
 - "Get help with a task" suggests people whose reach covers a missing skill's field. High reach makes the ball a little bigger. The ask screen shows their current need as a reminder, never in the message.
@@ -143,6 +143,12 @@ Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad,
 - All animation pauses when the tab is hidden.
 - Respects "reduce motion", and a "Simple map" setting turns off glow and pulses.
 - *Try it:* on a real iPhone with 300 people: does it stay smooth? Report what was measured.
+
+### 16 · Show who a selected person is connected to (asked for on 22 Dec 2026)
+- When you tap a person, their lines to everyone they know light up clearly, and those people are highlighted too (also in other circles). Everyone else fades back.
+- Line style shows the kind of tie: close ties stronger, weaker ties thinner, dormant ones dashed or dimmer, and the gold bridge line kept.
+- A short line on the person card says how many people they are connected to; tapping the empty map clears it.
+- *Try it:* tap Lena Berg on the sample map and see her links across circles.
 
 ## Project skills to write as we go
 - `add-screen`: new screen + route + strings + test.
