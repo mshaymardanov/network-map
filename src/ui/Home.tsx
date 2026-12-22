@@ -18,7 +18,8 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState<'menu' | 'legend' | null>(null)
   const [, redraw] = useState(0)
-  const svg = useRef<SVGSVGElement>(null), sheet = useRef<HTMLElement>(null), map = useRef<ReturnType<typeof drawMap> | null>(null)
+  const [circlesOpen, setCirclesOpen] = useState({ open: 0, all: 0 }) // all stays 0 when the map is small enough to show everyone
+  const refocus = useRef(false), middle = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null), sheet = useRef<HTMLElement>(null), map = useRef<ReturnType<typeof drawMap> | null>(null)
 
   const load = async () => {
     const [m, people] = await Promise.all([loadMap(), listPeople()])
@@ -37,7 +38,8 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   const tap = useRef(select)
   tap.current = (s) => { setOpen(null); select(s) }
   useLayoutEffect(() => {
-    map.current = drawMap(svg.current!, data ?? { people: [], links: [] }, (s) => tap.current(s), chosen, covered())
+    setCirclesOpen({ open: 0, all: 0 })
+    map.current = drawMap(svg.current!, data ?? { people: [], links: [] }, (s) => tap.current(s), chosen, covered(), (open, all) => setCirclesOpen({ open, all }))
     return () => map.current?.stop()
   }, [data])
 
@@ -49,6 +51,12 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
     if (other && other !== circle && !confirm(t.map.confirmMerge(other.name))) return
     change(async () => { await renameCircle(circle!.name, name); select({ circle: nameKey(name) }) })
   }
+  const all = (on: boolean) => {
+    if (chosen) tap.current(null) // nobody chosen stays hidden inside a closed circle
+    map.current?.openAll(on)
+    refocus.current = true // the pressed button may be gone
+  }
+  useLayoutEffect(() => { if (refocus.current) { refocus.current = false; middle.current?.querySelector('button')?.focus() } }, [circlesOpen])
   const backup = async () => { try { if (await saveBackup()) { later = true; redraw((n) => n + 1) } } catch { alert(t.data.failed) } }
   const remind = !open && !chosen && !later && backupIsDue(getSettings().lastBackup, saved)
   const checkBack = !open && !chosen && !remind && !askLater ? asked[0] : undefined
@@ -71,6 +79,12 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
     <main class="home">
       <div class="sky" aria-hidden="true"><i /><i /><i /></div>
       <h1 class="hidden">{t.appName}</h1>
+      {!!circlesOpen.all && !open && (
+        <div class="corner middle" ref={middle}>
+          {circlesOpen.open < circlesOpen.all && <button type="button" class="pill" onClick={() => all(true)}>{t.map.openAll}</button>}
+          {!!circlesOpen.open && <button type="button" class="pill" onClick={() => all(false)}>{t.map.closeAll}</button>}
+        </div>
+      )}
       <svg ref={svg} class="map" role="group" aria-label={t.map.label} />
       {(data || failed) && <p class={failed || !data?.people.length ? 'soft hint' : 'hidden'} role="status">{failed ? t.loadFailed : data!.people.length ? t.map.saved(data!.people.length) : t.placeholder.map}</p>}
       <button type="button" class="pill round corner left" aria-label={t.map.legend} aria-expanded={open === 'legend'} onClick={() => { select(null); setOpen(open === 'legend' ? null : 'legend') }}>
@@ -111,7 +125,10 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
       {!open && circle && card(circle.name, <>
         <p class="soft">{t.map.people(circle.people.length)}</p>
         {topSkills() && <p>{t.map.goodAt(topSkills())}</p>}
-        <div class="buttons"><button type="button" class="pill" onClick={rename}>{t.map.rename}</button></div>
+        <div class="buttons">
+          <button type="button" class="pill" onClick={rename}>{t.map.rename}</button>
+          {!!circlesOpen.all && <button type="button" class="pill" onClick={() => { tap.current(null); map.current?.close(circle.key) }}>{t.map.closeCircle}</button>}
+        </div>
       </>)}
       {remind && (
         <section class="sheet" aria-label={t.reminder.title} ref={sheet}>

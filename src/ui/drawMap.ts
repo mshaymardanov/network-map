@@ -32,8 +32,9 @@ export function groupCircles(people: Person[]) {
 }
 
 let opened = false // people float out from you only the first time
+const unfolded = new Set<string>() // circles the user opened; they stay open until closed, also when the map is drawn again
 
-export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selected) => void, first: Selected, covered: Covered) {
+export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selected) => void, first: Selected, covered: Covered, onOpen: (open: number, all: number) => void) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const NS = 'http://www.w3.org/2000/svg'
   const make = <K extends keyof SVGElementTagNameMap>(tag: K, cls: string, parent: Element) => {
@@ -65,7 +66,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     const old = new Map(dots.map((d) => [d.id, d])), focused = (document.activeElement as SVGElement | null)?.dataset?.id
     svg.innerHTML = gradients()
     const under = make('g', '', svg), wires = make('g', '', svg), over = make('g', '', svg), names = make('g', '', svg)
-    const open = openCircle(), dotOf = new Map<number, Dot>()
+    const dotOf = new Map<number, Dot>()
     dots = []; lines = []; hulls = []
     const dot = (d: Pick<Dot, 'id' | 'type' | 'r' | 'name'> & Partial<Dot>, says: string, inside: string) => {
       const from = old.get(d.id) ?? (d.group && old.get('c' + d.group.key))
@@ -87,7 +88,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       { id: `p${p.id}`, person: p, group, type: p.relationshipType, r: Math.min(26, 11 + 2.3 * Math.sqrt(knows.get(p.id) ?? 0)), name: p.name, bridge: bridges.has(p.id) },
       t.map.person(p.name, t.relationship[p.relationshipType]), initials(p.name)))
     for (const c of real) {
-      if (!crowded || c.key === open) { c.people.forEach((p) => person(p, c)); continue }
+      if (!crowded || unfolded.has(c.key)) { c.people.forEach((p) => person(p, c)); continue }
       // Closed: one ball for the circle, with whoever links it to another circle standing next to it.
       const shown = c.people.filter((p) => bridges.has(p.id)), rest = c.people.filter((p) => !bridges.has(p.id))
       shown.forEach((p) => person(p, c))
@@ -170,7 +171,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   function aim() {
     const list = sel ? dots.filter((d) => d.on) : dots
     const x0 = Math.min(...list.map((d) => d.x - d.r)) - 22, x1 = Math.max(...list.map((d) => d.x + d.r)) + 22, y0 = Math.min(...list.map((d) => d.y - d.r)) - 30, y1 = Math.max(...list.map((d) => d.y + d.r)) + 24
-    const top = 64, tall = Math.max(80, H - top - room.bottom), wide = Math.max(80, W - room.right), k = Math.min(wide / (x1 - x0), tall / (y1 - y0), 2.2)
+    const top = crowded ? 92 : 64, tall = Math.max(80, H - top - room.bottom), wide = Math.max(80, W - room.right), k = Math.min(wide / (x1 - x0), tall / (y1 - y0), 2.2)
     goal = { k, x: wide / 2 - k * (x0 + x1) / 2, y: top + tall / 2 - k * (y0 + y1) / 2 }
   }
 
@@ -293,16 +294,22 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   const resized = new ResizeObserver(() => { if (svg.clientWidth !== W || svg.clientHeight !== H) layout() })
   resized.observe(svg)
 
-  build()
+  const told = () => { if (crowded) onOpen(real.filter((c) => unfolded.has(c.key)).length, real.length) }
+  const startKey = openCircle()
+  if (crowded && startKey && real.some((c) => c.key === startKey)) unfolded.add(startKey)
+  build(); told()
   frame = requestAnimationFrame(draw)
   return {
     /** Shows a person or circle. `covered` is the part of the screen behind a card. */
     show(next: Selected, covered: Covered) {
-      const before = crowded && openCircle()
       sel = next; room = covered
-      if (crowded && openCircle() !== before) build()
+      const key = openCircle()
+      if (crowded && key && real.some((c) => c.key === key) && !unfolded.has(key)) { unfolded.add(key); build(); told() }
       else { marks(); aim() }
     },
+    /** Opens every circle, or closes them all. */
+    openAll(on: boolean) { unfolded.clear(); if (on) real.forEach((c) => unfolded.add(c.key)); build(); told() },
+    close(key: string) { if (unfolded.delete(key)) { build(); told() } },
     stop() { cancelAnimationFrame(frame); resized.disconnect(); device.removeEventListener('change', paint); sim?.stop() },
   }
 }

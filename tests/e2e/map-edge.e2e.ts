@@ -58,7 +58,7 @@ for (const [n, circles, shown] of [[50, 5, 50], [51, 5, 5], [200, 25, 25]] as co
   const all = await balls(page)
   const over = all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < (a.r + b.r) * .8).map((b) => `${a.name} / ${b.name}`))
   expect(await allOnScreen(page)).toEqual([])
-  if (info.project.name === 'mac') expect(fps).toBeGreaterThan(25) // the test version of Safari draws without the graphics chip, so its speed says nothing about an iPhone
+  if (info.project.name === 'mac') expect(fps).toBeGreaterThan(15) // about 60 alone, lower while other tests run; the test version of Safari draws without the graphics chip, so its speed says nothing about an iPhone
   expect(over).toEqual([])
 })
 

@@ -52,9 +52,11 @@ test('sample map: circles are grouped, the bridge stands out, circle and person 
   await expect(page.getByText('Not in touch for a year or more')).toBeVisible()
   await page.getByRole('button', { name: 'Map', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Anna Lund' })).toBeVisible()
-  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Add a project' })).toBeVisible()
-  await expect(map.getByRole('button', { name: /circle of/ })).toHaveCount(8)
+  await expect(map.getByRole('button', { name: 'Ben Okafor, Work' })).toBeVisible() // Old office stays open until it is closed
+  await page.getByRole('button', { name: 'Close all' }).click()
+  await expect(map.getByRole('button', { name: 'Ben Okafor, Work' })).toHaveCount(0)
 })
 
 test('legend, dragging and zooming', async ({ page }, info) => {
@@ -63,7 +65,7 @@ test('legend, dragging and zooming', async ({ page }, info) => {
   await expect(page.getByText('The only link between two circles')).toBeVisible()
   await page.waitForTimeout(600)
   await page.screenshot({ path: info.outputPath('legend.png') })
-  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.waitForTimeout(900)
   const lena = page.getByRole('button', { name: 'Lena Berg, Work' }), before = (await lena.boundingBox())!
   const x = before.x + before.width / 2, y = before.y + before.height / 2
