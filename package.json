@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "test": "vitest run --passWithNoTests",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test --workers=4 && SPEED=1 playwright test --grep smooth --project=mac --workers=1"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

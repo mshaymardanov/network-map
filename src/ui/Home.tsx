@@ -1,8 +1,8 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { backupIsDue, findBridges, getSettings, isDormant, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setRelationship, type MapData, type RelationshipType } from '../data'
+import { backupIsDue, findBridges, getSettings, isDormant, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type RelationshipType } from '../data'
 import type { Screen } from './App'
-import { drawMap, groupCircles, type Selected } from './drawMap'
+import { drawMap, groupCircles, type Circle, type Selected } from './drawMap'
 import { Face } from './face'
 import { Info } from './Info'
 import { saveBackup } from './saveBackup'
@@ -18,6 +18,9 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState<'menu' | 'legend' | null>(null)
   const [, redraw] = useState(0)
+  const [moved, setMoved] = useState<{ text: string; undo: () => void } | null>(null)
+  const noted = useRef(false) // the map leaves room for the note
+  noted.current = !!moved
   const [circlesOpen, setCirclesOpen] = useState({ open: 0, all: 0 }) // all stays 0 when the map is small enough to show everyone
   const refocus = useRef(false), middle = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null), sheet = useRef<HTMLElement>(null), map = useRef<ReturnType<typeof drawMap> | null>(null)
 
@@ -34,12 +37,23 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   const chosen: Selected = person || circle ? selected : null
 
   // Cards cover the bottom of a narrow screen and the right side of a wide one (see .sheet in styles.css).
-  const covered = () => !sheet.current ? { bottom: 84, right: 0 } : innerWidth < 700 ? { bottom: sheet.current.offsetHeight + 24, right: 0 } : { bottom: 24, right: sheet.current.offsetWidth + 24 }
+  const covered = () => !sheet.current ? { bottom: noted.current ? 150 : 84, right: 0 } : innerWidth < 700 ? { bottom: sheet.current.offsetHeight + 24, right: 0 } : { bottom: 24, right: sheet.current.offsetWidth + 24 }
+  const drop = useRef((_p: Person, _c: Circle) => {})
+  drop.current = async (p, c) => {
+    const from = p.circle
+    tap.current(null) // an open card would cover the note with Undo
+    if (!await change(() => setCircle(p.id, c.name))) return
+    setMoved({ text: t.map.moved(p.name, c.name), undo: async () => { if (await change(() => setCircle(p.id, from))) { back.current = p.id; setMoved(null); setHold(false) } } }) // the note goes once the map shows them back
+  }
+  const [hold, setHold] = useState(false) // the note waits while Undo has focus or the pointer is on it
+  useEffect(() => { if (!moved || hold) return; const hide = setTimeout(() => setMoved(null), 10_000); return () => clearTimeout(hide) }, [moved, hold])
+  const back = useRef(0) // after Undo, focus goes to the person on the map
   const tap = useRef(select)
   tap.current = (s) => { setOpen(null); select(s) }
   useLayoutEffect(() => {
     setCirclesOpen({ open: 0, all: 0 })
-    map.current = drawMap(svg.current!, data ?? { people: [], links: [] }, (s) => tap.current(s), chosen, covered(), (open, all) => setCirclesOpen({ open, all }))
+    map.current = drawMap(svg.current!, data ?? { people: [], links: [] }, (s) => tap.current(s), chosen, covered(), (open, all) => setCirclesOpen({ open, all }), (p, c) => drop.current(p, c))
+    if (back.current) { svg.current!.querySelector<SVGElement>(`[data-id="p${back.current}"]`)?.focus(); back.current = 0 }
     return () => map.current?.stop()
   }, [data])
 
@@ -58,9 +72,9 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   }
   useLayoutEffect(() => { if (refocus.current) { refocus.current = false; middle.current?.querySelector('button')?.focus() } }, [circlesOpen])
   const backup = async () => { try { if (await saveBackup()) { later = true; redraw((n) => n + 1) } } catch { alert(t.data.failed) } }
-  const remind = !open && !chosen && !later && backupIsDue(getSettings().lastBackup, saved)
-  const checkBack = !open && !chosen && !remind && !askLater ? asked[0] : undefined
-  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, circle?.key, open, remind, checkBack])
+  const remind = !open && !chosen && !moved && !later && backupIsDue(getSettings().lastBackup, saved)
+  const checkBack = !open && !chosen && !moved && !remind && !askLater ? asked[0] : undefined
+  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, circle?.key, open, remind, checkBack, !!moved])
 
   const card = (title: string, content: ComponentChildren, face?: ComponentChildren) => (
     <section class="sheet" ref={sheet} aria-label={title}>
@@ -94,6 +108,9 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
         <svg width="20" height="20" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
       </button>
 
+      <div role="status" class={moved ? 'toast' : 'hidden'} onFocusIn={() => setHold(true)} onFocusOut={() => setHold(false)} onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
+        {moved && <><span>{moved.text}</span><button type="button" class="quiet" onClick={moved.undo}>{t.map.undo}</button></>}
+      </div>
       {open === 'menu' && (
         <nav class="sheet menu" aria-label={t.menu} ref={sheet}>
           {(['tasks', 'people', 'settings'] as const).map((id) => <button type="button" key={id} onClick={() => go(id)}>{t.screens[id]}</button>)}

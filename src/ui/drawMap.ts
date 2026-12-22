@@ -8,7 +8,7 @@ export type Selected = { person: number } | { circle: string } | null
 export interface Covered { bottom: number; right: number } // part of the screen behind a card or buttons
 export const CROWDED = 50 // with more people than this, circles show as one ball each until tapped
 
-interface Circle { key: string; name: string; people: Person[]; type: RelationshipType; home: [number, number] }
+export interface Circle { key: string; name: string; people: Person[]; type: RelationshipType; home: [number, number] }
 interface Dot { id: string; person?: Person; circle?: Circle; group?: Circle; me?: boolean; type: RelationshipType | 'me'; r: number; bridge: boolean
   x: number; y: number; vx?: number; vy?: number; fx?: number | null; fy?: number | null // where the forces put it
   px: number; py: number; sx: number; sy: number; sr: number; on: boolean // where it is shown now
@@ -34,7 +34,7 @@ export function groupCircles(people: Person[]) {
 let opened = false // people float out from you only the first time
 const unfolded = new Set<string>() // circles the user opened; they stay open until closed, also when the map is drawn again
 
-export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selected) => void, first: Selected, covered: Covered, onOpen: (open: number, all: number) => void) {
+export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selected) => void, first: Selected, covered: Covered, onOpen: (open: number, all: number) => void, onDrop: (person: Person, circle: Circle) => void) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const NS = 'http://www.w3.org/2000/svg'
   const make = <K extends keyof SVGElementTagNameMap>(tag: K, cls: string, parent: Element) => {
@@ -56,7 +56,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   data.links.flat().forEach((id) => knows.set(id, (knows.get(id) ?? 0) + 1))
 
   let W = 0, H = 0, view = { k: 1, x: 0, y: 0 }, goal = view
-  let dots: Dot[] = [], lines: Line[] = [], hulls: { circle: Circle; el: SVGCircleElement; label: SVGTextElement; box: [number, number] }[] = []
+  let dots: Dot[] = [], lines: Line[] = [], hulls: { circle: Circle; el: SVGCircleElement; label: SVGTextElement; box: [number, number]; at: [number, number, number] }[] = []
   let sim: Simulation<Dot, undefined> | undefined, sel = first, room = covered, held: Dot | null = null, labelsAt = -1e9, frame = 0
 
   // --- what is on the map ---
@@ -130,7 +130,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
         label.dataset.id = 'c' + c.key // the same id as the closed ball, so keyboard focus moves from one to the other
         pressable(label, () => onSelect({ circle: c.key }))
       }
-      hulls.push({ circle: c, el, label, box: [0, 0] })
+      hulls.push({ circle: c, el, label, box: [0, 0], at: [0, 0, 0] })
     }
     paint()
     if (focused) (svg.querySelector(`[data-id="${CSS.escape(focused)}"]`) as SVGElement | null)?.focus()
@@ -235,7 +235,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     hulls.forEach((h) => {
       const mine = dots.filter((d) => d.group === h.circle), cx = mine.reduce((s, d) => s + d.sx, 0) / mine.length, cy = mine.reduce((s, d) => s + d.sy, 0) / mine.length
       const r = Math.max(...mine.map((d) => Math.hypot(d.sx - cx, d.sy - cy) + d.sr)) + 11, half = h.circle.name.length * 3.9
-      set(h.el, { cx, cy, r })
+      set(h.el, { cx, cy, r }); h.at = [cx, cy, r]
       h.box = [Math.min(W - half - 8, Math.max(half + 8, cx)), cy - r - 7]
       set(h.label, { x: h.box[0], y: h.box[1] })
     })
@@ -272,7 +272,20 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     held = gap < 14 ? d : null
     start = { x: e.clientX, y: e.clientY, circle: (e.target as SVGElement).dataset.circle, moved: false }
   }
-  const release = () => { if (held) { held.fx = held.fy = null } held = null }
+  const release = () => { if (held) { held.fx = held.fy = null } held = null; target(null) }
+  /** The other circle a dragged person is over: an open circle's cloud, or a closed circle's ball. */
+  const over = (d: Dot, x: number, y: number) => {
+    const own = nameKey(d.person!.circle)
+    return hulls.find((h) => h.circle.key !== own && Math.hypot(x - h.at[0], y - h.at[1]) < h.at[2])?.circle
+      ?? dots.find((o) => o.circle && o.circle.key !== own && Math.hypot(x - o.sx, y - o.sy) < o.sr + 6)?.circle
+  }
+  let lit: Circle | undefined
+  const target = (c: Circle | null | undefined) => {
+    if (c === lit) return
+    lit = c ?? undefined
+    hulls.forEach((h) => h.el.classList.toggle('drop', h.circle === lit))
+    dots.forEach((o) => { if (o.circle) o.el.classList.toggle('drop', o.circle === lit) })
+  }
   const move = (e: PointerEvent) => {
     const p = pts.get(e.pointerId)
     if (!p) return
@@ -280,7 +293,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       const o = [...pts].find(([id]) => id !== e.pointerId)![1]
       zoom(Math.hypot(e.clientX - o[0], e.clientY - o[1]) / (Math.hypot(p[0] - o[0], p[1] - o[1]) || 1), (e.clientX + o[0]) / 2, (e.clientY + o[1]) / 2)
     } else if (start && (start.moved ||= Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6)) {
-      if (held) { held.fx = (e.clientX - view.x) / view.k; held.fy = (e.clientY - view.y) / view.k; sim!.alpha(.3) }
+      if (held) { held.fx = (e.clientX - view.x) / view.k; held.fy = (e.clientY - view.y) / view.k; sim!.alpha(.3); if (held.person) target(over(held, e.clientX, e.clientY)) }
       else goal = view = { ...view, x: view.x + e.clientX - p[0], y: view.y + e.clientY - p[1] }
     }
     pts.set(e.pointerId, [e.clientX, e.clientY])
@@ -288,7 +301,9 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   const up = (e: PointerEvent) => {
     pts.delete(e.pointerId)
     const tapped = e.type === 'pointerup' && start && !start.moved ? start : null, d = held
+    const into = e.type === 'pointerup' && start?.moved && d?.person ? over(d, e.clientX, e.clientY) : undefined
     release(); start = null; labelsAt = -1e9
+    if (into) onDrop(d!.person!, into) // dropped inside another circle: move them there
     if (!tapped) return
     if (d) pick(d)
     else onSelect(tapped.circle ? { circle: tapped.circle } : null)

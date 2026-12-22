@@ -104,7 +104,9 @@ test('200 people in 25 circles, Open all: everyone on screen, smooth, buttons cl
   const b = await box(page, 'Close all')
   expect(all.filter((d) => d.y - d.r < b.y + b.height && d.x + d.r > b.x && d.x - d.r < b.x + b.width).map((d) => d.name)).toEqual([])
   const fps = await page.evaluate(() => new Promise<number>((done) => { let c = 0; const t0 = performance.now(); const f = (t: number) => { c++; t - t0 > 1500 ? done(c / 1.5) : requestAnimationFrame(f) }; requestAnimationFrame(f) }))
-  if (info.project.name === 'mac') expect(fps).toBeGreaterThan(15) // about 60 alone; other tests running at the same time slow it down
+  // Speed is only measured in the separate run (`SPEED=1`, one test at a time): other tests running at once slow it down.
+  // The test version of Safari draws without the graphics chip, so only the Mac number means anything.
+  if (info.project.name === 'mac' && process.env.SPEED) expect(fps).toBeGreaterThan(25)
   const shown = await page.locator('svg.map text.circlename:not(.gone)').count()
   expect(shown).toBe(25) // every circle keeps its name
 })

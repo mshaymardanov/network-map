@@ -9,4 +9,4 @@ description: Add a new screen to Network Map - route in App.tsx, title and text 
    - Reuse existing classes: `leaf`, `entry`, `soft`, `pill`, `quiet`, `ul.leaf.people` for tappable rows.
 3. Wire it in `src/ui/App.tsx`: state for any id, a line `{screen === '<name>' && <Name … />}`, and its back target in the `back` chain. If the screen renders its own `<h1>`, add it to the list that skips the generic heading.
 4. Test in `tests/e2e/<name>.e2e.ts` with `test.use({ serviceWorkers: 'block' })`: open it, check the content, go back, check `scrollWidth <= innerWidth`, take a full-page screenshot and look at the iPhone one.
-5. Run `npx tsc --noEmit -p .`, `npm test`, then the full `npx playwright test --workers=6` once (never two Playwright runs at a time). Fix older tests the change breaks.
+5. Run `npx tsc --noEmit -p .`, `npm test`, then `npm run test:e2e` once: the full suite, then the speed checks alone (never two Playwright runs at a time). Fix older tests the change breaks.

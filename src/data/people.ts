@@ -124,6 +124,8 @@ export async function deletePerson(id: number) {
 }
 
 export const setRelationship = (id: number, relationshipType: Person['relationshipType']) => db.people.update(id, { relationshipType })
+/** Moves one person to another circle. Throws if they are gone. */
+export async function setCircle(id: number, circle: string) { if (!(await db.people.update(id, { circle: circle.trim() })) && !(await db.people.get(id))) throw new Error('This person no longer exists') }
 export const renameCircle = (from: string, to: string) => db.people.filter((p) => key(p.circle) === key(from)).modify({ circle: to.trim() })
 
 /** Address for a contact detail, or null if it is not a plain phone number, email or web link. */
