@@ -5,7 +5,7 @@ import { Info } from './Info'
 import { PersonForm } from './PersonForm'
 import { t } from './strings'
 
-export function Profile({ id, openPerson, onDeleted, setDirty }: { id: number; openPerson: (id: number) => void; onDeleted: () => void; setDirty: (dirty: boolean) => void }) {
+export function Profile({ id, openPerson, openTogether, onDeleted, setDirty }: { id: number; openPerson: (id: number) => void; openTogether: () => void; onDeleted: () => void; setDirty: (dirty: boolean) => void }) {
   const [details, setDetails] = useState<PersonDetails | 'gone' | 'failed'>()
   const [names, setNames] = useState(new Map<number, string>())
   const [editing, setEditing] = useState(false)
@@ -55,13 +55,10 @@ export function Profile({ id, openPerson, onDeleted, setDirty }: { id: number; o
 
       <h3>{t.person.projects}</h3>
       {!projects.length && <p class="soft">{t.person.noProjects}</p>}
-      {projects.map((x, i) => (
-        <div class="entry" key={i}>
-          <p>{x.name}</p>
-          <p class="soft">{[t.person.period(x.start, x.end), x.role].filter(Boolean).join(' · ')}</p>
-          {x.did && <p class="soft">{x.did}</p>}
-        </div>
-      ))}
+      {!!projects.length && <>
+        <p class="soft">{t.person.projectCount(projects.length, projects[0].name)}</p>
+        <button type="button" class="pill" onClick={openTogether}>{t.person.seeAll}</button>
+      </>}
 
       {!!knows.length && <>
         <h3>{t.person.knows}</h3>

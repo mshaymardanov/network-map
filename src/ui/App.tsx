@@ -11,6 +11,7 @@ import { Profile } from './Profile'
 import { Settings } from './Settings'
 import { t } from './strings'
 import { TaskPage } from './TaskPage'
+import { ProjectPage, Together } from './Together'
 import { Tasks } from './Tasks'
 
 export type Screen = keyof typeof t.screens
@@ -21,6 +22,7 @@ export function App() {
   const [selected, setSelected] = useState<Selected>(null)
   const [person, setPerson] = useState<{ id: number; from: 'map' | 'people' | 'task' }>({ id: 0, from: 'map' })
   const [task, setTask] = useState(0)
+  const [project, setProject] = useState(0)
   const [ask, setAsk] = useState<AskFor>({ taskId: 0, skillId: 0, personId: 0 })
   const [helpFrom, setHelpFrom] = useState<'map' | 'tasks'>('map')
   const [skill, setSkill] = useState('') // set when a person is added from a task that needs this skill
@@ -48,16 +50,18 @@ export function App() {
 
   const openTask = (id: number) => { setTask(id); go('task') }
   if (screen === 'map') return <Home saved={counts.people} selected={selected} select={setSelected} go={(next) => { setHelpFrom('map'); go(next) }} openPerson={(id) => openPerson(id, 'map')} openTask={openTask} />
-  const back = screen === 'person' ? person.from : screen === 'addPerson' ? (skill ? 'task' : 'people') : screen === 'ask' ? 'task' : screen === 'task' ? 'tasks' : screen === 'newTask' ? helpFrom : 'map'
+  const back = screen === 'person' ? person.from : screen === 'together' ? 'person' : screen === 'project' ? 'together' : screen === 'addPerson' ? (skill ? 'task' : 'people') : screen === 'ask' ? 'task' : screen === 'task' ? 'tasks' : screen === 'newTask' ? helpFrom : 'map'
   const saved = (id: number) => { dirty.current = false; if (skill) go('task', t.task.added); else openPerson(id, 'people') }
   return (
     <main class="page">
       <button type="button" class="pill" onClick={() => go(back)}><span aria-hidden="true">‹ </span>{t.screens[back]}</button>
-      {screen !== 'person' && <h1>{t.screens[screen]}</h1>}
+      {!['person', 'together', 'project'].includes(screen) && <h1>{t.screens[screen]}</h1>}
       {screen === 'settings' && <Settings counts={counts} refresh={refresh} />}
       {screen === 'people' && <People message={message} openPerson={(id) => openPerson(id, 'people')} onAdd={() => { setSkill(''); go('addPerson') }} />}
-      {screen === 'person' && <Profile id={person.id} setDirty={setDirty} openPerson={(id) => openPerson(id, person.from)}
+      {screen === 'person' && <Profile id={person.id} setDirty={setDirty} openPerson={(id) => openPerson(id, person.from)} openTogether={() => go('together')}
         onDeleted={() => { dirty.current = false; setSelected(null); refresh().catch(() => {}); go(person.from, t.person.deleted) }} />}
+      {screen === 'together' && <Together id={person.id} openProject={(id) => { setProject(id); go('project') }} />}
+      {screen === 'project' && <ProjectPage id={project} openPerson={(id) => openPerson(id, person.from)} />}
       {screen === 'addPerson' && <PersonForm skill={skill} setDirty={setDirty} onSaved={(id) => { refresh().catch(() => {}); saved(id) }} onCancel={() => go(back)} />}
       {screen === 'tasks' && <Tasks message={message} openTask={openTask} onNew={() => { setHelpFrom('tasks'); go('newTask') }} />}
       {screen === 'newTask' && <NewTask setDirty={setDirty} onSettings={() => go('settings')} onSaved={(id) => { dirty.current = false; refresh().catch(() => {}); openTask(id) }} />}

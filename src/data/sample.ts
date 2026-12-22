@@ -13,12 +13,12 @@ const circles: [string, RelationshipType, string][] = [
   ['Around town', 'other', 'Marta Lock,Sven Mill,Dora Well,Hal Gate,Pia Brook,Ned Forge'],
 ]
 const skills = ['Planning events', 'Budgeting', 'Mobile app design', 'Testing apps with users', 'Writing grant applications', 'Photography', 'Web development', 'Negotiating contracts', 'Running workshops', 'Translating', 'Bookkeeping', 'Carpentry']
-const projects: [string, string, string, number][] = [ // name, start, end, circle
-  ['Spring open day', '2026-03-02', '2026-05-15', 0],
-  ['Harbour app pilot', '2026-01-10', '2026-09-30', 1],
-  ['Course final show', '2025-02-01', '2025-05-20', 2],
-  ['Climbing wall repair', '2025-06-01', '2025-08-10', 5],
-  ['Winter concert', '2024-10-01', '2024-12-18', 6],
+const projects: [string, string, string, number, string][] = [ // name, start, end, circle, description
+  ['Spring open day', '2026-03-02', '2026-05-15', 0, 'An open day for neighbours and partners at the old office.'],
+  ['Harbour app pilot', '2026-01-10', '2026-09-30', 1, 'A small app that shows when the harbour ferries leave.'],
+  ['Office move', '2025-02-01', '2025-05-20', 0, 'Moving the whole team to a new floor without losing a working day.'],
+  ['Climbing wall repair', '2025-06-01', '2025-08-10', 5, 'New holds and mats for the club wall.'],
+  ['Winter concert', '2024-10-01', '2024-12-18', 6, 'The choir concert in the town hall.'],
 ]
 
 export function sampleData(now = new Date()): AllData {
@@ -42,8 +42,8 @@ export function sampleData(now = new Date()): AllData {
   const connect = (personA: number, personB: number) => d.connections.push({ id: d.connections.length + 1, personA, personB })
   for (const m of members) m.forEach((id, i) => { if (i) connect(m[0], id); if (i > 1 && i % 2) connect(m[i - 1], id) })
   for (const other of members[1].slice(0, 3)) connect(members[0][0], other) // Lena links two circles
-  projects.forEach(([name, start, end, c], p) => {
-    d.projects.push({ id: p + 1, name, description: '', start, end, source: 'typed', rawText: '', visibility: 'private' })
+  projects.forEach(([name, start, end, c, description], p) => {
+    d.projects.push({ id: p + 1, name, description, start, end, source: 'typed', rawText: '', visibility: 'private' })
     members[c].slice(0, 5).forEach((personId, i) => {
       const skillId = d.personSkills[personId - 1].skillId
       d.projectMembers.push({ id: d.projectMembers.length + 1, projectId: p + 1, personId, role: i ? 'Team member' : 'Lead', skillIds: [skillId], example: `${skills[skillId - 1]} for ${name}`, confirmedByUser: true })

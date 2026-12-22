@@ -43,7 +43,7 @@ test('sample map: circles are grouped, the bridge stands out, circle and person 
 
   await page.getByRole('button', { name: 'Open full page' }).click()
   await expect(page.getByRole('heading', { name: 'Lena Berg' })).toBeVisible()
-  await expect(page.getByText('Spring open day', { exact: true })).toBeVisible()
+  await expect(page.getByText('2 projects. The latest: Spring open day.')).toBeVisible()
   await expect(page.getByRole('link', { name: /Phone/ })).toHaveAttribute('href', 'tel:+358000000000')
   await expect(page.getByRole('link', { name: /Email/ })).toHaveAttribute('href', 'mailto:lena@example.com')
   await expect(page.getByRole('link', { name: /LinkedIn/ })).toHaveAttribute('href', 'https://example.com/')

@@ -31,14 +31,14 @@ test('deleting a person leaves a backup that can be restored', async () => {
   const back = parseBackup(await (await createBackup()).text())
   expect(back.people).toHaveLength(59)
   expect(back.asks).toHaveLength(1)
-  expect(back.projects.map((p) => p.rawText !== '')).toEqual([false, true, true, true, true]) // only the project Lena was in
+  expect(back.projects.map((p) => p.rawText !== '')).toEqual([false, true, false, true, true]) // only the projects Lena was in
 })
 
 test('people from one project know each other; renaming moves the whole circle', async () => {
   await replaceAll(sampleData())
   await db.connections.clear()
   const { links } = await loadMap()
-  expect(links).toHaveLength(50) // five projects with five people each
+  expect(links).toHaveLength(40) // five projects with five people each, two of them the same five people
   await renameCircle('choir', 'Singers')
   expect(await db.people.filter((p) => p.circle === 'Singers').count()).toBe(6)
 })

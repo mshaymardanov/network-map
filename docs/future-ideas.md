@@ -23,7 +23,5 @@ The data model keeps room for these; no UI in version 1.
 - Small server between the app and Claude, so people without their own key can use it.
 
 ## Asked for later
-- Profile photos: add a photo to a person's profile, from the camera or photo library. Resized and compressed on the device (about 256 px) so storage and backups stay small. Stored on the device only, included in export and backup, never sent to Claude. Shown inside the person's ball on the map, with initials when there is no photo.
-- Open several circles at once: any number of circles open at the same time, not just one, to compare the networks in different groups. An "Open all / Close all" button shows everyone and who is in which circle.
-- Drag people between circles: dragging a person only moves them on the screen, unless they are let go inside another circle's cloud. Then they move to that circle, with "Moved [name] to [circle] · Undo". Changing the circle from the profile stays as it is.
+- Profile photos, several circles open at once, and dragging people between circles: moved to the build plan as milestones 9 to 11.
 - World map: mentioned with the night-network mood reference (see `design-notes.md`); what it shows is still to be described.

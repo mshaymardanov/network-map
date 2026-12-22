@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, expect, test } from 'vitest'
-import { createBackup, db, emptyData, listPeople, parseBackup, replaceAll, saveProjects, type PersonDraft, type ProjectDraft } from '../../src/data'
+import { createBackup, db, emptyData, getPerson, getProject, listPeople, parseBackup, replaceAll, saveProjects, type PersonDraft, type ProjectDraft } from '../../src/data'
 
 beforeEach(() => replaceAll(emptyData()))
 const person = (p: Partial<PersonDraft> = {}): PersonDraft => ({ existingId: null, name: 'Ana Test', circle: 'HQ', relationshipType: 'work', role: 'Lead', example: '', skills: [{ label: 'Budgeting', level: 3, example: '' }], contacts: [], ...p })
@@ -27,4 +27,18 @@ test('a known person keeps their details; an unlinked same name becomes a second
   const people = await listPeople()
   expect(people).toHaveLength(2)
   expect(people.find((p) => p.id !== id)?.lastContact).toBe('2026-12-21') // never in the future
+})
+
+test('projects together: newest first, with role and skills used; a project page lists everyone who took part', async () => {
+  await saveProjects([
+    project([person({ role: 'Planner' }), person({ name: 'Bo Test', role: 'Driver', skills: [{ label: 'Driving', level: 2, example: '' }] })], { name: 'Old trip', end: '2020-01-01' }),
+    project([person({ role: 'Lead', skills: [{ label: 'Singing', level: 2, example: '' }] })], { name: 'New trip', end: '2025-01-01' }),
+  ], '2026-12-21')
+  const ana = (await listPeople()).find((p) => p.name === 'Ana Test')!
+  const { projects } = (await getPerson(ana.id))!
+  expect(projects.map((p) => [p.name, p.role, p.used])).toEqual([['New trip', 'Lead', ['Singing']], ['Old trip', 'Planner', ['Budgeting']]])
+  const old = (await getProject(projects[1].id))!
+  expect(old.project.name).toBe('Old trip')
+  expect(old.members.map((m) => [m.name, m.role, m.used])).toEqual([['Ana Test', 'Planner', ['Budgeting']], ['Bo Test', 'Driver', ['Driving']]])
+  expect(await getProject(9999)).toBeUndefined()
 })

@@ -66,7 +66,11 @@ export async function saveProjects(drafts: ProjectDraft[], today = localDay()) {
           if (known) await db.personSkills.update(known.id, { level: levelsSet.has(known.id) && known.level > s.level ? known.level : s.level, example: known.example || s.example.trim(), confirmedByUser: true })
           levelsSet.add(known?.id ?? await db.personSkills.add({ personId, skillId, level: s.level, example: s.example.trim(), confirmedByUser: true }))
         }
-        await db.projectMembers.add({ projectId, personId, role: p.role.trim(), skillIds: [...used], example: p.example.trim(), confirmedByUser: true })
+        // The same known person on two rows of one project is one member, with both roles and all skills.
+        const twice = await db.projectMembers.where({ projectId }).filter((m) => m.personId === personId).first()
+        const join = (a: string, b: string) => [...new Set([a, b.trim()].filter(Boolean))].join(', ')
+        if (twice) await db.projectMembers.update(twice.id, { role: join(twice.role, p.role), skillIds: [...new Set([...twice.skillIds, ...used])], example: join(twice.example, p.example) })
+        else await db.projectMembers.add({ projectId, personId, role: p.role.trim(), skillIds: [...used], example: p.example.trim(), confirmedByUser: true })
       }
     }
     return saved.size
@@ -84,6 +88,20 @@ export async function listPeople() {
     })
     .sort((a, b) => a.name.localeCompare(b.name))
 }
+
+/** One project with everyone who took part: their role and the skills they used in it. */
+export async function getProject(id: number) {
+  return db.transaction('r', [db.projects, db.projectMembers, db.people, db.skills], async () => {
+    const project = await db.projects.get(id)
+    if (!project) return undefined
+    const label = new Map((await db.skills.toArray()).map((s) => [s.id, s.label]))
+    const members = await Promise.all((await db.projectMembers.where({ projectId: id }).toArray()).map(async (m) => ({
+      personId: m.personId, name: (await db.people.get(m.personId))?.name ?? '', role: m.role, used: m.skillIds.map((s) => label.get(s) ?? '').filter(Boolean),
+    })))
+    return { project, members: members.filter((m) => m.name).sort((a, b) => a.name.localeCompare(b.name)) }
+  })
+}
+export type ProjectDetails = NonNullable<Awaited<ReturnType<typeof getProject>>>
 
 /** Names of the skills at least one person has. */
 export async function listUsedSkills() {

@@ -56,7 +56,8 @@ export async function getPerson(id: number) {
     if (!person) return undefined
     const skills = await Promise.all((await db.personSkills.where({ personId: id }).toArray()).map(async (s) => ({ label: (await db.skills.get(s.skillId))?.label ?? '', level: s.level, example: s.example })))
     const mine = await db.projectMembers.where({ personId: id }).toArray()
-    const projects = await Promise.all(mine.map(async (m) => ({ ...(await db.projects.get(m.projectId))!, role: m.role, did: m.example })))
+    const label = new Map((await db.skills.toArray()).map((s) => [s.id, s.label]))
+    const projects = await Promise.all(mine.map(async (m) => ({ ...(await db.projects.get(m.projectId))!, role: m.role, did: m.example, used: m.skillIds.map((s) => label.get(s) ?? '').filter(Boolean) })))
     const { links } = await loadMap()
     const byHand = (await db.connections.toArray()).filter((c) => c.personA === id || c.personB === id).map((c) => (c.personA === id ? c.personB : c.personA))
     return {

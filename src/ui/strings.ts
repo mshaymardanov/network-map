@@ -6,7 +6,7 @@ const month = (d: string) => day(d, { month: 'short', year: 'numeric' })
 
 export const t = {
   appName: 'Network Map',
-  screens: { map: 'Map', add: 'Add a project', addPerson: 'Add a person', person: 'Person', newTask: 'Get help with a task', task: 'Task', ask: 'Ask for help', tasks: 'Tasks', people: 'People', settings: 'Settings' },
+  screens: { map: 'Map', add: 'Add a project', addPerson: 'Add a person', person: 'Person', newTask: 'Get help with a task', task: 'Task', ask: 'Ask for help', together: 'Projects together', project: 'Project', tasks: 'Tasks', people: 'People', settings: 'Settings' },
   menu: 'Menu',
   close: 'Close',
   cancel: 'Cancel',
@@ -39,6 +39,12 @@ export const t = {
     rename: 'Rename circle',
     renameTo: 'New name for this circle',
     confirmMerge: (name: string) => `There is already a circle called ${name}. Put these people in it too?`,
+  },
+  together: {
+    title: (name: string) => `Projects with ${name}`,
+    used: (skills: string[]) => `Skills used: ${skills.join(', ')}`,
+    who: 'Who took part',
+    gone: 'This project is no longer in the app.',
   },
   task: {
     question: 'What do you need help with?',
@@ -205,6 +211,8 @@ export const t = {
     noSkills: 'No skills yet.',
     projects: 'Projects together',
     noProjects: 'No projects yet.',
+    projectCount: (n: number, latest: string) => `${n === 1 ? '1 project' : `${n} projects`}. The latest: ${latest}.`,
+    seeAll: 'See all projects together',
     period: (start: string, end: string) => (start && end ? (month(start) === month(end) ? month(end) : `${month(start)} to ${month(end)}`) : start ? `From ${month(start)}` : end ? `Until ${month(end)}` : ''),
     visibility: { private: 'Private: only you can see this page.', public: 'Marked public, but still only on this device.' },
     editButton: 'Edit',

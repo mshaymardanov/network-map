@@ -1,6 +1,6 @@
 # Build plan: Network Map, version 1
 
-Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b next** · 22 Dec 2026
+Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 next** · 22 Dec 2026
 
 ## Decisions from the interview
 
@@ -97,6 +97,26 @@ Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad,
 - Check that no AI request contains contact details unless the user chose it.
 - Final privacy review: network calls go only to the Claude API, no key in any export, no user data in Git, no tracking.
 - Deploy, tag `v1.0`.
+
+## After version 1.0 (asked for on 22 Dec 2026)
+
+### 9 · Several circles open at once
+- Any number of circles can be open at the same time, not just one.
+- An "Open all / Close all" button shows everyone and who is in which circle.
+- *Try it:* open two sample circles, then Open all and Close all.
+
+### 10 · Profile photos
+- Add a photo on a person's profile, from the camera or photo library.
+- Resized and compressed on the device (about 256 px) so storage and backups stay small.
+- Stored on the device only, included in export and backup, never sent to Claude.
+- Shown inside the person's ball on the map; initials when there is no photo.
+- *Try it:* add a photo, see it on the map, make a backup and restore it.
+
+### 11 · Drag people between circles
+- Dragging a person only moves them on the screen, unless they are let go inside another circle's cloud.
+- Letting go there moves them to that circle and shows "Moved [name] to [circle] · Undo".
+- Changing the circle from the profile stays as it is.
+- *Try it:* drag a sample person into another circle, then Undo.
 
 ## Project skills to write as we go
 - `add-screen`: new screen + route + strings + test.
