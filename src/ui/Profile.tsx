@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { contactHref, deletePerson, getPerson, isDormant, listPeople, type PersonDetails } from '../data'
+import { contactHref, deletePerson, getPerson, isDormant, listPeople, typesOf, type PersonDetails } from '../data'
 import { Face } from './face'
 import { Info } from './Info'
 import { PersonForm } from './PersonForm'
@@ -35,7 +35,7 @@ export function Profile({ id, openPerson, openTogether, onDeleted, setDirty }: {
     <section class="leaf profile" style={{ '--c': `var(--${p.relationshipType})` }}>
       <Face name={p.name} type={p.relationshipType} photo={p.photo} />
       <h1>{p.name}</h1>
-      <p class="soft">{[t.relationship[p.relationshipType], p.circle, t.tie[p.tie]].filter(Boolean).join(' · ')}<Info terms={[p.tie]} /></p>
+      <p class="soft">{[typesOf(p).map((r) => t.relationship[r]).join(', '), [p.circle, ...p.otherCircles ?? []].filter(Boolean).join(', '), t.tie[p.tie]].filter(Boolean).join(' · ')}<Info terms={[p.tie]} /></p>
       <p class="soft">{t.often[p.contactFrequency]}. {p.lastContact ? t.person.last(p.lastContact) : t.person.lastUnknown}</p>
       {isDormant(p) && <p class="flag">{t.person.dormant}<Info terms={['dormant']} /></p>}
 

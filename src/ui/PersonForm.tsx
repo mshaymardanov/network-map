@@ -19,6 +19,7 @@ export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDi
   const [answer, setAnswer] = useState('')
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState<'' | 'ai' | 'save'>('')
+  const [newCircle, setNewCircle] = useState('')
   const [photoProblem, setPhotoProblem] = useState('')
   const photoInput = useRef<HTMLInputElement>(null)
   const tieChosen = useRef(!!details), reading = useRef<AbortController | null>(null)
@@ -79,13 +80,37 @@ export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDi
         {photoProblem && <p role="alert">{photoProblem}</p>}
         <p class="soft">{t.person.photoNote}</p>
         <div class="pair">
-          <label class="field">{t.add.circle}<input value={p.circle} list="circles" onInput={(e) => change({ circle: e.currentTarget.value })} /></label>
+          <label class="field">{t.person.homeCircle}<input value={p.circle} list="circles" onInput={(e) => change({ circle: e.currentTarget.value })} /></label>
           <label class="field">{t.add.relationship}
-            <select value={p.relationshipType} onChange={(e) => change({ relationshipType: e.currentTarget.value as RelationshipType })}>
+            <select value={p.relationshipType} onChange={(e) => { const main = e.currentTarget.value as RelationshipType; change({ relationshipType: main, otherTypes: (p.otherTypes ?? []).filter((x) => x !== main) }) }}>
               {relationshipTypes.map((r) => <option key={r} value={r}>{t.relationship[r]}</option>)}
             </select>
           </label>
         </div>
+        <div class="tags" role="group" aria-label={t.person.otherTypes}>
+          <span>{t.person.otherTypes}</span>
+          {relationshipTypes.filter((r) => r !== p.relationshipType).map((r) => {
+            const on = !!p.otherTypes?.includes(r)
+            return <button type="button" key={r} class="pill tag" aria-pressed={on} onClick={() => change({ otherTypes: on ? p.otherTypes!.filter((x) => x !== r) : [...p.otherTypes ?? [], r] })}><span class="dot" style={{ background: `var(--${r})` }} />{t.relationship[r]}</button>
+          })}
+        </div>
+        <h3>{t.person.otherCircles}</h3>
+        <ul class="chips">
+          {(p.otherCircles ?? []).map((c) => (
+            <li key={c} class="tagged">{c}
+              <button type="button" class="quiet" aria-label={t.person.makeHome(c)} onClick={() => change({ circle: c, otherCircles: [...(p.otherCircles ?? []).filter((o) => o !== c), ...p.circle.trim() ? [p.circle.trim()] : []] })}>{t.person.home}</button>
+              <button type="button" class="round" aria-label={t.person.remove(c)} onClick={() => change({ otherCircles: p.otherCircles!.filter((o) => o !== c) })}>✕</button>
+            </li>
+          ))}
+        </ul>
+        <div class="need">
+          <input aria-label={t.person.newCircle} placeholder={t.person.newCircle} list="circles" value={newCircle} onInput={(e) => setNewCircle(e.currentTarget.value)} style={{ gridColumn: '1 / 3' }} />
+        </div>
+        <button type="button" class="quiet" disabled={!newCircle.trim()} onClick={() => {
+          const c = newCircle.trim()
+          if (!sameName(c, p.circle) && !(p.otherCircles ?? []).some((o) => sameName(o, c))) change({ otherCircles: [...p.otherCircles ?? [], c] })
+          setNewCircle('')
+        }}>{t.person.addCircle}</button>
 
         <h3>{t.add.skills}</h3>
         {apiKey ? <>

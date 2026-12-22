@@ -16,3 +16,4 @@ How it would fit the app:
 - Corner panels stay minimal and show real numbers only.
 - Bridges: a gold ring around the person.
 - The world map, when it comes, uses this same Constellation style.
+- Only the map screen has this look; the other screens stay as they are for now (user, 22 Dec 2026).

@@ -33,7 +33,7 @@ test('several circles open at once; Open all, Close all and Close circle', async
   await expect(person('Gus Thorn')).toHaveCount(0)
 
   await button(page, 'Open all').click()
-  await expect(map.getByRole('button', { name: /, (Work|Family|Friends|Community|Other)$/ })).toHaveCount(60)
+  await expect(map.getByRole('button', { name: /, (Work|Family|Friends|Community|Other)\b/ })).toHaveCount(60)
   await expect(button(page, 'Open all')).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.waitForTimeout(1500)

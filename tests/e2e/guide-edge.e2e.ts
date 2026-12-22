@@ -61,9 +61,9 @@ test('Escape closes only the explanation, not the map card under it', async ({ p
 
 test('only one explanation at a time, also when the user taps another i button', async ({ page }) => {
   await sample(page)
-  await tap(page, 'Lena Berg, Work') // strong tie and bridge: strong opens by itself
-  await expect(page.getByRole('dialog', { name: 'Strong tie' })).toBeVisible()
-  await page.getByRole('button', { name: 'What is a bridge?' }).focus() // the dialog does not keep focus in, so Tab gets here
+  await tap(page, 'Lena Berg, Work') // bridge and strong tie: the bridge, first on the card, opens by itself
+  await expect(page.getByRole('dialog', { name: 'Bridge' })).toBeVisible()
+  await page.getByRole('region', { name: 'Lena Berg' }).getByRole('button', { name: /strong tie/i }).focus() // the dialog does not keep focus in, so Tab gets here
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog')).toHaveCount(1)
 })

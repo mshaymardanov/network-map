@@ -1,5 +1,5 @@
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type Simulation } from 'd3-force'
-import { findBridges, nameKey, relationshipTypes, type MapData, type Person, type RelationshipType } from '../data'
+import { circlesOf, typesOf, findBridges, isDormant, nameKey, relationshipTypes, type MapData, type Person, type RelationshipType } from '../data'
 import { initials, inkOn } from './face'
 import { t } from './strings'
 import { device } from './theme'
@@ -9,10 +9,10 @@ export interface Covered { bottom: number; right: number } // part of the screen
 export const CROWDED = 50 // with more people than this, circles show as one ball each until tapped
 
 export interface Circle { key: string; name: string; people: Person[]; type: RelationshipType; home: [number, number] }
-interface Dot { id: string; person?: Person; circle?: Circle; group?: Circle; me?: boolean; type: RelationshipType | 'me'; r: number; bridge: boolean
+interface Dot { id: string; person?: Person; circle?: Circle; group?: Circle; me?: boolean; type: RelationshipType | 'me'; r: number; bridge: boolean; shine?: number // shine: how far the glow reaches, more with more connections
   x: number; y: number; vx?: number; vy?: number; fx?: number | null; fy?: number | null // where the forces put it
   px: number; py: number; sx: number; sy: number; sr: number; on: boolean // where it is shown now
-  el: SVGGElement; parts: Record<'glow' | 'shade' | 'halo' | 'ball', SVGElement> & { photo?: SVGImageElement }; text: SVGTextElement; label: SVGTextElement; name: string }
+  el: SVGGElement; parts: Record<'glow' | 'shade' | 'halo' | 'ball', SVGElement> & { photo?: SVGImageElement; kinds?: SVGCircleElement[]; spots?: SVGCircleElement[] }; text: SVGTextElement; label: SVGTextElement; name: string }
 interface Line { source: Dot; target: Dot; kind: 'strong' | 'weak' | 'know' | 'bridge'; el: SVGPathElement }
 
 /** Circles by size, each with the relationship type most of its people have. People without a circle are not in one. */
@@ -51,12 +51,14 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
 
   const circles = groupCircles(data.people), bridges = findBridges(data), crowded = data.people.length > CROWDED
   const real = [...circles.values()].filter((c) => c.people.length > 1) // one person alone is not drawn as a circle
+  const membersOf = (c: Circle) => data.people.filter((p) => circlesOf(p).includes(c.key)).length // also those whose home is elsewhere
   const circleOf = (p: Person) => real.find((c) => c.key === nameKey(p.circle))
   const knows = new Map<number, number>()
   data.links.flat().forEach((id) => knows.set(id, (knows.get(id) ?? 0) + 1))
 
   let W = 0, H = 0, view = { k: 1, x: 0, y: 0 }, goal = view
   let dots: Dot[] = [], lines: Line[] = [], hulls: { circle: Circle; el: SVGCircleElement; label: SVGTextElement; box: [number, number]; at: [number, number, number] }[] = []
+  let hover: Dot | null = null
   let sim: Simulation<Dot, undefined> | undefined, sel = first, room = covered, held: Dot | null = null, labelsAt = -1e9, frame = 0
 
   // --- what is on the map ---
@@ -72,7 +74,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       const from = old.get(d.id) ?? (d.group && old.get('c' + d.group.key))
       const el = make('g', 'dot3d', over)
       el.dataset.id = d.id
-      if (!d.me) set(el, { tabindex: 0, role: 'button', 'aria-label': says })
+      set(el, { tabindex: 0, role: 'button', 'aria-label': d.me ? t.map.you : says })
       const parts = { glow: make('circle', 'glow', el), shade: make('ellipse', '', el), halo: make('circle', 'halo', el), ball: make('circle', '', el) }
       parts.glow.style.animationDelay = `${-dots.length * .83}s`
       const text = make('text', 'initial', el), label = make('text', d.circle ? 'circlename' : 'name', names)
@@ -84,21 +86,37 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
         Object.assign(parts, { photo }); text.textContent = ''
       }
       const full: Dot = { bridge: false, x: from?.x ?? NaN, y: from?.y ?? NaN, px: from?.px ?? 0, py: from?.py ?? 0, sx: 0, sy: 0, sr: 0, on: true, el, parts, text, label, ...d }
-      if (!d.me) pressable(el, () => pick(full))
+      pressable(el, () => d.me ? flash() : pick(full))
+      if (!d.me) for (const [on, off] of [['pointerenter', 'pointerleave'], ['focus', 'blur']] as const) { // a name shows while pointed at
+        el.addEventListener(on, () => { hover = full; labelsAt = -1e9 })
+        el.addEventListener(off, () => { if (hover === full) hover = null; labelsAt = -1e9 })
+      }
       dots.push(full)
       return full
     }
-    const me = dot({ id: 'me', me: true, type: 'me', r: 24, name: t.you, fx: 0, fy: 0, x: 0, y: 0 }, '', t.you)
-    const person = (p: Person, group?: Circle) => dotOf.set(p.id, dot(
-      { id: `p${p.id}`, person: p, group, type: p.relationshipType, r: Math.min(26, 11 + 2.3 * Math.sqrt(knows.get(p.id) ?? 0)), name: p.name, bridge: bridges.has(p.id) },
-      t.map.person(p.name, t.relationship[p.relationshipType]), initials(p.name)))
+    const me = dot({ id: 'me', me: true, type: 'me', r: 24, shine: 1, name: t.you, fx: 0, fy: 0, x: 0, y: 0 }, '', t.you)
+    const person = (p: Person, group?: Circle) => {
+      const kinds = typesOf(p), also = circlesOf(p).slice(1).map((k) => circles.get(k)).filter((c) => !!c)
+      const d = dot({ id: `p${p.id}`, person: p, group, type: p.relationshipType, r: Math.min(26, 11 + 2.3 * Math.sqrt(knows.get(p.id) ?? 0)), shine: Math.min(1.2, .35 * Math.sqrt(knows.get(p.id) ?? 0)), name: p.name, bridge: bridges.has(p.id) },
+        t.map.person(p.name, kinds.map((k) => t.relationship[k]), also.map((c) => c.name)), initials(p.name))
+      if (same.get(p.id)) { const n = make('tspan', 'nth', d.text); n.textContent = String(same.get(p.id)) }
+      if (kinds.length > 1) d.parts.kinds = kinds.map((k) => { const c = make('circle', 'kind', d.el); c.style.stroke = `var(--${k})`; return c })
+      if (also.length) d.parts.spots = also.slice(0, 4).map((c) => { const s = make('circle', 'spot', d.el); s.style.fill = `var(--${c.type})`; return s })
+      d.el.classList.toggle('dim', isDormant(p))
+      d.label.classList.toggle('dim', isDormant(p))
+      dotOf.set(p.id, d)
+    }
+    // People with the same initials and no photo get a small number: AL1, AL2.
+    const same = new Map<number, number>(), byInitials = new Map<string, number[]>()
+    data.people.filter((p) => !p.photo).sort((a, b) => a.id - b.id).forEach((p) => byInitials.set(initials(p.name), [...byInitials.get(initials(p.name)) ?? [], p.id]))
+    byInitials.forEach((ids) => { if (ids.length > 1) ids.forEach((id, i) => same.set(id, i + 1)) })
     for (const c of real) {
       if (!crowded || unfolded.has(c.key)) { c.people.forEach((p) => person(p, c)); continue }
       // Closed: one ball for the circle, with whoever links it to another circle standing next to it.
       const shown = c.people.filter((p) => bridges.has(p.id)), rest = c.people.filter((p) => !bridges.has(p.id))
       shown.forEach((p) => person(p, c))
       if (rest.length) {
-        const ball = dot({ id: 'c' + c.key, circle: c, group: c, type: c.type, r: Math.min(44, 18 + 4 * Math.sqrt(rest.length)), name: c.name }, t.map.circle(c.name, c.people.length), shown.length ? `+${rest.length}` : String(rest.length))
+        const ball = dot({ id: 'c' + c.key, circle: c, group: c, type: c.type, r: Math.min(44, 18 + 4 * Math.sqrt(rest.length)), name: c.name }, t.map.circle(c.name, membersOf(c)), shown.length ? `+${rest.length}` : String(rest.length))
         rest.forEach((p) => dotOf.set(p.id, ball))
       }
     }
@@ -117,7 +135,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       const links = (x: number, y: number) => bridges.get(x)?.includes(nameKey(byId.get(y)!.circle))
       line(dotOf.get(a)!, dotOf.get(b)!, links(a, b) || links(b, a) ? 'bridge' : 'know')
     }
-    lines = [...drawn.values()].sort((a, b) => rank[a.kind] - rank[b.kind]).map((l) => ({ ...l, el: make('path', `wire ${l.kind}`, wires) }))
+    lines = [...drawn.values()].sort((a, b) => rank[a.kind] - rank[b.kind]).map((l) => ({ ...l, el: make('path', `wire ${l.kind}${l.source.me ? ' mine' : ''}`, wires) }))
     for (const c of real) {
       const mine = dots.filter((d) => d.group === c)
       if (mine.length < 2) continue // the ball already carries the name
@@ -126,7 +144,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       label.textContent = c.name
       mine.forEach((d) => { if (d.circle) d.label.textContent = '' })
       if (mine.every((d) => !d.circle)) {
-        set(label, { tabindex: 0, role: 'button', 'aria-label': t.map.circle(c.name, c.people.length) })
+        set(label, { tabindex: 0, role: 'button', 'aria-label': t.map.circle(c.name, membersOf(c)) })
         label.dataset.id = 'c' + c.key // the same id as the closed ball, so keyboard focus moves from one to the other
         pressable(label, () => onSelect({ circle: c.key }))
       }
@@ -153,15 +171,19 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     groups.forEach(({ mine }, g) => {
       const spot = at(far.findIndex((f) => f >= (used + size[g]) / around * far[steps] - 1e-6))
       used += 2 * size[g]
+      const out = Math.hypot(...spot) || 1, reach = Math.max(size[g], 40) * .5
       mine.forEach((d, i) => {
-        home.set(d, spot)
-        if (Number.isNaN(d.x) || !sim) { d.x = spot[0] + 20 * Math.cos(i * 2.4); d.y = spot[1] + 20 * Math.sin(i * 2.4) }
+        // Closer ties sit on the side of the cloud nearest you, dormant ones on the far side.
+        const p = d.person, step = !p ? 0 : isDormant(p) ? 1.1 : p.tie === 'strong' ? -1 : 0
+        const at: [number, number] = [spot[0] * (1 + step * reach / out), spot[1] * (1 + step * reach / out)]
+        home.set(d, at)
+        if (Number.isNaN(d.x) || !sim) { d.x = at[0] + 20 * Math.cos(i * 2.4); d.y = at[1] + 20 * Math.sin(i * 2.4) }
       })
     })
     const toHome = (axis: 0 | 1) => (d: Dot) => home.get(d)?.[axis] ?? 0
     sim?.stop()
     sim = forceSimulation(dots)
-      .force('x', forceX<Dot>(toHome(0)).strength(.16)).force('y', forceY<Dot>(toHome(1)).strength(.16))
+      .force('x', forceX<Dot>(toHome(0)).strength(.2)).force('y', forceY<Dot>(toHome(1)).strength(.2))
       .force('apart', forceManyBody<Dot>().strength(-26).distanceMax(110))
       .force('touch', forceCollide<Dot>((d) => d.r + (d.me ? 22 : d.circle ? 20 : 10)).strength(.9))
       .force('links', forceLink<Dot, { source: Dot; target: Dot }>(lines.filter((l) => !l.source.me).map(({ source, target }) => ({ source, target }))).distance(58).strength((l) => (l.source.group === l.target.group ? .05 : .004)))
@@ -176,7 +198,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   function aim() {
     const list = sel ? dots.filter((d) => d.on) : dots
     const x0 = Math.min(...list.map((d) => d.x - d.r)) - 22, x1 = Math.max(...list.map((d) => d.x + d.r)) + 22, y0 = Math.min(...list.map((d) => d.y - d.r)) - 30, y1 = Math.max(...list.map((d) => d.y + d.r)) + 24
-    const top = crowded ? 92 : 64, tall = Math.max(80, H - top - room.bottom), wide = Math.max(80, W - room.right), k = Math.min(wide / (x1 - x0), tall / (y1 - y0), 2.2)
+    const top = H < 500 ? (crowded ? 92 : 64) : 132 /* room for the corner panels (hidden on short screens) and circle names */, tall = Math.max(80, H - top - room.bottom), wide = Math.max(80, W - room.right), k = Math.min(wide / (x1 - x0), tall / (y1 - y0), 2.2)
     goal = { k, x: wide / 2 - k * (x0 + x1) / 2, y: top + tall / 2 - k * (y0 + y1) / 2 }
   }
 
@@ -184,7 +206,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   function gradients() {
     const stops = (list: [number, string, (number | string)?][]) => list.map(([at, col, op = 1]) => `<stop offset="${at}" style="stop-color:${col};stop-opacity:${op}"/>`).join('')
     return '<defs>' + [...relationshipTypes, 'me'].map((type) => {
-      const c = type === 'me' ? 'var(--ink)' : `var(--${type})`
+      const c = type === 'me' ? 'var(--me)' : `var(--${type})`
       return `<radialGradient id="ball-${type}" cx=".5" cy=".5" r=".56" fx=".34" fy=".24">${stops([[0, `color-mix(in oklab,${c},#fff 42%)`], [.62, c], [1, `color-mix(in oklab,${c},#000 18%)`]])}</radialGradient>`
         + `<radialGradient id="glow-${type}">${stops([[.3, c, 'var(--halo)'], [.62, c, 'calc(var(--halo)*.3)'], [1, c, 0]])}</radialGradient>`
         + `<radialGradient id="hull-${type}" cy=".4">${stops([[0, c, .035], [.75, c, .075], [1, c, .15]])}</radialGradient>`
@@ -204,7 +226,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     const one = sel && 'person' in sel ? dots.find((d) => d.person?.id === (sel as { person: number }).person) : undefined
     const near = one && new Set(lines.filter((l) => l.source === one || l.target === one).flatMap((l) => [l.source, l.target]))
     const key = sel && 'circle' in sel ? sel.circle : one?.group?.key
-    dots.forEach((d) => { d.on = !sel || (one ? d === one || near!.has(d) : !!d.me || d.group?.key === key); d.el.classList.toggle('faded', !d.on); d.label.classList.toggle('faded', !d.on) })
+    dots.forEach((d) => { d.on = !sel || (one ? d === one || near!.has(d) : !!d.me || d.group?.key === key || !!d.person && circlesOf(d.person).includes(key!)); d.el.classList.toggle('faded', !d.on); d.label.classList.toggle('faded', !d.on) })
     lines.forEach((l) => l.el.classList.toggle('faded', !!sel && (one ? l.source !== one && l.target !== one : !(l.source.on && l.target.on))))
     hulls.forEach((h) => { const off = !!sel && h.circle.key !== key; h.el.classList.toggle('faded', off); h.label.classList.toggle('faded', off) })
     labelsAt = -1e9
@@ -221,14 +243,20 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       d.px += (d.x - d.px) * step; d.py += (d.y - d.py) * step
       d.sx = (d.px + drift * Math.sin(now / 1900 + i * 1.7)) * k + view.x; d.sy = (d.py + drift * Math.cos(now / 2300 + i * 2.3)) * k + view.y; d.sr = d.r * grow
       set(d.el, { transform: `translate(${d.sx},${d.sy})` })
-      set(d.parts.ball, { r: d.sr }); set(d.parts.halo, { r: d.sr + 4.5 }); set(d.parts.glow, { r: d.sr * 2.2 })
+      set(d.parts.ball, { r: d.sr }); set(d.parts.halo, { r: d.sr + (d.parts.kinds ? 7.5 : 4.5) })
+      if (d.parts.kinds) { // a ring split into the colours of their kinds of relationship
+        const r = d.sr + 2.6, all = 2 * Math.PI * r, part = all / d.parts.kinds.length
+        d.parts.kinds.forEach((c, n) => set(c, { r, 'stroke-dasharray': `${part - 1.5} ${all - part + 1.5}`, 'stroke-dashoffset': -n * part + all / 4 }))
+      }
+      d.parts.spots?.forEach((s, n) => { const a = .55 + n * .48; set(s, { cx: Math.cos(a) * d.sr * .98, cy: Math.sin(a) * d.sr * .98, r: Math.max(3.2, d.sr * .2) }) })
+ set(d.parts.glow, { r: d.sr * (2 + (d.shine ?? 0)) })
       set(d.parts.shade, { cy: d.sr * .5, rx: d.sr * 1.3, ry: d.sr * 1.05 })
       if (d.parts.photo) { const r = d.sr * .86; set(d.parts.photo, { x: -r, y: -r, width: 2 * r, height: 2 * r }) }
       d.text.style.fontSize = `${(d.me ? .62 : .78) * d.sr}px`
       set(d.label, { x: d.sx, y: d.sy + d.sr + (d.circle ? 17 : 14) })
     })
     lines.forEach(({ source: a, target: b, kind, el }) => {
-      const bend = kind === 'know' ? 0 : .08
+      const bend = kind === 'know' ? .14 : .1 // every line arcs a little, like the night-sky mood picture
       set(el, { d: `M${a.sx},${a.sy}Q${(a.sx + b.sx) / 2 + (b.sy - a.sy) * bend},${(a.sy + b.sy) / 2 - (b.sx - a.sx) * bend} ${b.sx},${b.sy}` })
     })
     svg.querySelectorAll('.fromyou').forEach((g) => set(g, { cx: dots[0].sx, cy: dots[0].sy, r: 230 * k }))
@@ -251,7 +279,8 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     const chosen = (d: Dot) => !!sel && 'person' in sel && d.person?.id === sel.person
     dots.filter((d) => !d.me).sort((a, b) => +chosen(b) - +chosen(a) || +b.on - +a.on || +!!b.circle - +!!a.circle || b.r - a.r).forEach((d) => {
       const w = d.name.length * (d.circle ? 4 : 3.4) + 1, box: Box = [d.sx - w, d.sy + d.sr + 3, d.sx + w, d.sy + d.sr + (d.circle ? 20 : 16)]
-      const ok = chosen(d) || (d.on || !!d.circle) && !taken.some((b) => hit(box, b)) && !dots.some((o) => o !== d && hit(box, [o.sx - o.sr, o.sy - o.sr, o.sx + o.sr, o.sy + o.sr]))
+      const wanted = !!d.circle || d === hover || d.bridge || d.person?.tie === 'strong' && !isDormant(d.person)
+      const ok = chosen(d) || d === hover || wanted && (d.on || !!d.circle) && !taken.some((b) => hit(box, b)) && !dots.some((o) => o !== d && hit(box, [o.sx - o.sr, o.sy - o.sr, o.sx + o.sr, o.sy + o.sr]))
       d.label.classList.toggle('gone', !ok)
       if (ok) taken.push(box)
     })
@@ -307,8 +336,12 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     if (into) onDrop(d!.person!, into) // dropped inside another circle: move them there
     if (!tapped) return
     if (d) pick(d)
+    else if (Math.hypot(tapped.x - dots[0].sx, tapped.y - dots[0].sy) < dots[0].sr + 6) flash()
     else onSelect(tapped.circle ? { circle: tapped.circle } : null)
   }
+  /** Your lines fade in, stay a moment and fade out again. */
+  let flashing = 0
+  const flash = () => { svg.classList.add('lit'); clearTimeout(flashing); flashing = window.setTimeout(() => svg.classList.remove('lit'), 2600) }
   const wheel = (e: WheelEvent) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .003), e.clientX, e.clientY) }
   svg.addEventListener('pointerdown', down); svg.addEventListener('pointermove', move); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up)
   svg.addEventListener('wheel', wheel, { passive: false })
@@ -332,6 +365,6 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     /** Opens every circle, or closes them all. */
     openAll(on: boolean) { unfolded.clear(); if (on) real.forEach((c) => unfolded.add(c.key)); build(); told() },
     close(key: string) { if (unfolded.delete(key)) { build(); told() } },
-    stop() { cancelAnimationFrame(frame); resized.disconnect(); device.removeEventListener('change', paint); sim?.stop() },
+    stop() { clearTimeout(flashing); cancelAnimationFrame(frame); resized.disconnect(); device.removeEventListener('change', paint); sim?.stop() },
   }
 }

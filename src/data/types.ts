@@ -9,8 +9,14 @@ export interface ContactDetail { kind: 'phone' | 'email' | 'link'; value: string
 export interface Person {
   id: number
   name: string
+  /** Home circle: where they sit on the map. */
   circle: string
+  /** Main relationship type: the colour of their ball. */
   relationshipType: RelationshipType
+  /** More circles they belong to (never the home circle). Missing in data from before 22 Dec 2026: read as none. */
+  otherCircles?: string[]
+  /** More relationship types (never the main one). Missing means none. */
+  otherTypes?: RelationshipType[]
   contactFrequency: 'weekly' | 'monthly' | 'yearly' | 'rarely'
   lastContact: string // YYYY-MM-DD, or '' if unknown
   tie: 'strong' | 'weak'

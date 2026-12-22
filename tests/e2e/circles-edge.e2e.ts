@@ -27,7 +27,7 @@ async function openCircle(page: Page, g: number) {
   await page.keyboard.press('Enter')
   await card(page, `Group ${g}`).getByRole('button', { name: 'Close', exact: true }).click()
 }
-const balls = (page: Page) => page.evaluate(() => [...document.querySelectorAll('svg.map .dot3d[role=button]')].map((g) => {
+const balls = (page: Page) => page.evaluate(() => [...document.querySelectorAll('svg.map .dot3d[role=button]:not([data-id=me])')].map((g) => {
   const r = g.querySelector(':scope > circle:last-of-type')!.getBoundingClientRect()
   return { name: g.getAttribute('aria-label')!, x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2 }
 }))

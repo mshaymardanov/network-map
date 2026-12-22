@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, expect, test } from 'vitest'
-import { contactHref, createBackup, db, deletePerson, emptyData, findBridges, getPerson, isDormant, loadMap, parseBackup, renameCircle, replaceAll, sampleData, savePerson, type MapData, type PersonEdit } from '../../src/data'
+import { contactHref, createBackup, db, deletePerson, emptyData, findBridges, getPerson, isDormant, loadMap, parseBackup, renameCircle, replaceAll, setCircle, circlesOf, sampleData, savePerson, type MapData, type PersonEdit } from '../../src/data'
 
 beforeEach(() => replaceAll(emptyData()))
 const edit = (p: Partial<PersonEdit> = {}): PersonEdit => ({ name: 'Ana Test', circle: 'HQ', relationshipType: 'work', contactFrequency: 'rarely', lastContact: '', tie: 'weak', contacts: [], notes: '', skills: [], knowsByHand: [], ...p })
@@ -43,9 +43,10 @@ test('people from one project know each other; renaming moves the whole circle',
   expect(await db.people.filter((p) => p.circle === 'Singers').count()).toBe(6)
 })
 
-test('the sample has one bridge between the office and the harbour', async () => {
+test('the sample has two bridges: Lena between the office and the harbour, Ned between town and the choir', async () => {
   await replaceAll(sampleData())
-  expect([...findBridges(await loadMap())]).toEqual([[1, ['harbour project']]])
+  const ned = (await db.people.toArray()).find((p) => p.name === 'Ned Forge')!.id
+  expect([...findBridges(await loadMap())]).toEqual([[1, ['harbour project']], [ned, ['choir']]])
 })
 test('bridges: several separate links between two circles means nobody is the only link', () => {
   const people = ['A', 'A', 'B', 'B', 'C', ''].map((circle, i) => ({ id: i + 1, circle })) as MapData['people']
@@ -72,4 +73,20 @@ test('contact details open only as phone, email or web link', () => {
   expect(href('link', 'example.com:8080/x')).toBe('https://example.com:8080/x')
   expect(href('link', 'http://example.com')).toBe('http://example.com/')
   for (const bad of ['javascript:alert(1)', ' JavaScript:alert(1)', 'java\nscript:alert(1)', 'data:text/html,x', 'file:///etc', 'sms:1', '']) expect(href('link', bad), bad).toBe(null)
+})
+
+test('someone in two circles is a bridge between them', async () => {
+  const p = (id: number, circle: string, otherCircles?: string[]) => ({ id, name: `P${id}`, circle, otherCircles } as never)
+  const people = [p(1, 'A'), p(2, 'A'), p(3, 'B'), p(4, 'B'), p(5, 'A', ['b', 'C', 'a'])]
+  expect(circlesOf(people[4] as never)).toEqual(['a', 'b', 'c'])
+  expect(findBridges({ people, links: [] }).get(5)).toEqual(['b']) // C has only them, so it links nothing
+})
+test('moving someone to one of their other circles drops it from the others, and keeps the rest', async () => {
+  const id = await db.people.add({ name: 'Ava', circle: 'A', otherCircles: ['B', 'C'], relationshipType: 'work', contactFrequency: 'rarely', lastContact: '', tie: 'weak', contacts: [], supportTypes: [], careerResources: [], notes: '', visibility: 'private' } as never)
+  await setCircle(id, 'B')
+  expect(await db.people.get(id)).toMatchObject({ circle: 'B', otherCircles: ['C'] })
+  await setCircle(id, 'A', ['B', 'C']) // Undo
+  expect(await db.people.get(id)).toMatchObject({ circle: 'A', otherCircles: ['B', 'C'] })
+  await renameCircle('c', 'A') // merging into the home circle
+  expect(await db.people.get(id)).toMatchObject({ circle: 'A', otherCircles: ['B'] })
 })

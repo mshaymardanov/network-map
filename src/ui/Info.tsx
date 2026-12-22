@@ -7,13 +7,13 @@ let showing = false // only one explanation opens by itself at a time
 let closeOpen: (() => void) | null = null // the explanation on screen, if any
 
 /** An "i" button that explains one or more terms. The first time a term is on screen, it opens by itself. */
-/** `top`: the card goes to the top of the screen, so it does not hide a card at the bottom. */
-export function Info({ terms, top }: { terms: Term[]; top?: boolean }) {
+/** `top`: the card goes to the top of the screen, so it does not hide a card at the bottom. `quiet`: never opens by itself (always on screen, like the corner panel). */
+export function Info({ terms, top, quiet }: { terms: Term[]; top?: boolean; quiet?: boolean }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null), close = useRef<HTMLButtonElement>(null)
   const seen = () => { const g = getGuide(); saveGuide({ terms: [...new Set([...g.terms, ...terms])] }) }
   useEffect(() => {
-    if (showing || terms.every((x) => getGuide().terms.includes(x))) return
+    if (quiet || showing || terms.every((x) => getGuide().terms.includes(x))) return
     showing = true; seen(); show()
     return () => { showing = false }
   }, [])

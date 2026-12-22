@@ -42,6 +42,12 @@ export function sampleData(now = new Date()): AllData {
   const connect = (personA: number, personB: number) => d.connections.push({ id: d.connections.length + 1, personA, personB })
   for (const m of members) m.forEach((id, i) => { if (i) connect(m[0], id); if (i > 1 && i % 2) connect(m[i - 1], id) })
   for (const other of members[1].slice(0, 3)) connect(members[0][0], other) // Lena links two circles
+  // Some people belong to more than one circle or kind of relationship.
+  const who = (name: string) => d.people.find((p) => p.name === name)!
+  who('Ned Forge').otherCircles = ['Choir'] // Ned links Around town and Choir
+  who('Olga Reeve').otherTypes = ['friends']
+  who('Ben Okafor').otherTypes = ['friends']
+  who('Rosa Hill').otherTypes = ['community']
   projects.forEach(([name, start, end, c, description], p) => {
     d.projects.push({ id: p + 1, name, description, start, end, source: 'typed', rawText: '', visibility: 'private' })
     members[c].slice(0, 5).forEach((personId, i) => {

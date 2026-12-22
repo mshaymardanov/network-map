@@ -1,6 +1,6 @@
 # Build plan: Network Map, version 1
 
-Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 next** · 22 Dec 2026
+Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 done, milestone 13 done** · 22 Dec 2026
 
 ## Decisions from the interview
 
@@ -124,6 +124,18 @@ Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad,
 - Small, faint corner panels with real numbers only (people, circles, bridges).
 - Buttons, cards and the note on the map fit the night look. Other screens stay as they are for now.
 - *Try it:* load the sample people, open all circles, drag someone, open a card; check on iPhone and iPad.
+
+### 13 · Closeness by distance, several types and circles (asked for on 22 Dec 2026, on main)
+- No lines from you by default: closer ties sit nearer to you, weaker further out, dormant ties at the outer edge and dimmer. Circles stay as clouds around you; inside a cloud, closer ties sit on the side nearest you. Tap yourself to see your lines for a moment.
+- A person can have several relationship types (a ring split into those colours) and several circles: one home circle where they sit, the others as small coloured dots. Tapping a circle lights up all its members. The person form edits types and circles as tags and picks the home circle. Belonging to two circles makes someone a bridge.
+- Quieter lines between people, gold bridge lines stand out. Names show on hover or tap, and always for bridges and close ties. People with the same initials get a small number. The card of a bridge says in plain words which circles they link.
+- *Try it:* load the sample people; tap yourself; tap a circle; give someone a second circle and type.
+
+### 14 · Richer tie strength, reach and current needs (on the branch `tie-dimensions`, to try out)
+- Four 1 to 5 ratings per person (time, emotional closeness, trust and confiding, mutual help), each with an "i"; an overall closeness score sets the distance on the map, and strong / weak / dormant is worked out from it. Existing strong / weak become starting values. Claude may suggest starting values when reading a project; you confirm them.
+- Their reach (where they have connections, position and influence, who they can introduce you to) and what they are working on (with its date; "may be out of date" after about 6 months), in a closed "More about them" section. Never sent to Claude unless a button clearly says so.
+- "Get help with a task" suggests people whose reach covers a missing skill's field. High reach makes the ball a little bigger. The ask screen shows their current need as a reminder, never in the message.
+- *Try it:* open a filled-in sample profile; switch between the branch and main.
 
 ## Project skills to write as we go
 - `add-screen`: new screen + route + strings + test.

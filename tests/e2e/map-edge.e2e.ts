@@ -26,7 +26,7 @@ async function start(page: Page, data: Record<string, unknown[]>) {
   await page.waitForTimeout(1300) // people float to their place
 }
 /** Where each ball is drawn, without its glow. */
-const balls = (page: Page) => page.evaluate(() => [...document.querySelectorAll('svg.map .dot3d[role=button]')].map((g) => {
+const balls = (page: Page) => page.evaluate(() => [...document.querySelectorAll('svg.map .dot3d[role=button]:not([data-id=me])')].map((g) => {
   const r = g.querySelector(':scope > circle:last-of-type')!.getBoundingClientRect()
   return { name: g.getAttribute('aria-label')!, x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2 }
 }))
@@ -41,6 +41,7 @@ const layoutProblems = (page: Page) => page.evaluate(() => {
   if (document.documentElement.scrollWidth > innerWidth) bad.push(`page is ${document.documentElement.scrollWidth} wide`)
   for (const e of document.querySelectorAll<HTMLElement>('button, select, textarea, a[href], input:not([type=file])')) {
     if (e.closest('label.box')) continue // has its own test below
+    if (!e.getClientRects().length) continue // not shown at all (display:none), so not a tap target
     const r = e.getBoundingClientRect(), what = `${e.getAttribute('aria-label') || e.textContent || e.tagName}`.slice(0, 40)
     if (r.width < 43.9 || r.height < 43.9) bad.push(`small: ${what} ${r.width}x${r.height}`)
     if (r.left < 0 || r.right > innerWidth + .5) bad.push(`off screen: ${what}`)

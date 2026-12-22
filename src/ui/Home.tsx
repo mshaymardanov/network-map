@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { backupIsDue, findBridges, getSettings, isDormant, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type RelationshipType } from '../data'
+import { backupIsDue, circlesOf, findBridges, getSettings, isDormant, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type RelationshipType } from '../data'
 import type { Screen } from './App'
 import { drawMap, groupCircles, type Circle, type Selected } from './drawMap'
 import { Face } from './face'
@@ -35,15 +35,16 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   const person = selected && 'person' in selected ? data?.people.find((p) => p.id === selected.person) : undefined
   const circle = selected && 'circle' in selected ? circles.get(selected.circle) : undefined
   const chosen: Selected = person || circle ? selected : null
+  const members = circle ? data!.people.filter((p) => circlesOf(p).includes(circle.key)) : [] // also those whose home is another circle
 
   // Cards cover the bottom of a narrow screen and the right side of a wide one (see .sheet in styles.css).
   const covered = () => !sheet.current ? { bottom: noted.current ? 150 : 84, right: 0 } : innerWidth < 700 ? { bottom: sheet.current.offsetHeight + 24, right: 0 } : { bottom: 24, right: sheet.current.offsetWidth + 24 }
   const drop = useRef((_p: Person, _c: Circle) => {})
   drop.current = async (p, c) => {
-    const from = p.circle
+    const from = p.circle, fromOthers = p.otherCircles ?? []
     tap.current(null) // an open card would cover the note with Undo
     if (!await change(() => setCircle(p.id, c.name))) return
-    setMoved({ text: t.map.moved(p.name, c.name), undo: async () => { if (await change(() => setCircle(p.id, from))) { back.current = p.id; setMoved(null); setHold(false) } } }) // the note goes once the map shows them back
+    setMoved({ text: t.map.moved(p.name, c.name), undo: async () => { if (await change(() => setCircle(p.id, from, fromOthers))) { back.current = p.id; setMoved(null); setHold(false) } } }) // the note goes once the map shows them back
   }
   const [hold, setHold] = useState(false) // the note waits while Undo has focus or the pointer is on it
   useEffect(() => { if (!moved || hold) return; const hide = setTimeout(() => setMoved(null), 10_000); return () => clearTimeout(hide) }, [moved, hold])
@@ -85,13 +86,13 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   const knows = person ? data!.links.filter((l) => l.includes(person.id)).length : 0
   const topSkills = () => {
     const count = new Map<string, number>()
-    circle!.people.forEach((p) => skills.get(p.id)?.forEach((s) => count.set(s, (count.get(s) ?? 0) + 1)))
+    members.forEach((p) => skills.get(p.id)?.forEach((s) => count.set(s, (count.get(s) ?? 0) + 1)))
     return [...count].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([s]) => s).join(', ')
   }
 
   return (
     <main class="home">
-      <div class="sky" aria-hidden="true"><i /><i /><i /></div>
+      <div class="sky" aria-hidden="true" />
       <h1 class="hidden">{t.appName}</h1>
       {!!circlesOpen.all && !open && (
         <div class="corner middle" ref={middle}>
@@ -100,6 +101,15 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
         </div>
       )}
       <svg ref={svg} class="map" role="group" aria-label={t.map.label} />
+      {!!data?.people.length && <>
+        <dl class="panel">
+          <div><dt>{t.map.count.people}</dt><dd>{data.people.length}</dd></div>
+          <div><dt>{t.map.count.circles}</dt><dd>{[...circles.values()].filter((c) => c.people.length > 1).length}</dd></div>
+        </dl>
+        <dl class="panel right">
+          <div><dt>{t.map.count.bridges}<Info top quiet terms={['bridge']} /></dt><dd>{bridges.size}</dd></div>
+        </dl>
+      </>}
       {(data || failed) && <p class={failed || !data?.people.length ? 'soft hint' : 'hidden'} role="status">{failed ? t.loadFailed : data!.people.length ? t.map.saved(data!.people.length) : t.placeholder.map}</p>}
       <button type="button" class="pill round corner left" aria-label={t.map.legend} aria-expanded={open === 'legend'} onClick={() => { select(null); setOpen(open === 'legend' ? null : 'legend') }}>
         <svg width="20" height="20" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="var(--work)" /><circle cx="15" cy="7" r="3.5" fill="var(--friends)" /><circle cx="10" cy="15" r="4" fill="var(--family)" /></svg>
@@ -118,15 +128,16 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
         </nav>
       )}
       {open === 'legend' && card(t.map.legend, <>
-        <ul class="key">{relationshipTypes.map((r) => <li key={r}><span class="dot" style={{ background: `var(--${r})` }} />{t.relationship[r]}</li>)}</ul>
+        <ul class="key small">{relationshipTypes.map((r) => <li key={r}><span class="dot" style={{ background: `var(--${r})` }} />{t.relationship[r]}</li>)}</ul>
         <ul class="key wide">
-          {(['strong', 'weak', 'know', 'bridge'] as const).map((k) => <li key={k}><svg width="34" height="12" aria-hidden="true"><path class={`wire ${k}`} d="M2,6H32" style={k === 'strong' || k === 'weak' ? { stroke: 'var(--work)' } : undefined} /></svg>{t.map.lines[k]}{k !== 'know' && <Info top terms={[k]} />}</li>)}
+          {(['know', 'bridge'] as const).map((k) => <li key={k}><svg width="34" height="12" aria-hidden="true"><path class={`wire ${k}`} d="M2,6H32" /></svg>{t.map.lines[k]}{k === 'bridge' && <Info top terms={[k]} />}</li>)}
         </ul>
-        <p class="soft">{t.map.sizes}</p>
+        <p class="small">{t.map.closeness}<Info top terms={['strong', 'weak', 'dormant']} /> {t.map.yourLines}</p>
+        <p class="soft small">{t.map.sizes}</p>
       </>)}
       {!open && person && card(person.name, <>
-        <p class="soft">{[person.circle, t.tie[person.tie], t.map.knows(knows)].filter(Boolean).join(' · ')}<Info top terms={[person.tie]} /></p>
-        {bridges.has(person.id) && <p>{t.map.bridge([person.circle, ...bridges.get(person.id)!.map((k) => circles.get(k)!.name)])}<Info top terms={['bridge']} /></p>}
+        {bridges.has(person.id) && <p>{t.map.bridge(person.name, [person.circle, ...bridges.get(person.id)!.map((k) => circles.get(k)?.name ?? person.otherCircles?.find((c) => nameKey(c) === k) ?? k)])}<Info top terms={['bridge']} /></p>}
+        <p class="soft">{[[person.circle, ...person.otherCircles ?? []].filter(Boolean).join(', '), t.tie[person.tie], t.map.knows(knows)].filter(Boolean).join(' · ')}<Info top terms={[person.tie]} /></p>
         {isDormant(person) && <p>{t.person.dormant}<Info top terms={['dormant']} /></p>}
         {!!skills.get(person.id)?.length && <p>{skills.get(person.id)!.slice(0, 4).join(', ')}</p>}
         <label class="row plain">{t.add.relationship}
@@ -140,7 +151,7 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
         <button type="button" class="pill main full" onClick={() => openPerson(person.id)}>{t.map.openPerson}</button>
       </>, <Face name={person.name} type={person.relationshipType} photo={person.photo} />)}
       {!open && circle && card(circle.name, <>
-        <p class="soft">{t.map.people(circle.people.length)}</p>
+        <p class="soft">{t.map.people(members.length)}</p>
         {topSkills() && <p>{t.map.goodAt(topSkills())}</p>}
         <div class="buttons">
           <button type="button" class="pill" onClick={rename}>{t.map.rename}</button>

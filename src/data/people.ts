@@ -27,10 +27,16 @@ export async function loadMap() {
 }
 export type MapData = Awaited<ReturnType<typeof loadMap>>
 
-/** People who are the only link between two circles, with the keys of the circles they link to. */
+/** Every circle someone is in: home first. */
+export const circlesOf = (p: Pick<Person, 'circle' | 'otherCircles'>) => [...new Set([p.circle, ...p.otherCircles ?? []].map(key).filter(Boolean))]
+/** Every kind of relationship: the main one first, no repeats (a restored backup may hold some). */
+export const typesOf = (p: Pick<Person, 'relationshipType' | 'otherTypes'>) => [...new Set([p.relationshipType, ...p.otherTypes ?? []])]
+
+/** People who link circles, with the keys of the circles they link their home circle to:
+ * someone who belongs to several circles, or the only one who knows people in another circle. */
 export function findBridges({ people, links }: MapData) {
   const circle = new Map(people.map((p) => [p.id, key(p.circle)]))
-  const size = new Map<string, number>()
+  const size = new Map<string, number>() // how many have it as home circle: only circles with 2 or more are drawn
   circle.forEach((c) => size.set(c, (size.get(c) ?? 0) + 1))
   const between = new Map<string, [number, number][]>()
   for (const [a, b] of links) {
@@ -46,6 +52,10 @@ export function findBridges({ people, links }: MapData) {
       bridges.set(id, [...(bridges.get(id) ?? []), other])
     }
   })
+  for (const p of people) {
+    const [home, ...more] = circlesOf(p)
+    for (const c of more) if (home && size.get(home)! > 1 && (size.get(c) ?? 0) > 1 && !bridges.get(p.id)?.includes(c)) bridges.set(p.id, [...(bridges.get(p.id) ?? []), c])
+  }
   return bridges
 }
 
@@ -76,7 +86,8 @@ export interface PersonEdit extends Omit<Person, 'id' | 'supportTypes' | 'career
 /** Adds a person (id null) or changes one, with their skills and the people they know. All or nothing. Returns the id. */
 export async function savePerson(id: number | null, { skills, knowsByHand, ...edit }: PersonEdit) {
   return db.transaction('rw', [db.people, db.connections, ...skillTables], async () => {
-    const fields = { ...edit, name: edit.name.trim(), circle: edit.circle.trim(), contacts: edit.contacts.map((c) => ({ ...c, value: c.value.trim() })).filter((c) => c.value) satisfies ContactDetail[] }
+    const circle = edit.circle.trim()
+    const fields = { ...edit, name: edit.name.trim(), circle, otherCircles: tidyCircles(circle, edit.otherCircles), otherTypes: [...new Set(edit.otherTypes ?? [])].filter((x) => x !== edit.relationshipType), contacts: edit.contacts.map((c) => ({ ...c, value: c.value.trim() })).filter((c) => c.value) satisfies ContactDetail[] }
     if (id === null) id = await db.people.add({ ...fields, supportTypes: [], careerResources: [], visibility: 'private' })
     else if (!(await db.people.update(id, fields)) && !(await db.people.get(id))) throw new Error('This person no longer exists')
 
@@ -123,10 +134,24 @@ export async function deletePerson(id: number) {
   })
 }
 
-export const setRelationship = (id: number, relationshipType: Person['relationshipType']) => db.people.update(id, { relationshipType })
-/** Moves one person to another circle. Throws if they are gone. */
-export async function setCircle(id: number, circle: string) { if (!(await db.people.update(id, { circle: circle.trim() })) && !(await db.people.get(id))) throw new Error('This person no longer exists') }
-export const renameCircle = (from: string, to: string) => db.people.filter((p) => key(p.circle) === key(from)).modify({ circle: to.trim() })
+/** Other circles without blanks, repeats or the home circle. */
+const tidyCircles = (home: string, more: string[] = []) => more.map((c) => c.trim()).filter((c, i, all) => c && key(c) !== key(home) && all.findIndex((o) => key(o) === key(c)) === i)
+
+/** Changes the main relationship type; it is no longer one of the other types. */
+export const setRelationship = (id: number, relationshipType: Person['relationshipType']) =>
+  db.people.where('id').equals(id).modify((p) => { p.relationshipType = relationshipType; p.otherTypes = (p.otherTypes ?? []).filter((x) => x !== relationshipType) })
+/** Moves one person to another home circle. Their other circles stay, minus the new home, unless `others` says what they are. Throws if they are gone. */
+export async function setCircle(id: number, circle: string, others?: string[]) {
+  await db.transaction('rw', db.people, async () => {
+    const p = await db.people.get(id)
+    if (!p) throw new Error('This person no longer exists')
+    await db.people.update(id, { circle: circle.trim(), otherCircles: tidyCircles(circle, others ?? p.otherCircles) })
+  })
+}
+export const renameCircle = (from: string, to: string) => db.people.filter((p) => circlesOf(p).includes(key(from))).modify((p) => {
+  if (key(p.circle) === key(from)) p.circle = to.trim()
+  p.otherCircles = tidyCircles(p.circle, (p.otherCircles ?? []).map((c) => key(c) === key(from) ? to.trim() : c))
+})
 
 /** Address for a contact detail, or null if it is not a plain phone number, email or web link. */
 export function contactHref({ kind, value }: ContactDetail) {

@@ -20,7 +20,7 @@ export const isPhoto: Check = (v) => typeof v === 'string' && v.length <= MAX_PH
 const shape: { [K in keyof AllData]: { [F in Exclude<keyof AllData[K][number], 'id'>]: Check } } = {
   people: {
     name: str, circle: str, relationshipType: oneOf(...relationshipTypes), contactFrequency: oneOf('weekly', 'monthly', 'yearly', 'rarely'),
-    lastContact: str, tie: oneOf('strong', 'weak'), contacts: list(contact), supportTypes: list(str), careerResources: list(str), notes: str, visibility, photo: (v) => v === undefined || v === '' || isPhoto(v),
+    lastContact: str, tie: oneOf('strong', 'weak'), contacts: list(contact), supportTypes: list(str), careerResources: list(str), notes: str, visibility, otherCircles: (v) => v === undefined || list(str)(v), otherTypes: (v) => v === undefined || list(oneOf(...relationshipTypes))(v), photo: (v) => v === undefined || v === '' || isPhoto(v),
   },
   projects: { name: str, description: str, start: str, end: str, source: oneOf('spoken', 'pasted', 'uploaded', 'linkedin', 'typed'), rawText: str, visibility },
   projectMembers: { projectId: id, personId: id, role: str, skillIds: list(id), example: str, confirmedByUser: bool },

@@ -35,7 +35,7 @@ test('sample map: circles are grouped, the bridge stands out, circle and person 
   await page.screenshot({ path: info.outputPath('circle.png') })
 
   await tap(page, 'Lena Berg, Work')
-  await expect(page.getByText('The only link between Old office and Harbour project.')).toBeVisible()
+  await expect(page.getByText('Lena Berg links Old office and Harbour project.')).toBeVisible()
   await page.waitForTimeout(1200)
   await page.screenshot({ path: info.outputPath('person.png') })
   await page.getByLabel('Relationship').selectOption('friends')
@@ -62,7 +62,7 @@ test('sample map: circles are grouped, the bridge stands out, circle and person 
 test('legend, dragging and zooming', async ({ page }, info) => {
   await sample(page)
   await page.getByRole('button', { name: 'What you see' }).click()
-  await expect(page.getByText('The only link between two circles')).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Links two circles' })).toBeVisible()
   await page.waitForTimeout(600)
   await page.screenshot({ path: info.outputPath('legend.png') })
   await page.getByRole('button', { name: 'Close', exact: true }).click()
@@ -98,7 +98,7 @@ test('renaming a circle moves everyone in it', async ({ page }) => {
   await tap(page, /Choir, circle/)
   page.once('dialog', (d) => d.accept('Singers'))
   await page.getByRole('button', { name: 'Rename circle' }).click()
-  await expect(page.getByRole('region', { name: 'Singers' })).toContainText('6 people')
+  await expect(page.getByRole('region', { name: 'Singers' })).toContainText('7 people') // six with Choir as home, and Ned Forge, who is also in it
 })
 
 test('a small map shows everyone, also in dark mode', async ({ page }, info) => {

@@ -3,6 +3,8 @@ import type { AskSize } from '../data'
 // All interface text lives here so another language can be added later.
 const day = (d: string, options: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00`).toLocaleDateString('en-GB', options)
 const month = (d: string) => day(d, { month: 'short', year: 'numeric' })
+/** "A", "A and B", "A, B and C" */
+const list = (items: string[]) => items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
 
 export const t = {
   appName: 'Network Map',
@@ -27,14 +29,18 @@ export const t = {
     label: 'Map of your people',
     saved: (n: number) => `${n === 1 ? '1 person' : `${n} people`} saved. Tap a person or a circle to see more.`,
     legend: 'What you see',
-    lines: { strong: 'Strong tie: someone you are close to', weak: 'Weak tie: someone you know less well', know: 'They know each other', bridge: 'The only link between two circles' },
-    sizes: 'A bigger ball knows more of your people. A ring marks a person who links two circles. A ball with a number is a circle of people: tap it to open. Open circles stay open until you close them. Drag a person into another circle to move them there.',
-    person: (name: string, relationship: string) => `${name}, ${relationship}`,
+    count: { people: 'People', circles: 'Circles', bridges: 'Bridges' },
+    lines: { know: 'They know each other', bridge: 'Links two circles' },
+    closeness: 'You are the gold point. Nearer to you: close ties. Further out: people you know less well. At the edge and dimmer: no contact for a year.',
+    yourLines: 'Tap yourself to see your lines.',
+    you: 'You. Show your lines',
+    sizes: 'Bigger and brighter: knows more of your people. Ring in several colours: more than one kind of relationship. Small dots: their other circles. Gold ring: links two circles. Same initials get a small number. A ball with a number is a closed circle: tap it to open, or drag someone into it.',
+    person: (name: string, kinds: string[], also: string[]) => `${name}, ${list(kinds)}${also.length ? `, also in ${list(also)}` : ''}`,
     circle: (name: string, n: number) => `${name}, circle of ${n} people`,
     people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
     knows: (n: number) => `knows ${n} of your people`,
     goodAt: (skills: string) => `Good at: ${skills}`,
-    bridge: (names: string[]) => `The only link between ${names[0]} and ${names.slice(1).join(', ')}.`,
+    bridge: (name: string, circles: string[]) => `${name} links ${list(circles)}.`,
     openPerson: 'Open full page',
     rename: 'Rename circle',
     closeCircle: 'Close circle',
@@ -183,6 +189,13 @@ export const t = {
     ],
   },
   person: {
+    homeCircle: 'Where you know them from (home circle on the map)',
+    otherCircles: 'Also in these circles',
+    newCircle: 'Another circle',
+    addCircle: 'Add circle',
+    makeHome: (circle: string) => `Make ${circle} the home circle`,
+    home: 'Make home',
+    otherTypes: 'Also',
     photo: 'Photo',
     addPhoto: 'Add a photo',
     changePhoto: 'Change photo',
