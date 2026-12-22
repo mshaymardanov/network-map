@@ -24,4 +24,4 @@ The data model keeps room for these; no UI in version 1.
 
 ## Asked for later
 - Profile photos, several circles open at once, and dragging people between circles: moved to the build plan as milestones 9 to 11.
-- World map: mentioned with the night-network mood reference (see `design-notes.md`); what it shows is still to be described.
+- World map: not now. When it is built it must use the Constellation style of the map (see `design-notes.md`); what it shows is still to be described.

@@ -58,3 +58,4 @@ Short log: what was decided and why.
 | 2026-12-22 | Explanations exist for terms the app shows: strong, weak and dormant tie, second-degree contact, bridge, referral ask | Kinds of help, career resources and give and take have no screen in version 1 |
 | 2026-12-22 | What has been seen of the guide is kept in the browser, apart from settings and backups | It is about this device, not about your people |
 | 2026-12-22 | Profile photo: centre square, 256 px JPEG made on the device, stored as `photo` on the person; backups accept only such a JPEG (max 120 kB) | Keeps storage and backups small; a backup cannot bring in other images, links or scripts |
+| 2026-12-22 | The map gets the "Constellation" look (night network: navy, glowing people, gold for you and bridges, corner panels with real numbers only); `design-options.html` removed | User's choice |

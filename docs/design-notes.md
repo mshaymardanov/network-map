@@ -1,6 +1,6 @@
 # Design notes
 
-## Mood reference: night network (22 Dec 2026, still choosing, nothing built from it)
+## Mood reference: night network, chosen as "Constellation" (22 Dec 2026, milestone 12)
 
 Image: `docs/design-references/night-network-world-map.png` (kept on this Mac only, not in Git).
 
@@ -14,3 +14,5 @@ How it would fit the app:
 - This look for the network map, and later for the world map (future idea) so both match.
 - Relationship colours stay for people; the warm gold glow is for "me" and for bridges.
 - Corner panels stay minimal and show real numbers only.
+- Bridges: a gold ring around the person.
+- The world map, when it comes, uses this same Constellation style.

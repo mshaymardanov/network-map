@@ -33,7 +33,7 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,mjs,css,html,png,svg,woff2}'], globIgnores: ['design-options.html'] },
+      workbox: { globPatterns: ['**/*.{js,mjs,css,html,png,svg,woff2}'] },
     }),
   ],
 })

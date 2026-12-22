@@ -1,6 +1,6 @@
 # Build plan: Network Map, version 1
 
-Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done** · 22 Dec 2026
+Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 next** · 22 Dec 2026
 
 ## Decisions from the interview
 
@@ -22,7 +22,7 @@ Status: **approved, milestone 1 done, design accepted, milestone 2 done, milesto
 | Home screen | The map fills the whole screen. Only small floating buttons on top: "Add a project", "Get help with a task", colour legend, menu. The menu holds Tasks, People and Settings (replaces the bottom tabs). |
 | Light and dark | Follows the device by default, manual switch in Settings. White background in light mode. |
 | Relationship type | New Person field `relationshipType`: work / family / friends / community / other. Sets the colour on the map; line thickness still shows tie strength. Type and colours can be changed by the user. |
-| Design | Accepted 21 Dec 2026: `public/design-options.html`. Inter (bundled), gradient background, glowing people with initials, soft shadows, gentle movement. Notebook feel only in small details. |
+| Design | Accepted 21 Dec 2026 (the preview page `design-options.html` was removed on 22 Dec 2026). Inter (bundled), gradient background, glowing people with initials, soft shadows, gentle movement. Notebook feel only in small details. |
 | Contact details | Optional on each person: phone, email, LinkedIn or other links (`contacts` on Person, several allowed). Shown and editable on the profile, each one tappable. Stay on the device and in the backup file; never sent to the AI unless the user chooses to. |
 | Left out of v1 | In-app mic, "something you could offer back", showing kinds of help / career resources (stored only), "go back to 2024?" prompts, LinkedIn import, nudges, introductions, offers, give-and-take. All listed in `future-ideas.md`; the data model keeps room for them. |
 | Team | Six subagents in `.claude/agents/` (architect, data-layer, ai-layer, ui-layer, tester, privacy-reviewer). Work is split only when tasks are truly independent; the lead integrates and tests the core loop. Tester and privacy-reviewer check every milestone. |
@@ -45,7 +45,7 @@ Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad,
 ### 1 · Skeleton and design choice
 - CLAUDE.md, `.claude/settings.json`, the six agent files, `docs/decisions.md`, `docs/future-ideas.md`, `.gitignore` (exports, backups, `.env`, data dumps).
 - Git repo, empty PWA (its three bottom tabs are replaced by the full-screen map and menu), deploy to GitHub Pages via GitHub Actions.
-- **Design preview** from the user's own design direction, as one working preview (`public/design-options.html`): full-screen draggable map, light and dark. **Accepted.**
+- **Design preview** from the user's own design direction, as one working preview (`design-options.html`, removed on 22 Dec 2026): full-screen draggable map, light and dark. **Accepted.**
 - *Try it:* open the Pages URL on iPhone/iPad → Share → Add to Home Screen → opens full-screen, works offline.
 
 ### 2 · Data layer, backup and restore
@@ -117,6 +117,13 @@ Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad,
 - Letting go there moves them to that circle and shows "Moved [name] to [circle] · Undo".
 - Changing the circle from the profile stays as it is.
 - *Try it:* drag a sample person into another circle, then Undo.
+
+### 12 · Constellation look for the map (chosen 22 Dec 2026)
+- The map screen gets the night look from `design-notes.md`: deep navy background with fine dots, people as glowing points in their relationship colours, bigger and brighter with more connections.
+- You in the middle in warm gold; bridges get a gold ring. Thin curved lines between people.
+- Small, faint corner panels with real numbers only (people, circles, bridges).
+- Buttons, cards and the note on the map fit the night look. Other screens stay as they are for now.
+- *Try it:* load the sample people, open all circles, drag someone, open a card; check on iPhone and iPad.
 
 ## Project skills to write as we go
 - `add-screen`: new screen + route + strings + test.
