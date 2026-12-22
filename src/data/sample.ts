@@ -48,6 +48,13 @@ export function sampleData(now = new Date()): AllData {
   who('Olga Reeve').otherTypes = ['friends']
   who('Ben Okafor').otherTypes = ['friends']
   who('Rosa Hill').otherTypes = ['community']
+  // One filled-in profile: the four sides of the tie, their reach and what they are working on (all made up).
+  Object.assign(who('Lena Berg'), {
+    tieSides: { time: 4, emotion: 5, trust: 4, help: 3 }, closeness: 4,
+    reach: ['City library', 'Local newspaper', 'Publishing'], influence: 4, introduce: ['Editors at the newspaper', 'The library board'],
+    need: 'Looking for a venue for a small book launch in the spring.', needDate: daysAgo(30),
+  })
+  Object.assign(who('Ben Okafor'), { reach: ['Health care', 'Sports clubs'], influence: 2, need: 'Training for a half marathon; would love a running partner.', needDate: daysAgo(220) })
   projects.forEach(([name, start, end, c, description], p) => {
     d.projects.push({ id: p + 1, name, description, start, end, source: 'typed', rawText: '', visibility: 'private' })
     members[c].slice(0, 5).forEach((personId, i) => {

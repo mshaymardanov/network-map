@@ -35,6 +35,7 @@ export const schema = object({
       example: text('One sentence on what they actually did, from the text'),
       skills: skillList,
       contacts: array(object({ kind: { type: 'string', enum: ['phone', 'email', 'link'] }, value: text('As written in the text') })),
+      closeness: object(Object.fromEntries((['time', 'emotion', 'trust', 'help'] as const).map((k) => [k, { type: 'integer', enum: [0, 1, 2, 3, 4, 5], description: { time: 'Time the writer spends with them', emotion: 'How close the writer feels', trust: 'How much they confide in each other', help: 'How much they help each other' }[k] + ', 1 to 5. 0 when the text gives no clue.' }]))),
     })),
   })),
 })
@@ -47,6 +48,7 @@ export const buildRequest = (input: string, knownSkills: string[], today: string
 - List only people named in the text, and only skills the text shows or clearly implies. Leave a field empty when the text does not say. Someone with no clear skill gets an empty skill list.
 ${skillRules}
 - Relationship is "work" unless the text shows another kind.
+- Closeness: rate only what the text shows about the writer and this person; use 0 for the rest. The writer checks every guess.
 - When only a month, season or year is given, use its first day for start and its last day for end. Today is ${today}.
 ${textRules}`,
   text: wrap(input, knownSkills),
@@ -62,6 +64,8 @@ const day = (v: unknown) => {
 
 const toSkills = (v: unknown): SkillDraft[] => list(v).filter((s) => str(s.label)).map((s) => ({ label: str(s.label), level: ([1, 2, 3, 4] as const).find((n) => n === s.level) ?? 2, example: str(s.example) }))
 
+const toSides = (v: unknown) => Object.fromEntries((['time', 'emotion', 'trust', 'help'] as const).flatMap((k) => { const n = (v as Record<string, unknown> | null)?.[k]; return [1, 2, 3, 4, 5].includes(n as number) ? [[k, n as 1 | 2 | 3 | 4 | 5]] : [] }))
+
 /** Turns Claude's answer into drafts. Anything odd becomes empty, never an error in the middle of a screen. */
 export function toDrafts(answer: unknown): Pick<ProjectDraft, 'name' | 'description' | 'start' | 'end' | 'people'>[] {
   return list((answer as { projects?: unknown } | null)?.projects).map((p) => ({
@@ -71,6 +75,7 @@ export function toDrafts(answer: unknown): Pick<ProjectDraft, 'name' | 'descript
       name: str(x.name), circle: str(x.organisation), role: str(x.role), example: str(x.example),
       relationshipType: relationshipTypes.includes(x.relationship as RelationshipType) ? (x.relationship as RelationshipType) : 'work',
       skills: toSkills(x.skills),
+      tieSides: toSides((x as { closeness?: unknown }).closeness),
       contacts: list(x.contacts).filter((c) => str(c.value) && ['phone', 'email', 'link'].includes(str(c.kind))).map((c) => ({ kind: c.kind as ContactDetail['kind'], value: str(c.value) })),
     })),
   }))

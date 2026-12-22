@@ -73,6 +73,12 @@ button:disabled { opacity:.45; cursor:default; }
 .photo-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0 0; }
 .key { list-style:none; margin:8px 0; padding:0; display:flex; flex-wrap:wrap; gap:6px 16px; font-size:14.5px; } .key.wide { display:grid; } .key li { display:flex; align-items:center; gap:8px; } .key .dot { margin:0; }
 .full { width:100%; margin-top:8px; }
+.scale { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 10px; margin:10px 0; font-weight:500; } .scale .named { display:inline-flex; align-items:center; gap:2px; }
+.shape { display:grid; gap:6px; margin:12px 0; max-width:340px; } .shape div { display:grid; grid-template-columns:9.5em 1fr; align-items:center; gap:10px; font-size:14px; } .shape i { height:8px; border-radius:4px; width:calc(var(--n) * 20%); background:linear-gradient(90deg, color-mix(in oklab,var(--c),#fff 30%), var(--c)); }
+.tagline { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; padding:0; list-style:none; } .tagline li { padding:3px 10px; border-radius:14px; border:1px solid var(--line); font-size:14.5px; }
+.scale [role=radiogroup] { display:flex; gap:4px; } .scale [role=radio] { padding:0; width:44px; border:1px solid var(--line); background:var(--bg); font-weight:600; }
+.scale [role=radio][aria-checked=true] { background:var(--work); color:#fff; border-color:transparent; }
+.more { margin:16px 0 4px; } .more summary { font-size:15px; }
 .small { font-size:14px; line-height:1.45; } .key.wide { font-size:14px; }
 .menu { display:grid; }
 .menu button { text-align:left; font-weight:600; min-height:50px; }

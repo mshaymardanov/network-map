@@ -1,6 +1,7 @@
 import { localDay } from './day'
 import { db } from './db'
 import { key, removeUnusedSkills, skillTables, type SkillDraft } from './projects'
+import { closenessOf, tieFrom } from './tie'
 import type { ContactDetail, Person } from './types'
 
 /** No contact for a year or more. Unknown dates do not count. */
@@ -87,7 +88,11 @@ export interface PersonEdit extends Omit<Person, 'id' | 'supportTypes' | 'career
 export async function savePerson(id: number | null, { skills, knowsByHand, ...edit }: PersonEdit) {
   return db.transaction('rw', [db.people, db.connections, ...skillTables], async () => {
     const circle = edit.circle.trim()
-    const fields = { ...edit, name: edit.name.trim(), circle, otherCircles: tidyCircles(circle, edit.otherCircles), otherTypes: [...new Set(edit.otherTypes ?? [])].filter((x) => x !== edit.relationshipType), contacts: edit.contacts.map((c) => ({ ...c, value: c.value.trim() })).filter((c) => c.value) satisfies ContactDetail[] }
+    const rated = edit.tieSides && Object.keys(edit.tieSides).length ? { closeness: closenessOf(edit), tie: tieFrom(closenessOf(edit)) } : {}
+    const was = id === null ? undefined : await db.people.get(id)
+    const need = edit.need?.trim() ?? ''
+    const fields = { ...edit, name: edit.name.trim(), circle, otherCircles: tidyCircles(circle, edit.otherCircles), otherTypes: [...new Set(edit.otherTypes ?? [])].filter((x) => x !== edit.relationshipType), ...rated,
+      reach: tidyTags(edit.reach), introduce: tidyTags(edit.introduce), need, needDate: !need ? '' : need === (was?.need ?? '') ? was?.needDate || localDay() : localDay(), contacts: edit.contacts.map((c) => ({ ...c, value: c.value.trim() })).filter((c) => c.value) satisfies ContactDetail[] }
     if (id === null) id = await db.people.add({ ...fields, supportTypes: [], careerResources: [], visibility: 'private' })
     else if (!(await db.people.update(id, fields)) && !(await db.people.get(id))) throw new Error('This person no longer exists')
 
@@ -134,6 +139,8 @@ export async function deletePerson(id: number) {
   })
 }
 
+/** Tags without blanks or repeats. */
+const tidyTags = (tags: string[] = []) => tags.map((x) => x.trim()).filter((x, i, all) => x && all.findIndex((o) => key(o) === key(x)) === i)
 /** Other circles without blanks, repeats or the home circle. */
 const tidyCircles = (home: string, more: string[] = []) => more.map((c) => c.trim()).filter((c, i, all) => c && key(c) !== key(home) && all.findIndex((o) => key(o) === key(c)) === i)
 

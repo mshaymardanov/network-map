@@ -136,10 +136,10 @@ test('add, edit and delete a person by hand', async ({ page }, info) => {
   await page.getByLabel('Name', { exact: true }).fill('Olga Test')
   await page.getByLabel('Where you know them from').fill('Choir')
   await page.getByLabel('How often').selectOption('weekly')
-  await expect(page.getByLabel('How close')).toHaveValue('strong')
-  await page.getByLabel('How close').selectOption('weak')
+  await expect(page.getByRole('radio', { name: 'Time together: 5 of 5' })).toHaveAttribute('aria-checked', 'true') // how often suggests the time score
+  await page.getByRole('radio', { name: 'Time together: 3 of 5' }).click()
   await page.getByLabel('How often').selectOption('monthly')
-  await expect(page.getByLabel('How close')).toHaveValue('weak') // the user's choice stays
+  await expect(page.getByRole('radio', { name: 'Time together: 3 of 5' })).toHaveAttribute('aria-checked', 'true') // the user's choice stays
   await page.getByRole('button', { name: '+ Add a skill' }).click()
   await page.getByLabel('Skill', { exact: true }).fill('Singing')
   await page.getByLabel('Example for Singing').fill('Winter concert')

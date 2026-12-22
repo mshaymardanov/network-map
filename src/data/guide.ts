@@ -1,6 +1,6 @@
 // What the user has already seen of the guide and the explanations. Kept apart from the settings, and never in a backup.
 const KEY = 'network-map-guide'
-export const terms = ['strong', 'weak', 'dormant', 'secondDegree', 'bridge', 'referral'] as const
+export const terms = ['strong', 'weak', 'dormant', 'secondDegree', 'bridge', 'referral', 'time', 'emotion', 'trust', 'help', 'influence'] as const
 export type Term = (typeof terms)[number]
 export interface GuideState { skipped: boolean; steps: number[]; terms: Term[] }
 

@@ -1,6 +1,6 @@
 # Build plan: Network Map, version 1
 
-Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 done, milestone 13 done** · 22 Dec 2026
+Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 done, milestone 13 done, milestone 14 done (on this branch, to try out)** · 22 Dec 2026
 
 ## Decisions from the interview
 
@@ -136,6 +136,13 @@ Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad,
 - Their reach (where they have connections, position and influence, who they can introduce you to) and what they are working on (with its date; "may be out of date" after about 6 months), in a closed "More about them" section. Never sent to Claude unless a button clearly says so.
 - "Get help with a task" suggests people whose reach covers a missing skill's field. High reach makes the ball a little bigger. The ask screen shows their current need as a reminder, never in the message.
 - *Try it:* open a filled-in sample profile; switch between the branch and main.
+
+### 15 · Performance pass (asked for on 22 Dec 2026, no hurry)
+- Keep the current look, but make it light. The layout simulation stops once the map has settled; animation runs only while you drag, zoom or tap.
+- The glow is drawn cheaply, without heavy blur filters on every person.
+- All animation pauses when the tab is hidden.
+- Respects "reduce motion", and a "Simple map" setting turns off glow and pulses.
+- *Try it:* on a real iPhone with 300 people: does it stay smooth? Report what was measured.
 
 ## Project skills to write as we go
 - `add-screen`: new screen + route + strings + test.

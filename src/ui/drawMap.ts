@@ -1,5 +1,5 @@
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type Simulation } from 'd3-force'
-import { circlesOf, typesOf, findBridges, isDormant, nameKey, relationshipTypes, type MapData, type Person, type RelationshipType } from '../data'
+import { circlesOf, closenessOf, typesOf, findBridges, isDormant, nameKey, relationshipTypes, type MapData, type Person, type RelationshipType } from '../data'
 import { initials, inkOn } from './face'
 import { t } from './strings'
 import { device } from './theme'
@@ -97,7 +97,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     const me = dot({ id: 'me', me: true, type: 'me', r: 24, shine: 1, name: t.you, fx: 0, fy: 0, x: 0, y: 0 }, '', t.you)
     const person = (p: Person, group?: Circle) => {
       const kinds = typesOf(p), also = circlesOf(p).slice(1).map((k) => circles.get(k)).filter((c) => !!c)
-      const d = dot({ id: `p${p.id}`, person: p, group, type: p.relationshipType, r: Math.min(26, 11 + 2.3 * Math.sqrt(knows.get(p.id) ?? 0)), shine: Math.min(1.2, .35 * Math.sqrt(knows.get(p.id) ?? 0)), name: p.name, bridge: bridges.has(p.id) },
+      const d = dot({ id: `p${p.id}`, person: p, group, type: p.relationshipType, r: Math.min(26, 11 + 2.3 * Math.sqrt(knows.get(p.id) ?? 0)) * ((p.influence ?? 0) >= 4 ? 1.12 : 1) /* a little bigger with a lot of reach */, shine: Math.min(1.2, .35 * Math.sqrt(knows.get(p.id) ?? 0)), name: p.name, bridge: bridges.has(p.id) },
         t.map.person(p.name, kinds.map((k) => t.relationship[k]), also.map((c) => c.name)), initials(p.name))
       if (same.get(p.id)) { const n = make('tspan', 'nth', d.text); n.textContent = String(same.get(p.id)) }
       if (kinds.length > 1) d.parts.kinds = kinds.map((k) => { const c = make('circle', 'kind', d.el); c.style.stroke = `var(--${k})`; return c })
@@ -174,7 +174,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       const out = Math.hypot(...spot) || 1, reach = Math.max(size[g], 40) * .5
       mine.forEach((d, i) => {
         // Closer ties sit on the side of the cloud nearest you, dormant ones on the far side.
-        const p = d.person, step = !p ? 0 : isDormant(p) ? 1.1 : p.tie === 'strong' ? -1 : 0
+        const p = d.person, step = !p ? 0 : isDormant(p) ? 1.1 : Math.max(-1.3, (2 - closenessOf(p)) / 1.5) // old strong (3.5) and weak (2) keep their places; 5 is nearest, 1 furthest
         const at: [number, number] = [spot[0] * (1 + step * reach / out), spot[1] * (1 + step * reach / out)]
         home.set(d, at)
         if (Number.isNaN(d.x) || !sim) { d.x = at[0] + 20 * Math.cos(i * 2.4); d.y = at[1] + 20 * Math.sin(i * 2.4) }

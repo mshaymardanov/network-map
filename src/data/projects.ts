@@ -1,5 +1,6 @@
 import { localDay } from './day'
 import { db } from './db'
+import { closenessOf, tieFrom } from './tie'
 import type { ContactDetail, Person, PersonSkill, Project, RelationshipType } from './types'
 
 export interface SkillDraft { label: string; level: PersonSkill['level']; example: string }
@@ -12,6 +13,9 @@ export interface PersonDraft {
   example: string
   skills: SkillDraft[]
   contacts: ContactDetail[]
+  /** Claude's guess at the four tie ratings. Saved only for a new person, and only when the user ticked `useSides`. */
+  tieSides?: Person['tieSides']
+  useSides?: boolean
 }
 export interface ProjectDraft extends Pick<Project, 'name' | 'description' | 'start' | 'end' | 'source' | 'rawText'> { people: PersonDraft[] }
 
@@ -48,6 +52,7 @@ export async function saveProjects(drafts: ProjectDraft[], today = localDay()) {
           const person: Omit<Person, 'id'> = {
             name: p.name.trim(), circle: p.circle.trim(), relationshipType: p.relationshipType, contacts: p.contacts, lastContact,
             contactFrequency: 'rarely', tie: 'weak', supportTypes: [], careerResources: [], notes: '', visibility: 'private',
+            ...(p.useSides && p.tieSides && Object.keys(p.tieSides).length ? { tieSides: p.tieSides, closeness: closenessOf({ tie: 'weak', tieSides: p.tieSides }), tie: tieFrom(closenessOf({ tie: 'weak', tieSides: p.tieSides })) } : {}),
           }
           personId = await db.people.add(person)
           created.push({ id: personId, name: key(p.name), circle: key(p.circle) })

@@ -10,3 +10,5 @@ export { saveProjects, getProject, listPeople, listUsedSkills, sameName, key as 
 export { saveTask, getTask, listTasks, updateTask, deleteTask, rankMatches, type Match, type TaskDetails } from './tasks'
 export { saveAsk, updateAsk, deleteAsk, listDueAsks, countHelped, setSkillLevel, type TaskAsk } from './asks'
 export { isDormant, loadMap, findBridges, circlesOf, typesOf, getPerson, savePerson, deletePerson, setRelationship, setCircle, renameCircle, contactHref, type MapData, type PersonDetails, type PersonEdit } from './people'
+export { tieRatings, closenessOf, tieFrom } from './tie'
+export { reaches } from './tasks'

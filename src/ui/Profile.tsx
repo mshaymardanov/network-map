@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { contactHref, deletePerson, getPerson, isDormant, listPeople, typesOf, type PersonDetails } from '../data'
+import { closenessOf, contactHref, deletePerson, getPerson, isDormant, listPeople, localDay, tieRatings, tieSides, typesOf, type PersonDetails } from '../data'
 import { Face } from './face'
 import { Info } from './Info'
 import { PersonForm } from './PersonForm'
@@ -35,7 +35,11 @@ export function Profile({ id, openPerson, openTogether, onDeleted, setDirty }: {
     <section class="leaf profile" style={{ '--c': `var(--${p.relationshipType})` }}>
       <Face name={p.name} type={p.relationshipType} photo={p.photo} />
       <h1>{p.name}</h1>
-      <p class="soft">{[typesOf(p).map((r) => t.relationship[r]).join(', '), [p.circle, ...p.otherCircles ?? []].filter(Boolean).join(', '), t.tie[p.tie]].filter(Boolean).join(' · ')}<Info terms={[p.tie]} /></p>
+      <p class="soft">{[p.circle, ...p.otherCircles ?? []].filter(Boolean).join(', ')}</p>
+      <div class="shape" role="img" aria-label={[...tieSides.map((s) => t.person.rate(t.person.sides[s], tieRatings(p)[s])), t.person.shape(closenessOf(p).toFixed(1))].join('. ')}>
+        {tieSides.map((s) => <div key={s}><span>{t.person.sides[s]}</span><i style={{ '--n': tieRatings(p)[s] }} /></div>)}
+      </div>
+      <p class="soft">{[typesOf(p).map((r) => t.relationship[r]).join(', '), t.tie[p.tie], t.person.shape(closenessOf(p).toFixed(1))].join(' · ')}<Info terms={[p.tie]} /></p>
       <p class="soft">{t.often[p.contactFrequency]}. {p.lastContact ? t.person.last(p.lastContact) : t.person.lastUnknown}</p>
       {isDormant(p) && <p class="flag">{t.person.dormant}<Info terms={['dormant']} /></p>}
 
@@ -65,8 +69,25 @@ export function Profile({ id, openPerson, openTogether, onDeleted, setDirty }: {
         <p class="names">{knows.map((k) => <button type="button" class="quiet" key={k} onClick={() => openPerson(k)}>{names.get(k)}</button>)}</p>
       </>}
       {p.notes && <><h3>{t.person.notes}</h3><p class="notes">{p.notes}</p></>}
+      {(!!p.reach?.length || !!p.influence || !!p.introduce?.length || !!p.need) && (
+        <details class="more">
+          <summary>{t.person.more}</summary>
+          {!!p.reach?.length && <><h3>{t.person.reach}</h3><ul class="tagline">{p.reach.map((x) => <li key={x}>{x}</li>)}</ul></>}
+          {!!p.influence && <p>{t.person.rate(t.person.influence, p.influence)}<Info quiet terms={['influence']} /></p>}
+          {!!p.introduce?.length && <><h3>{t.person.introduce}</h3><ul class="tagline">{p.introduce.map((x) => <li key={x}>{x}</li>)}</ul></>}
+          {p.need && <>
+            <h3>{t.person.need}</h3>
+            <p class="notes">{p.need}</p>
+            {p.needDate && <p class="soft">{t.person.needSince(t.date(p.needDate))}</p>}
+            {p.needDate && p.needDate <= sixMonthsAgo() && <p class="flag">{t.person.needOld} <button type="button" class="quiet" onClick={() => setEditing(true)}>{t.person.needUpdate}</button></p>}
+          </>}
+        </details>
+      )}
       <p class="soft private">{t.person.visibility[p.visibility]}</p>
       <button type="button" class="pill" onClick={() => setEditing(true)}>{t.person.editButton}</button>
     </section>
   )
 }
+
+/** About 6 months back: an older "working on" note may be out of date. */
+const sixMonthsAgo = () => { const d = new Date(); d.setDate(d.getDate() - 182); return localDay(d) }
