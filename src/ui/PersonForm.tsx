@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { AiError, suggestSkills } from '../ai'
 import { getSettings, listPeople, listUsedSkills, localDay, relationshipTypes, sameName, savePerson, type ContactDetail, type Person, type PersonDetails, type RelationshipType } from '../data'
+import { Info } from './Info'
 import { newSkill, replace, SkillRow } from './SkillRow'
 import { t } from './strings'
 
@@ -91,10 +92,12 @@ export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDi
               {(['weekly', 'monthly', 'yearly', 'rarely'] as const).map((f) => <option key={f} value={f}>{t.often[f]}</option>)}
             </select>
           </label>
-          <label class="field">{t.person.tie}
+          <label class="field tied"><span>{t.person.tie}</span>
             <select value={p.tie} onChange={(e) => { tieChosen.current = true; change({ tie: e.currentTarget.value as Person['tie'] }) }}>
               {(['strong', 'weak'] as const).map((k) => <option key={k} value={k}>{t.person.ties[k]}</option>)}
             </select>
+            {/* After the list, so the label names the list and a tap on the words opens it. */}
+            <Info terms={['strong', 'weak']} />
           </label>
           <label class="field">{t.person.lastContact}<input type="date" max={localDay()} value={p.lastContact} onChange={(e) => change({ lastContact: e.currentTarget.value })} /></label>
         </div>

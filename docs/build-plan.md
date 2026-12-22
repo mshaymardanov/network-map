@@ -1,6 +1,6 @@
 # Build plan: Network Map, version 1
 
-Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 6 done, milestone 7 in progress** · 22 Dec 2026
+Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b next** · 22 Dec 2026
 
 ## Decisions from the interview
 
@@ -84,6 +84,13 @@ Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad,
 ### 7 · Plain language and guide
 - i-buttons with the spec glossary (44 px tap area), each shown once in context the first time.
 - Four guide cards with the spec text; "Skip the guide" for returning users, turned back on in Settings.
+
+### 7b · Projects together (asked for on 22 Dec 2026)
+- On each person's profile, "See all projects together": every project done with that person, newest first.
+- For each project: the dates, the person's role and the skills they used in it.
+- Tapping a project opens it. There is no project page yet, so this adds a simple read-only one: name, dates, description and who took part.
+- Built from the existing ProjectMember data (role, skillIds); no new fields.
+- *Try it:* open a sample person who was in several projects, see the list, tap one.
 
 ### 8 · Full test and release
 - Core loop end to end on iPhone, iPad and MacBook (pinned and in the browser).

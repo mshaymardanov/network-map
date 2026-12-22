@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { AiError, MAX_TEXT, removeContacts, splitTask } from '../ai'
 import { getSettings, listUsedSkills, saveTask, taskKinds, type TaskKind } from '../data'
+import { Guide } from './Guide'
 import { replace } from './SkillRow'
 import { t } from './strings'
 
@@ -71,6 +72,8 @@ export function NewTask({ onSaved, onSettings, setDirty }: { onSaved: (id: numbe
 
   const contacts = removeContacts(text).count, tooLong = text.length > MAX_TEXT
   return (
+    <>
+    <Guide step={3} />
     <section class="leaf">
       <label class="field">{t.task.question}<textarea rows={5} value={text} disabled={busy !== ''} placeholder={t.task.example} onInput={(e) => setText(e.currentTarget.value)} /></label>
       <p role="alert" class="message">{tooLong ? t.add.ai['too-long'] : problem}</p>
@@ -89,6 +92,7 @@ export function NewTask({ onSaved, onSettings, setDirty }: { onSaved: (id: numbe
       <h3>{t.add.orType}</h3>
       <button type="button" class="pill" disabled={busy !== ''} onClick={() => { setProblem(''); setNeeds([{ on: true, label: '', similar: [] }]) }}>{t.task.listMyself}</button>
     </section>
+    </>
   )
 }
 

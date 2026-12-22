@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { deleteTask, getTask, updateTask, type Match, type Person, type TaskDetails } from '../data'
 import { AskCheck } from './AskCheck'
+import { Info } from './Info'
 import { Face } from './face'
 import { KindSelect } from './NewTask'
 import { t } from './strings'
@@ -60,13 +61,13 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
             <h2>{n.label}</h2>
             {!!n.matches.length && <ul class="people">{some.map(match(n.skillId))}</ul>}
             {!!dormant.length && <>
-              <h3>{t.task.dormant}</h3>
+              <h3>{t.task.dormant}<Info terms={['dormant']} /></h3>
               {!n.matches.length && <p class="soft">{t.task.dormantNote}</p>}
               <ul class="people">{dormant.map(match(n.skillId))}</ul>
             </>}
             {hidden > 0 && <button type="button" class="quiet" onClick={() => setAll([...all, n.skillId])}>{t.task.more(hidden)}</button>}
             {!n.matches.length && !n.dormant.length && <p>{t.task.nobody}</p>}
-            {!!n.mayKnow.length && <><h3>{t.task.mayKnow}</h3><p class="soft">{t.task.mayKnowNote}</p><ul class="people">{n.mayKnow.map((p) => row(p, [[p.circle, t.tie[p.tie]].filter(Boolean).join(' · ')]))}</ul></>}
+            {!!n.mayKnow.length && <><h3>{t.task.mayKnow}<Info terms={['secondDegree']} /></h3><p class="soft">{t.task.mayKnowNote}</p><ul class="people">{n.mayKnow.map((p) => row(p, [[p.circle, t.tie[p.tie]].filter(Boolean).join(' · ')]))}</ul></>}
             {!n.matches.length && <>
               <h3>{t.task.doYouKnow(n.label)}</h3>
               <button type="button" class="pill" onClick={() => addPerson(n.label)}>{t.task.yesAdd}</button>

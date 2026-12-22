@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { AiError, MAX_TEXT, PdfError, readPdf, readProject, removeContacts } from '../ai'
 import { getSettings, listPeople, listUsedSkills, relationshipTypes, sameName, saveProjects, type PersonDraft, type ProjectDraft, type RelationshipType, type SkillDraft } from '../data'
 import { newSkill, replace, SkillRow, type Ticked } from './SkillRow'
+import { Guide } from './Guide'
 import { t } from './strings'
 
 // Drafts on the confirm step: every item has a tick, and only ticked items are saved.
@@ -74,6 +75,7 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
     const setProject = (i: number, part: Partial<ProjectRow>) => setRows(replace(rows, i, part))
     return (
       <>
+        <Guide step={2} />
         <p class="soft">{t.add.checkHint}</p>
         <datalist id="circles">{[...new Set(known.map((k) => k.circle).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist>
         {rows.map((p, i) => (
@@ -104,6 +106,8 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
 
   const contacts = removeContacts(text).count
   return (
+    <>
+    <Guide step={1} />
     <section class="leaf">
       <label class="field">{t.add.textLabel}
         <textarea rows={9} value={text} disabled={busy !== ''} placeholder={t.add.example} onInput={(e) => { setText(e.currentTarget.value); if (!e.currentTarget.value) { setSource('pasted'); setSendContacts(false) } }} />
@@ -136,6 +140,7 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
       <h3>{t.add.orType}</h3>
       <button type="button" class="pill" disabled={busy !== ''} onClick={typeIt}>{t.add.typeIt}</button>
     </section>
+    </>
   )
 }
 

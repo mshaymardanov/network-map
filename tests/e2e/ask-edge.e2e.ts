@@ -263,6 +263,8 @@ test.describe('without the service worker', () => {
 })
 
 test('offline after the first load: ask and copy work, Claude says it cannot be reached', async ({ page }) => {
+  // Its own server has another address, so the "guide already seen" from playwright.config.ts does not reach it.
+  await page.addInitScript(() => { if (!localStorage.getItem('network-map-guide')) localStorage.setItem('network-map-guide', JSON.stringify({ skipped: true, steps: [], terms: ['strong', 'weak', 'dormant', 'secondDegree', 'bridge', 'referral'] })) })
   // A blocked fetch, so nothing can reach the real Claude.
   await page.addInitScript(() => { const real = window.fetch; window.fetch = (input, init) => String(input instanceof Request ? input.url : input).includes('anthropic') ? Promise.reject(new TypeError('offline')) : real(input, init) })
   const server = await preview({ preview: { port: 0, host: 'localhost' }, logLevel: 'silent' })

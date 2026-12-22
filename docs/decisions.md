@@ -54,3 +54,6 @@ Short log: what was decided and why.
 | 2026-12-21 | Before a tone change, the person's name and contact details are swapped for marks and put back afterwards | Claude does not need to know who the message is for |
 | 2026-12-21 | Advice is suggested until 3 asks have helped; after that a small piece of help. A bigger favour can always be chosen | Start small, without locking anything |
 | 2026-12-21 | "Copy message" logs the ask; "I did not send it" removes it. An answer moves "last in touch" to the day of the ask | One tap less, and people who answered no longer count as out of touch |
+| 2026-12-22 | Guide cards sit at the top of their screen, not fixed at the bottom | The spec allows inline hints; a fixed card would cover the buttons the step is about |
+| 2026-12-22 | Explanations exist for terms the app shows: strong, weak and dormant tie, second-degree contact, bridge, referral ask | Kinds of help, career resources and give and take have no screen in version 1 |
+| 2026-12-22 | What has been seen of the guide is kept in the browser, apart from settings and backups | It is about this device, not about your people |

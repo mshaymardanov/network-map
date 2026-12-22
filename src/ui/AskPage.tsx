@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { AiError, changeTone, tones, type Tone } from '../ai'
 import { askSizes, countHelped, getSettings, getTask, isDormant, saveAsk, type AskSize, type Match, type TaskDetails } from '../data'
 import { Face } from './face'
+import { Guide } from './Guide'
+import { Info } from './Info'
 import { t } from './strings'
 
 export interface AskFor { taskId: number; skillId: number; personId: number }
@@ -69,9 +71,11 @@ export function AskPage({ ask, onSettings, setDirty }: { ask: AskFor; onSettings
 
   return (
     <>
+      <Guide step={4} />
       <section class="leaf">
         <div class="head"><Face name={p.name} type={p.relationshipType} /><h2>{p.name}</h2></div>
         <ul class="chips">{[need, t.ask.time[size], `${t.tie[p.tie]} · ${p.lastContact ? t.person.last(p.lastContact) : t.person.lastUnknown}`].map((c) => <li key={c}>{c}</li>)}</ul>
+        <p class="soft">{t.tie[p.tie]}<Info terms={[p.tie]} /></p>
         <h3>{t.ask.why}</h3>
         <p>{[m.project && t.ask.together(m.project), t.ask.level(m.via ?? need, t.levels[m.level])].filter(Boolean).join(' ')}</p>
         {m.example && <p class="soft">{m.example}</p>}
@@ -88,6 +92,7 @@ export function AskPage({ ask, onSettings, setDirty }: { ask: AskFor; onSettings
         </label>
         <p class="soft">{helped < USED_TO_IT ? t.ask.startSmall : t.ask.readyForMore(helped)}</p>
         <label class="field">{t.ask.message}<textarea ref={area} rows={12} value={text} disabled={busy === 'ai'} onInput={(e) => change(e.currentTarget.value)} /></label>
+        <p class="soft">{t.ask.referral}<Info terms={['referral']} /></p>
         <h3>{t.ask.tone}</h3>
         {apiKey ? <>
           <div class="buttons">

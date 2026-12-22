@@ -4,6 +4,7 @@ import { backupIsDue, findBridges, getSettings, isDormant, listDueAsks, listPeop
 import type { Screen } from './App'
 import { drawMap, groupCircles, type Selected } from './drawMap'
 import { Face } from './face'
+import { Info } from './Info'
 import { saveBackup } from './saveBackup'
 import { t } from './strings'
 
@@ -88,14 +89,14 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
       {open === 'legend' && card(t.map.legend, <>
         <ul class="key">{relationshipTypes.map((r) => <li key={r}><span class="dot" style={{ background: `var(--${r})` }} />{t.relationship[r]}</li>)}</ul>
         <ul class="key wide">
-          {(['strong', 'weak', 'know', 'bridge'] as const).map((k) => <li key={k}><svg width="34" height="12" aria-hidden="true"><path class={`wire ${k}`} d="M2,6H32" style={k === 'strong' || k === 'weak' ? { stroke: 'var(--work)' } : undefined} /></svg>{t.map.lines[k]}</li>)}
+          {(['strong', 'weak', 'know', 'bridge'] as const).map((k) => <li key={k}><svg width="34" height="12" aria-hidden="true"><path class={`wire ${k}`} d="M2,6H32" style={k === 'strong' || k === 'weak' ? { stroke: 'var(--work)' } : undefined} /></svg>{t.map.lines[k]}{k !== 'know' && <Info top terms={[k]} />}</li>)}
         </ul>
         <p class="soft">{t.map.sizes}</p>
       </>)}
       {!open && person && card(person.name, <>
-        <p class="soft">{[person.circle, t.tie[person.tie], t.map.knows(knows)].filter(Boolean).join(' · ')}</p>
-        {bridges.has(person.id) && <p>{t.map.bridge([person.circle, ...bridges.get(person.id)!.map((k) => circles.get(k)!.name)])}</p>}
-        {isDormant(person) && <p>{t.person.dormant}</p>}
+        <p class="soft">{[person.circle, t.tie[person.tie], t.map.knows(knows)].filter(Boolean).join(' · ')}<Info top terms={[person.tie]} /></p>
+        {bridges.has(person.id) && <p>{t.map.bridge([person.circle, ...bridges.get(person.id)!.map((k) => circles.get(k)!.name)])}<Info top terms={['bridge']} /></p>}
+        {isDormant(person) && <p>{t.person.dormant}<Info top terms={['dormant']} /></p>}
         {!!skills.get(person.id)?.length && <p>{skills.get(person.id)!.slice(0, 4).join(', ')}</p>}
         <label class="row plain">{t.add.relationship}
           <select value={person.relationshipType} onChange={async (e) => {

@@ -98,6 +98,7 @@ export const t = {
     confirmNew: 'Write a new message? The changes you made to this one will be lost.',
     confirmUndo: 'Go back to the earlier message? What you typed since then will be lost.',
     message: 'Your message',
+    referral: 'The draft ends with a referral ask.',
     draft: ({ first, description, need, good, project, size, dormant, learning }: { first: string; description: string; need: string; good: string; project: string | null; size: AskSize; dormant: boolean; learning?: boolean }) => {
       const task = description.trim().replace(/\s+/g, ' ')
       return [
@@ -144,6 +145,31 @@ export const t = {
     due: (name: string) => `Did you hear from ${name}?`,
     dueText: 'You asked for help a week ago or more. Tell the app how it went, and say thank you if they helped.',
     tell: 'Say how it went',
+  },
+  glossary: {
+    whatMany: (terms: string[]) => `What do ${terms.map((x) => x.toLowerCase()).join(' and ')} mean?`,
+    what: (term: string) => `What is a ${term.toLowerCase()}?`,
+    strong: { title: 'Strong tie', text: 'Someone you are close to and in touch with often, like a close colleague or friend. They know you well and are usually the first to help. They often know the same people you do.' },
+    weak: { title: 'Weak tie', text: 'Someone you know but are not close to, like a former colleague or a friend of a friend. Because they move in different circles, they often hear about things you do not, such as new jobs, ideas or people.' },
+    dormant: { title: 'Dormant tie', text: 'Someone you used to be close to or worked with, but have not been in touch with for a year or more. The trust is usually still there, so getting back in touch is easier than it feels.' },
+    secondDegree: { title: 'Second-degree contact', text: 'Someone you do not know yet, but who a person you know does know. That person can introduce you.' },
+    bridge: { title: 'Bridge', text: 'The person who links two groups of people who would not meet otherwise. Bridges tend to get new ideas and goodwill from both sides.' },
+    referral: { title: 'Referral ask', text: 'The line "or do you know someone who could help?" at the end of a request. It lets people help you even when the task is not for them.' },
+  },
+  guide: {
+    label: (step: number) => `Step ${step} of 4`,
+    why: 'Why:',
+    gotIt: 'Got it',
+    skip: 'Skip the guide',
+    settings: 'Guide',
+    show: 'Show the guide again',
+    shown: 'The guide cards and explanations will show again.',
+    steps: [
+      { title: 'Start with one project', what: 'Tell the app about one project from this year: say it, paste a summary or open a PDF.', why: 'Thinking of a project brings people to mind much faster than scrolling through contacts, and what they did shows their real skills.' },
+      { title: 'Check what was found', what: 'Confirm or fix the people, roles and skills the app picked out.', why: 'Concrete skills let the app match the right person to a task later. The app suggests; you only confirm.' },
+      { title: 'Describe what you need', what: 'Type the task in plain words. Claude, or you, splits it into skills, and the app checks who on your map has them.', why: 'Starting from a real need is easier than listing everyone you know, and every answer adds to your map.' },
+      { title: 'Send a focused ask', what: 'Read the draft, change anything that does not sound like you, and send it the way you usually would.', why: 'A short ask that covers only their part, and says why you chose them, is much easier to say yes to.' },
+    ],
   },
   person: {
     question: 'What do people come to them for?',

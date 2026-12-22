@@ -26,3 +26,5 @@ playwright-report/
 docs/network-app-spec.md
 docs/network-app-claude-code-brief.md
 docs/strategy-private.md
+# mood reference images, kept on this Mac only
+docs/design-references/

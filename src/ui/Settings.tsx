@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { BackupError, emptyData, fillIfEmpty, getSettings, parseBackup, relationshipTypes, replaceAll, sampleData, saveSettings, type RelationshipType, type Settings as SettingsData } from '../data'
+import { BackupError, saveGuide, emptyData, fillIfEmpty, getSettings, parseBackup, relationshipTypes, replaceAll, sampleData, saveSettings, type RelationshipType, type Settings as SettingsData } from '../data'
 import type { Counts } from './App'
 import { saveBackup } from './saveBackup'
 import { t } from './strings'
@@ -73,6 +73,11 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
         </div>
         <p role="status" class="message">{message}</p>
         <p class="soft">{t.data.fileNote}</p>
+      </section>
+
+      <section class="leaf">
+        <h2>{t.guide.settings}</h2>
+        <button type="button" class="pill" onClick={() => { saveGuide({ skipped: false, steps: [], terms: [] }); setMessage(t.guide.shown) }}>{t.guide.show}</button>
       </section>
 
       <section class="leaf">
