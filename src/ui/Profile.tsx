@@ -33,7 +33,7 @@ export function Profile({ id, openPerson, openTogether, onDeleted, setDirty }: {
   )
   return (
     <section class="leaf profile" style={{ '--c': `var(--${p.relationshipType})` }}>
-      <Face name={p.name} type={p.relationshipType} />
+      <Face name={p.name} type={p.relationshipType} photo={p.photo} />
       <h1>{p.name}</h1>
       <p class="soft">{[t.relationship[p.relationshipType], p.circle, t.tie[p.tie]].filter(Boolean).join(' · ')}<Info terms={[p.tie]} /></p>
       <p class="soft">{t.often[p.contactFrequency]}. {p.lastContact ? t.person.last(p.lastContact) : t.person.lastUnknown}</p>

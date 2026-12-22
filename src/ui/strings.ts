@@ -181,6 +181,12 @@ export const t = {
     ],
   },
   person: {
+    photo: 'Photo',
+    addPhoto: 'Add a photo',
+    changePhoto: 'Change photo',
+    removePhoto: 'Remove photo',
+    photoNote: 'Take one or pick one from your photos. It is made small and stays on this device: it goes into your backups, but is never sent to Claude.',
+    photoFailed: 'This picture could not be used. Try another one.',
     question: 'What do people come to them for?',
     answerExample: 'For example: she always knows how to get a budget through, and she takes great photos',
     suggest: 'Suggest skills',

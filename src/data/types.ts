@@ -19,6 +19,8 @@ export interface Person {
   careerResources: string[]
   notes: string
   visibility: Visibility
+  /** A small JPEG made on the device (see `isPhoto`), or missing. Never sent to Claude. */
+  photo?: string
 }
 export interface Project {
   id: number

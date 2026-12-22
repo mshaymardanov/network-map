@@ -12,5 +12,5 @@ export function inkOn(type: RelationshipType) {
   return .2126 * r + .7152 * g + .0722 * b > .3 ? '#0d1120' : '#fff'
 }
 
-export const Face = ({ name, type }: { name: string; type: RelationshipType }) =>
-  <span class="face" aria-hidden="true" style={{ '--c': `var(--${type})`, color: inkOn(type) }}>{initials(name)}</span>
+export const Face = ({ name, type, photo }: { name: string; type: RelationshipType; photo?: string }) =>
+  <span class="face" aria-hidden="true" style={{ '--c': `var(--${type})`, color: inkOn(type) }}>{photo ? <img src={photo} alt="" /> : initials(name)}</span>

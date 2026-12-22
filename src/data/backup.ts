@@ -13,11 +13,14 @@ const day: Check = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) &
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const contact: Check = (v) => isObject(v) && oneOf('phone', 'email', 'link')(v.kind) && str(v.value) && (v.label === undefined || str(v.label))
 const visibility = oneOf('private', 'public')
+/** Only a small JPEG made by the app: no other image types, links or scripts can come in through a backup. */
+export const MAX_PHOTO = 120_000
+export const isPhoto: Check = (v) => typeof v === 'string' && v.length <= MAX_PHOTO && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(v)
 
 const shape: { [K in keyof AllData]: { [F in Exclude<keyof AllData[K][number], 'id'>]: Check } } = {
   people: {
     name: str, circle: str, relationshipType: oneOf(...relationshipTypes), contactFrequency: oneOf('weekly', 'monthly', 'yearly', 'rarely'),
-    lastContact: str, tie: oneOf('strong', 'weak'), contacts: list(contact), supportTypes: list(str), careerResources: list(str), notes: str, visibility,
+    lastContact: str, tie: oneOf('strong', 'weak'), contacts: list(contact), supportTypes: list(str), careerResources: list(str), notes: str, visibility, photo: (v) => v === undefined || v === '' || isPhoto(v),
   },
   projects: { name: str, description: str, start: str, end: str, source: oneOf('spoken', 'pasted', 'uploaded', 'linkedin', 'typed'), rawText: str, visibility },
   projectMembers: { projectId: id, personId: id, role: str, skillIds: list(id), example: str, confirmedByUser: bool },
@@ -69,7 +72,7 @@ export function parseBackup(text: string): AllData {
       const clean: Record<string, unknown> = { id: row.id }
       for (const [field, ok] of Object.entries(shape[table]) as [string, Check][]) {
         if (!ok(row[field])) throw new BackupError('damaged', `${table}.${field}`)
-        clean[field] = row[field]
+        if (row[field] !== undefined) clean[field] = row[field]
       }
       return clean
     })]

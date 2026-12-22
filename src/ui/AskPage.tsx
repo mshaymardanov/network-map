@@ -75,7 +75,7 @@ export function AskPage({ ask, onSettings, setDirty }: { ask: AskFor; onSettings
     <>
       <Guide step={4} />
       <section class="leaf">
-        <div class="head"><Face name={p.name} type={p.relationshipType} /><h2>{p.name}</h2></div>
+        <div class="head"><Face name={p.name} type={p.relationshipType} photo={p.photo} /><h2>{p.name}</h2></div>
         <ul class="chips">{[need, t.ask.time[size], p.lastContact ? t.person.last(p.lastContact) : t.person.lastUnknown].map((c) => <li key={c}>{c}</li>)}</ul>
         <p class="soft">{t.tie[p.tie]}<Info terms={[p.tie]} /></p>
         <h3>{t.ask.why}</h3>

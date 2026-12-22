@@ -121,7 +121,7 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
           </select>
         </label>
         <button type="button" class="pill main full" onClick={() => openPerson(person.id)}>{t.map.openPerson}</button>
-      </>, <Face name={person.name} type={person.relationshipType} />)}
+      </>, <Face name={person.name} type={person.relationshipType} photo={person.photo} />)}
       {!open && circle && card(circle.name, <>
         <p class="soft">{t.map.people(circle.people.length)}</p>
         {topSkills() && <p>{t.map.goodAt(topSkills())}</p>}

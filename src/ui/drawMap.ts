@@ -12,7 +12,7 @@ interface Circle { key: string; name: string; people: Person[]; type: Relationsh
 interface Dot { id: string; person?: Person; circle?: Circle; group?: Circle; me?: boolean; type: RelationshipType | 'me'; r: number; bridge: boolean
   x: number; y: number; vx?: number; vy?: number; fx?: number | null; fy?: number | null // where the forces put it
   px: number; py: number; sx: number; sy: number; sr: number; on: boolean // where it is shown now
-  el: SVGGElement; parts: Record<'glow' | 'shade' | 'halo' | 'ball', SVGElement>; text: SVGTextElement; label: SVGTextElement; name: string }
+  el: SVGGElement; parts: Record<'glow' | 'shade' | 'halo' | 'ball', SVGElement> & { photo?: SVGImageElement }; text: SVGTextElement; label: SVGTextElement; name: string }
 interface Line { source: Dot; target: Dot; kind: 'strong' | 'weak' | 'know' | 'bridge'; el: SVGPathElement }
 
 /** Circles by size, each with the relationship type most of its people have. People without a circle are not in one. */
@@ -78,6 +78,11 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       const text = make('text', 'initial', el), label = make('text', d.circle ? 'circlename' : 'name', names)
       text.textContent = inside; label.textContent = d.me ? '' : d.name
       if (!d.bridge) parts.halo.remove()
+      if (d.person?.photo) { // the photo sits inside the ball, leaving a thin ring of the relationship colour
+        const photo = make('image', 'photo', el)
+        set(photo, { href: d.person.photo, preserveAspectRatio: 'xMidYMid slice' })
+        Object.assign(parts, { photo }); text.textContent = ''
+      }
       const full: Dot = { bridge: false, x: from?.x ?? NaN, y: from?.y ?? NaN, px: from?.px ?? 0, py: from?.py ?? 0, sx: 0, sy: 0, sr: 0, on: true, el, parts, text, label, ...d }
       if (!d.me) pressable(el, () => pick(full))
       dots.push(full)
@@ -218,6 +223,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       set(d.el, { transform: `translate(${d.sx},${d.sy})` })
       set(d.parts.ball, { r: d.sr }); set(d.parts.halo, { r: d.sr + 4.5 }); set(d.parts.glow, { r: d.sr * 2.2 })
       set(d.parts.shade, { cy: d.sr * .5, rx: d.sr * 1.3, ry: d.sr * 1.05 })
+      if (d.parts.photo) { const r = d.sr * .86; set(d.parts.photo, { x: -r, y: -r, width: 2 * r, height: 2 * r }) }
       d.text.style.fontSize = `${(d.me ? .62 : .78) * d.sr}px`
       set(d.label, { x: d.sx, y: d.sy + d.sr + (d.circle ? 17 : 14) })
     })

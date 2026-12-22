@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { AiError, suggestSkills } from '../ai'
 import { getSettings, listPeople, listUsedSkills, localDay, relationshipTypes, sameName, savePerson, type ContactDetail, type Person, type PersonDetails, type RelationshipType } from '../data'
+import { Face } from './face'
 import { Info } from './Info'
+import { shrinkPhoto } from './photo'
 import { newSkill, replace, SkillRow } from './SkillRow'
 import { t } from './strings'
 
@@ -17,6 +19,8 @@ export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDi
   const [answer, setAnswer] = useState('')
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState<'' | 'ai' | 'save'>('')
+  const [photoProblem, setPhotoProblem] = useState('')
+  const photoInput = useRef<HTMLInputElement>(null)
   const tieChosen = useRef(!!details), reading = useRef<AbortController | null>(null)
   const { apiKey, model } = getSettings()
   const dirty = useRef(false)
@@ -59,6 +63,21 @@ export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDi
       <section class="leaf">
         <datalist id="circles">{[...new Set(people.map((k) => k.circle).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist>
         <label class="field">{t.add.name}<input value={p.name} autocomplete="off" onInput={(e) => change({ name: e.currentTarget.value })} /></label>
+        <div class="photo-row" role="group" aria-label={t.person.photo}>
+          <Face name={p.name} type={p.relationshipType} photo={p.photo} />
+          <label class="pill file">{p.photo ? t.person.changePhoto : t.person.addPhoto}
+            <input ref={photoInput} type="file" accept="image/*" onChange={async (e) => {
+              const input = e.currentTarget, file = input.files?.[0]
+              input.value = '' // the same picture can be picked again
+              if (!file) return
+              setPhotoProblem('')
+              try { change({ photo: await shrinkPhoto(file) }) } catch { setPhotoProblem(t.person.photoFailed) }
+            }} />
+          </label>
+          {p.photo && <button type="button" class="pill" onClick={() => { change({ photo: '' }); setPhotoProblem(''); photoInput.current?.focus() }}>{t.person.removePhoto}</button>}
+        </div>
+        {photoProblem && <p role="alert">{photoProblem}</p>}
+        <p class="soft">{t.person.photoNote}</p>
         <div class="pair">
           <label class="field">{t.add.circle}<input value={p.circle} list="circles" onInput={(e) => change({ circle: e.currentTarget.value })} /></label>
           <label class="field">{t.add.relationship}

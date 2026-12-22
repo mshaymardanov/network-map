@@ -25,7 +25,7 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
     return (
     <li key={p.id}>
       <button type="button" onClick={() => openPerson(p.id)}>
-        <Face name={p.name} type={p.relationshipType} />
+        <Face name={p.name} type={p.relationshipType} photo={p.photo} />
         <span><strong>{p.name}</strong>{lines.filter(Boolean).map((l, i) => <span class={i ? 'soft' : ''} key={i}>{l}</span>)}</span>
       </button>
       {skillId !== undefined && <button type="button" class="pill" onClick={() => askPerson(p.id, skillId)}>{(open ? t.ask.again : t.ask.ask)(first(p))}</button>}
