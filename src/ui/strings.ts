@@ -1,10 +1,12 @@
+import type { AskSize } from '../data'
+
 // All interface text lives here so another language can be added later.
 const day = (d: string, options: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00`).toLocaleDateString('en-GB', options)
 const month = (d: string) => day(d, { month: 'short', year: 'numeric' })
 
 export const t = {
   appName: 'Network Map',
-  screens: { map: 'Map', add: 'Add a project', addPerson: 'Add a person', person: 'Person', newTask: 'Get help with a task', task: 'Task', tasks: 'Tasks', people: 'People', settings: 'Settings' },
+  screens: { map: 'Map', add: 'Add a project', addPerson: 'Add a person', person: 'Person', newTask: 'Get help with a task', task: 'Task', ask: 'Ask for help', tasks: 'Tasks', people: 'People', settings: 'Settings' },
   menu: 'Menu',
   close: 'Close',
   cancel: 'Cancel',
@@ -77,8 +79,71 @@ export const t = {
     done: 'Done',
     skills: (n: number) => (n === 1 ? '1 skill' : `${n} skills`),
     delete: 'Delete this task',
-    confirmDelete: 'Delete this task? Your people and their skills stay. Older backups may still have the task.',
+    confirmDelete: 'Delete this task and the asks you sent for it? Your people and their skills stay. Older backups may still have the task.',
     deleted: 'Task deleted.',
+  },
+  ask: {
+    ask: (name: string) => `Ask ${name}`,
+    asked: (date: string) => `Asked on ${date}`,
+    again: (name: string) => `See your message to ${name}`,
+    gone: 'This person or task is no longer in the app, or they no longer have this skill.',
+    why: 'Why you thought of them',
+    together: (project: string) => `You did ${project} together.`,
+    level: (skill: string, level: string) => `${skill}: ${level.toLowerCase()}.`,
+    size: 'How much to ask for',
+    sizes: { advice: 'Advice', small: 'A small piece of help', big: 'A bigger favour' },
+    time: { advice: 'About 15 minutes', small: 'About an hour', big: 'About half a day' },
+    startSmall: 'Asking can feel scary, so start small. Advice is easy to ask for and easy to give.',
+    readyForMore: (n: number) => `People have helped you ${n} times now, so you can ask for a bit more.`,
+    confirmNew: 'Write a new message? The changes you made to this one will be lost.',
+    confirmUndo: 'Go back to the earlier message? What you typed since then will be lost.',
+    message: 'Your message',
+    draft: ({ first, description, need, good, project, size, dormant, learning }: { first: string; description: string; need: string; good: string; project: string | null; size: AskSize; dormant: boolean; learning?: boolean }) => {
+      const task = description.trim().replace(/\s+/g, ' ')
+      return [
+        `Hi ${first},`,
+        // A long task would bury their part of it.
+        `${dormant ? 'It has been a while, and I hope you are doing well. ' : ''}${task.length <= 160 ? `I am working on this: ${task}${/[.!?…]$/.test(task) ? '' : '.'}` : 'I am working on something and could use some help.'}`,
+        `I thought of you because ${project ? `of ${project}, and because ` : ''}you ${learning ? 'know something about' : 'are good at'} ${good}. ${{
+          advice: `Could I ask for your advice on ${need}? 15 minutes is plenty.`,
+          small: `Could you help me with one small part, ${need}? I think it takes about an hour.`,
+          big: `Would you be up for helping me with ${need}? I think it takes about half a day, whenever it suits you.`,
+        }[size]}`,
+        'No problem at all if it does not fit right now. Or do you know someone who could help?',
+      ].join('\n\n')
+    },
+    tone: 'Change the tone',
+    tones: { friendly: 'Friendlier', formal: 'More formal', shorter: 'Shorter' },
+    writing: 'Claude is rewriting your message…',
+    undo: 'Undo',
+    notice: 'When you press one of these, the message above is sent to Claude (Anthropic) to be rewritten. Everything else stays on this device. Their name, phone numbers, emails and links are hidden first where the app recognises them, and put back afterwards. Other names in the message are sent.',
+    noKey: 'You can change the message yourself. With a Claude API key in Settings, Claude can make it friendlier, more formal or shorter.',
+    notChanged: 'Claude could not rewrite this message. Your text is still here, so you can try again or change it yourself.',
+    encourage: 'People say yes more often than we expect.',
+    copy: 'Copy message',
+    copied: 'Copied. Now paste it where you usually write to them. The app will ask how it went in a week.',
+    copyYourself: 'The browser did not allow copying. Select the message and copy it yourself. The app will ask how it went in a week.',
+    notLogged: 'The message is copied, but the app could not save that you asked. This person or task may have been deleted in another tab.',
+  },
+  check: {
+    title: 'People you asked',
+    message: 'The message you copied',
+    label: (name: string, skill: string) => `${name}: ${skill}`,
+    question: 'How did it go?',
+    outcomes: { helped: 'They helped', declined: 'They said no', 'no reply': 'No answer' },
+    after: {
+      helped: 'How nice!',
+      declined: 'That is fine. It says something about their time, not about you.',
+      'no reply': 'Messages get buried easily. A short, friendly reminder is fine.',
+    },
+    notSent: 'I did not send it',
+    confirmNotSent: 'Remove this ask? The message you wrote is deleted too. Older backups may still have it.',
+    thanked: 'I have thanked them',
+    level: (skill: string) => `How good are they at this: ${skill}?`,
+    change: 'Change the answer',
+    due: (name: string) => `Did you hear from ${name}?`,
+    dueText: 'You asked for help a week ago or more. Tell the app how it went, and say thank you if they helped.',
+    tell: 'Say how it went',
   },
   person: {
     question: 'What do people come to them for?',
@@ -119,7 +184,7 @@ export const t = {
     editButton: 'Edit',
     edit: (name: string) => `Edit ${name}`,
     delete: 'Delete this person',
-    confirmDelete: (name: string) => `Delete ${name}, with their skills, contact details and links? The original text you gave for their projects is deleted too, because it can mention them. The projects stay. Project descriptions, tasks, notes about other people and older backups may still mention them. Only a backup can bring them back.`,
+    confirmDelete: (name: string) => `Delete ${name}, with their skills, contact details, links and the asks you sent them? The original text you gave for their projects is deleted too, because it can mention them. The projects stay. Project descriptions, tasks, asks to other people, notes about them and older backups may still mention them. Only a backup can bring them back.`,
     deleted: 'Person deleted.',
   },
   contact: { phone: 'Phone', email: 'Email', link: 'Link' },

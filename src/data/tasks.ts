@@ -1,11 +1,12 @@
+import { describeAsk } from './asks'
 import { localDay } from './day'
 import { db } from './db'
 import { findBridges, isDormant, loadMap } from './people'
 import { key, removeUnusedSkills, skillTables } from './projects'
 import type { Person, PersonSkill, Task, TaskKind } from './types'
 
-/** Someone who can help with one needed skill. `via` is set when they have a similar skill, not the skill itself. */
-export interface Match { person: Person; level: PersonSkill['level']; example: string; via: string | null; project: string | null; introducer: Person | null }
+/** Someone who can help with one needed skill. `via` is set when they have a similar skill, not the skill itself; `skillId` is the one they have. */
+export interface Match { person: Person; skillId: number; level: PersonSkill['level']; example: string; via: string | null; project: string | null; introducer: Person | null }
 
 /**
  * Best helpers first: skill level, plus a head start for the kind of tie that suits the task. For news and opportunities
@@ -36,7 +37,7 @@ export async function saveTask({ description, kind, needs }: { description: stri
 
 /** A task with, for each needed skill, who can help. Worked out fresh each time, so new people show up by themselves. */
 export async function getTask(id: number, now = new Date()) {
-  return db.transaction('r', [db.tasks, db.people, db.skills, db.personSkills, db.projects, db.projectMembers, db.connections], async () => {
+  return db.transaction('r', [db.tasks, db.people, db.skills, db.personSkills, db.projects, db.projectMembers, db.connections, db.asks], async () => {
     const task = await db.tasks.get(id)
     if (!task) return undefined
     const [map, skills, personSkills, projects, members] = await Promise.all([loadMap(), db.skills.toArray(), db.personSkills.toArray(), db.projects.toArray(), db.projectMembers.toArray()])
@@ -55,7 +56,7 @@ export async function getTask(id: number, now = new Date()) {
         if (was && (!was.via || was.level >= s.level)) continue
         const last = members.filter((m) => m.personId === p.id && m.skillIds.includes(wanted)).map((m) => project.get(m.projectId)!).sort((a, b) => (b.end || b.start).localeCompare(a.end || a.start))[0]
         const friends = isDormant(p, now) ? (knows.get(p.id) ?? []).map((k) => person.get(k)!).filter((f) => f.tie === 'strong' && !isDormant(f, now)) : []
-        found.set(p.id, { person: p, level: s.level, example: s.example, via: wanted === skillId ? null : label.get(wanted)!, project: last?.name ?? null, introducer: friends.sort((a, b) => b.lastContact.localeCompare(a.lastContact))[0] ?? null })
+        found.set(p.id, { person: p, skillId: wanted, level: s.level, example: s.example, via: wanted === skillId ? null : label.get(wanted)!, project: last?.name ?? null, introducer: friends.sort((a, b) => b.lastContact.localeCompare(a.lastContact))[0] ?? null })
       }
       const all = rankMatches(task.kind, [...found.values()])
       return {
@@ -67,7 +68,8 @@ export async function getTask(id: number, now = new Date()) {
           .sort((a, b) => (bridges.get(b.id)?.length ?? 0) - (bridges.get(a.id)?.length ?? 0) || knows.get(b.id)!.length - knows.get(a.id)!.length || a.name.localeCompare(b.name)).slice(0, 3),
       }
     })
-    return { task, needs }
+    const asks = await db.asks.where({ taskId: id }).toArray()
+    return { task, needs, asks: asks.map((a) => describeAsk(a, person.get(a.personId)!, needs.find((n) => n.skillId === a.skillId), now)) }
   })
 }
 export type TaskDetails = NonNullable<Awaited<ReturnType<typeof getTask>>>

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'preact/hooks'
 import { deleteTask, getTask, updateTask, type Match, type Person, type TaskDetails } from '../data'
+import { AskCheck } from './AskCheck'
 import { Face } from './face'
 import { KindSelect } from './NewTask'
 import { t } from './strings'
 
 const SHOWN = 4 // people per skill before "Show more"
 
-export function TaskPage({ id, message, openPerson, addPerson, onDeleted }: { id: number; message: string; openPerson: (id: number) => void; addPerson: (skill: string) => void; onDeleted: () => void }) {
+export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDeleted }: { id: number; message: string; openPerson: (id: number) => void; addPerson: (skill: string) => void; askPerson: (personId: number, skillId: number) => void; onDeleted: () => void }) {
   const [details, setDetails] = useState<TaskDetails | 'gone' | 'failed'>()
   const [all, setAll] = useState<number[]>([]) // skills whose whole list is open
   const load = () => getTask(id).then((d) => setDetails(d ?? 'gone'), () => setDetails('failed'))
@@ -14,23 +15,28 @@ export function TaskPage({ id, message, openPerson, addPerson, onDeleted }: { id
   if (!details) return null
   if (details === 'gone' || details === 'failed') return <p role="alert">{details === 'gone' ? t.task.gone : t.loadFailed}</p>
 
-  const { task, needs } = details
-  const update = async (part: Parameters<typeof updateTask>[1]) => { try { await updateTask(id, part) } catch { alert(t.data.failed) } await load() }
-  const row = (p: Person, lines: (string | null | false)[]) => (
+  const { task, needs, asks } = details
+  const run = async (what: () => Promise<unknown>) => { try { await what() } catch { alert(t.data.failed) } await load() }
+  const update = (part: Parameters<typeof updateTask>[1]) => run(() => updateTask(id, part))
+  const first = (p: Person) => p.name.trim().split(/\s+/)[0]
+  const row = (p: Person, lines: (string | null | false)[], skillId?: number) => {
+    const open = asks.findLast((a) => a.ask.personId === p.id && a.ask.skillId === skillId && !a.ask.outcome)
+    return (
     <li key={p.id}>
       <button type="button" onClick={() => openPerson(p.id)}>
         <Face name={p.name} type={p.relationshipType} />
         <span><strong>{p.name}</strong>{lines.filter(Boolean).map((l, i) => <span class={i ? 'soft' : ''} key={i}>{l}</span>)}</span>
       </button>
+      {skillId !== undefined && <button type="button" class="pill" onClick={() => askPerson(p.id, skillId)}>{(open ? t.ask.again : t.ask.ask)(first(p))}</button>}
     </li>
-  )
-  const match = (m: Match) => row(m.person, [
+  )}
+  const match = (skillId: number) => (m: Match) => row(m.person, [
     m.via ? t.task.similar(m.via, t.levels[m.level]) : t.levels[m.level],
     m.example,
     m.project && t.task.from(m.project),
     [t.tie[m.person.tie], m.person.lastContact ? t.person.last(m.person.lastContact) : t.person.lastUnknown].join(' · '),
     m.introducer && t.task.introduce(m.introducer.name),
-  ])
+  ], skillId)
   return (
     <>
       {message && <p role="status" class="message">{message}</p>}
@@ -38,19 +44,25 @@ export function TaskPage({ id, message, openPerson, addPerson, onDeleted }: { id
         <p class="tasktext">{task.description}</p>
         <KindSelect kind={task.kind} change={(kind) => update({ kind })} />
       </section>
+      {!!asks.length && (
+        <section class="leaf" aria-label={t.check.title}>
+          <h2>{t.check.title}</h2>
+          {asks.map((a) => <AskCheck key={a.ask.id} item={a} run={run} />)}
+        </section>
+      )}
       {needs.map((n) => {
-        const open = all.includes(n.skillId), first = (list: Match[]) => (open ? list : list.slice(0, SHOWN))
+        const open = all.includes(n.skillId), shown = (list: Match[]) => (open ? list : list.slice(0, SHOWN))
         // People not seen for a year come forward only when nobody else fits; otherwise they wait behind "Show more".
-        const some = first(n.matches), dormant = open || !n.matches.length ? first(n.dormant) : []
+        const some = shown(n.matches), dormant = open || !n.matches.length ? shown(n.dormant) : []
         const hidden = n.matches.length + n.dormant.length - some.length - dormant.length
         return (
           <section class="leaf" key={n.skillId} aria-label={n.label}>
             <h2>{n.label}</h2>
-            {!!n.matches.length && <ul class="people">{some.map(match)}</ul>}
+            {!!n.matches.length && <ul class="people">{some.map(match(n.skillId))}</ul>}
             {!!dormant.length && <>
               <h3>{t.task.dormant}</h3>
               {!n.matches.length && <p class="soft">{t.task.dormantNote}</p>}
-              <ul class="people">{dormant.map(match)}</ul>
+              <ul class="people">{dormant.map(match(n.skillId))}</ul>
             </>}
             {hidden > 0 && <button type="button" class="quiet" onClick={() => setAll([...all, n.skillId])}>{t.task.more(hidden)}</button>}
             {!n.matches.length && !n.dormant.length && <p>{t.task.nobody}</p>}

@@ -1,17 +1,19 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { backupIsDue, findBridges, getSettings, isDormant, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setRelationship, type MapData, type RelationshipType } from '../data'
+import { backupIsDue, findBridges, getSettings, isDormant, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setRelationship, type MapData, type RelationshipType } from '../data'
 import type { Screen } from './App'
 import { drawMap, groupCircles, type Selected } from './drawMap'
 import { Face } from './face'
 import { saveBackup } from './saveBackup'
 import { t } from './strings'
 
+let askLater = false
 let later = false // "Later" on the backup reminder lasts until the app is opened again
 
-export function Home({ saved, selected, select, go, openPerson }: { saved: number; selected: Selected; select: (s: Selected) => void; go: (screen: Screen) => void; openPerson: (id: number) => void }) {
+export function Home({ saved, selected, select, go, openPerson, openTask }: { saved: number; selected: Selected; select: (s: Selected) => void; go: (screen: Screen) => void; openPerson: (id: number) => void; openTask: (id: number) => void }) {
   const [data, setData] = useState<MapData>()
   const [skills, setSkills] = useState(new Map<number, string[]>())
+  const [asked, setAsked] = useState<Awaited<ReturnType<typeof listDueAsks>>>([])
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState<'menu' | 'legend' | null>(null)
   const [, redraw] = useState(0)
@@ -21,7 +23,7 @@ export function Home({ saved, selected, select, go, openPerson }: { saved: numbe
     const [m, people] = await Promise.all([loadMap(), listPeople()])
     setData(m); setSkills(new Map(people.map((p) => [p.id, p.skills])))
   }
-  useEffect(() => { load().catch(() => setFailed(true)) }, [])
+  useEffect(() => { load().catch(() => setFailed(true)); listDueAsks().then(setAsked, () => {}) }, [])
 
   const circles = useMemo(() => groupCircles(data?.people ?? []), [data])
   const bridges = useMemo(() => findBridges(data ?? { people: [], links: [] }), [data])
@@ -48,7 +50,8 @@ export function Home({ saved, selected, select, go, openPerson }: { saved: numbe
   }
   const backup = async () => { try { if (await saveBackup()) { later = true; redraw((n) => n + 1) } } catch { alert(t.data.failed) } }
   const remind = !open && !chosen && !later && backupIsDue(getSettings().lastBackup, saved)
-  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, circle?.key, open, remind])
+  const checkBack = !open && !chosen && !remind && !askLater ? asked[0] : undefined
+  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, circle?.key, open, remind, checkBack])
 
   const card = (title: string, content: ComponentChildren, face?: ComponentChildren) => (
     <section class="sheet" ref={sheet} aria-label={title}>
@@ -119,7 +122,17 @@ export function Home({ saved, selected, select, go, openPerson }: { saved: numbe
           </div>
         </section>
       )}
-      {!open && !chosen && !remind && (
+      {checkBack && (
+        <section class="sheet" aria-label={t.check.due(checkBack.name)} ref={sheet}>
+          <h2>{t.check.due(checkBack.name)}</h2>
+          <p class="soft">{t.check.dueText}</p>
+          <div class="buttons">
+            <button type="button" class="pill main" onClick={() => openTask(checkBack.taskId)}>{t.check.tell}</button>
+            <button type="button" class="pill" onClick={() => { askLater = true; redraw((n) => n + 1) }}>{t.reminder.later}</button>
+          </div>
+        </section>
+      )}
+      {!open && !chosen && !remind && !checkBack && (
         <div class="actions">
           <button type="button" class="pill main" onClick={() => go('add')}>{t.actions.addProject}</button>
           <button type="button" class="pill" onClick={() => go('newTask')}>{t.actions.getHelp}</button>

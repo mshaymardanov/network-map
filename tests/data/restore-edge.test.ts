@@ -15,7 +15,11 @@ describe('records that point at something missing are refused', () => {
     ['member of a missing project', (d) => { d.projectMembers[0].projectId = 999 }],
     ['skill of a missing person', (d) => { d.personSkills[0].personId = 999 }],
     ['missing skill', (d) => { d.personSkills[0].skillId = 999 }],
-    ['ask to a missing person', (d) => { d.asks.push({ id: 1, taskId: 999, personId: 999, message: '', dateSent: '', outcome: null, thanked: false, referralPersonId: null }) }],
+    ['ask to a missing person', (d) => { d.asks.push({ id: 1, taskId: 999, personId: 999, skillId: 1, size: 'advice', message: '', dateSent: '2026-01-01', outcome: null, thanked: false, contactBefore: null, referralPersonId: null }) }],
+    ...([['a broken date', { dateSent: '2026-02-30' }], ['no date', { dateSent: '' }], ['a skill the task does not need', { skillId: 2 }]] as const).map(([what, part]): [string, (d: AllData) => void] => [`ask with ${what}`, (d) => {
+      d.tasks.push({ id: 1, description: '', date: '', status: 'open', kind: 'practical', skillIds: [1], similar: [] })
+      d.asks.push({ id: 1, taskId: 1, personId: 1, skillId: 1, size: 'advice', message: '', dateSent: '2026-01-01', outcome: null, thanked: false, contactBefore: null, referralPersonId: null, ...part })
+    }]),
   ]
   test.each(cases)('%s', (_, change) => { expect(() => parseBackup(file(change))).toThrow('damaged') })
 })

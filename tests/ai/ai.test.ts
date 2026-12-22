@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { AiError, readProject, removeContacts, splitTask, suggestSkills } from '../../src/ai'
+import { AiError, changeTone, readProject, removeContacts, splitTask, suggestSkills } from '../../src/ai'
 import { buildRequest, schema, toDrafts } from '../../src/ai/readProject'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -93,4 +93,18 @@ test('splitting a task sends the task and skill names only, and trusts only know
   expect(body).not.toMatch(/123 4567|bo@example/)
   fakeFetch(200, sse('end_turn', 'null'))
   expect(await splitTask(settings, { text: 'x', knownSkills: [] })).toEqual({ kind: 'practical', needs: [] })
+})
+
+test('changing the tone hides the name and contact details from Claude and puts them back', async () => {
+  const message = 'Hi ana,\nremember, Ana Silva? Anabel says hi. Call +358 40 123 4567 or ana@example.com.'
+  const reply = (text: string) => fakeFetch(200, sse('end_turn', JSON.stringify({ message: text })))
+  const f = reply('Hey [mark 3]! Call [mark 2] or write to [mark 1].')
+  expect(await changeTone(settings, { message, tone: 'friendly', name: 'Ana Silva' })).toBe('Hey ana! Call +358 40 123 4567 or write to ana@example.com.')
+  const body = String(f.mock.calls[0][1].body)
+  expect(body).toContain('Anabel says hi')
+  expect(body).not.toMatch(/Ana Silva|Hi ana|123 4567|ana@example/)
+  for (const bad of ['', 'Call [mark 2].', '[mark 1] [mark 2] [mark 9]']) { // empty, a contact lost, an unknown mark
+    reply(bad)
+    expect(await problem(changeTone(settings, { message, tone: 'shorter', name: 'Ana Silva' }))).toBe('failed')
+  }
 })

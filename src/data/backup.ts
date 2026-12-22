@@ -1,5 +1,5 @@
 import { readAll, tableNames } from './db'
-import { relationshipTypes, taskKinds, type AllData } from './types'
+import { askSizes, relationshipTypes, taskKinds, type AllData } from './types'
 
 const VERSION = 1
 type Check = (v: unknown) => boolean
@@ -9,6 +9,7 @@ const id: Check = (v) => Number.isInteger(v) && (v as number) > 0
 const list = (c: Check): Check => (v) => Array.isArray(v) && v.every(c)
 const oneOf = (...o: readonly unknown[]): Check => (v) => o.includes(v)
 const orNull = (c: Check): Check => (v) => v === null || c(v)
+const day: Check = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && new Date(v).getTime() > 0 && new Date(v).toISOString().startsWith(v)
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const contact: Check = (v) => isObject(v) && oneOf('phone', 'email', 'link')(v.kind) && str(v.value) && (v.label === undefined || str(v.label))
 const visibility = oneOf('private', 'public')
@@ -25,7 +26,7 @@ const shape: { [K in keyof AllData]: { [F in Exclude<keyof AllData[K][number], '
   connections: { personA: id, personB: id },
   tasks: { description: str, date: str, status: oneOf('open', 'done'), kind: oneOf(...taskKinds), skillIds: list(id), similar: list((v) => list(id)(v) && (v as number[]).length === 2) },
   taskMatches: { taskId: id, skillId: id, personId: orNull(id) },
-  asks: { taskId: id, personId: id, message: str, dateSent: str, outcome: oneOf('helped', 'declined', 'no reply', null), thanked: bool, referralPersonId: orNull(id) },
+  asks: { taskId: id, personId: id, skillId: id, size: oneOf(...askSizes), message: str, dateSent: day, outcome: oneOf('helped', 'declined', 'no reply', null), thanked: bool, contactBefore: (v) => v === null || v === '' || day(v), referralPersonId: orNull(id) },
   offers: { skillId: id, description: str },
   nudges: { type: oneOf('reconnect', 'introduce'), personIds: list(id), reason: str, dateShown: str, actedOn: bool },
 }
@@ -36,7 +37,7 @@ const links: [keyof AllData, string, keyof AllData][] = [
   ['skills', 'parentId', 'skills'], ['personSkills', 'personId', 'people'], ['personSkills', 'skillId', 'skills'],
   ['connections', 'personA', 'people'], ['connections', 'personB', 'people'], ['tasks', 'skillIds', 'skills'], ['tasks', 'similar', 'skills'],
   ['taskMatches', 'taskId', 'tasks'], ['taskMatches', 'skillId', 'skills'], ['taskMatches', 'personId', 'people'],
-  ['asks', 'taskId', 'tasks'], ['asks', 'personId', 'people'], ['asks', 'referralPersonId', 'people'],
+  ['asks', 'taskId', 'tasks'], ['asks', 'personId', 'people'], ['asks', 'skillId', 'skills'], ['asks', 'referralPersonId', 'people'],
   ['offers', 'skillId', 'skills'], ['nudges', 'personIds', 'people'],
 ]
 
@@ -78,5 +79,7 @@ export function parseBackup(text: string): AllData {
     const value = (row as unknown as Record<string, number | number[] | number[][] | null>)[field]
     if ([value ?? []].flat(2).some((v) => !ids[target].has(v))) throw new BackupError('damaged', `${table}.${field}`)
   }
+  const needed = new Map(data.tasks.map((t) => [t.id, t.skillIds]))
+  if (data.asks.some((a) => !needed.get(a.taskId)!.includes(a.skillId))) throw new BackupError('damaged', 'asks.skillId')
   return data
 }

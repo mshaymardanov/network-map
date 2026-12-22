@@ -23,7 +23,7 @@ test('deleting a person leaves a backup that can be restored', async () => {
   const data = sampleData()
   data.tasks.push({ id: 1, description: 'x', date: '2026-01-01', status: 'open', kind: 'practical', skillIds: [1], similar: [[1, 2]] })
   data.taskMatches.push({ id: 1, taskId: 1, skillId: 1, personId: 1 })
-  data.asks.push({ id: 1, taskId: 1, personId: 1, message: '', dateSent: '', outcome: null, thanked: false, referralPersonId: null }, { id: 2, taskId: 1, personId: 2, message: '', dateSent: '', outcome: null, thanked: false, referralPersonId: 1 })
+  data.asks.push({ id: 1, taskId: 1, personId: 1, skillId: 1, size: 'advice', message: '', dateSent: '2026-01-01', outcome: null, thanked: false, contactBefore: null, referralPersonId: null }, { id: 2, taskId: 1, personId: 2, skillId: 1, size: 'advice', message: '', dateSent: '2026-01-01', outcome: null, thanked: false, contactBefore: null, referralPersonId: 1 })
   data.nudges.push({ id: 1, type: 'introduce', personIds: [1, 2], reason: '', dateShown: '', actedOn: false })
   data.projects.forEach((p) => { p.rawText = 'Lena Berg was here' })
   await replaceAll(data)

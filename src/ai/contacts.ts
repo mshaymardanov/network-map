@@ -36,13 +36,13 @@ function isPhone(s: string) {
   return digits(noDates.replace(bareYear, '')) >= 7
 }
 
-/** Takes emails, links and phone numbers out of a text. Dates, years and amounts stay. */
-export function removeContacts(text: string): { text: string; count: number } {
+/** Takes emails, links and phone numbers out of a text. Dates, years and amounts stay. `mark` is what is left in their place. */
+export function removeContacts(text: string, mark = (kind: string, _found: string) => `[${kind} removed]`): { text: string; count: number } {
   let count = 0
-  const swap = (label: string) => { count++; return `[${label} removed]` }
+  const swap = (kind: string, found: string) => { count++; return mark(kind, found) }
   const clean = text
-    .replace(email, () => swap('email'))
-    .replace(link, () => swap('link'))
-    .replace(phone, (s) => (isPhone(s) ? swap('phone') : s))
+    .replace(email, (s) => swap('email', s))
+    .replace(link, (s) => swap('link', s))
+    .replace(phone, (s) => (isPhone(s) ? swap('phone', s) : s))
   return { text: clean, count }
 }

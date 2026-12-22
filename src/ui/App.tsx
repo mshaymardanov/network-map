@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { countData } from '../data'
 import { AddProject } from './AddProject'
+import { AskPage, type AskFor } from './AskPage'
 import type { Selected } from './drawMap'
 import { Home } from './Home'
 import { NewTask } from './NewTask'
@@ -20,6 +21,7 @@ export function App() {
   const [selected, setSelected] = useState<Selected>(null)
   const [person, setPerson] = useState<{ id: number; from: 'map' | 'people' | 'task' }>({ id: 0, from: 'map' })
   const [task, setTask] = useState(0)
+  const [ask, setAsk] = useState<AskFor>({ taskId: 0, skillId: 0, personId: 0 })
   const [helpFrom, setHelpFrom] = useState<'map' | 'tasks'>('map')
   const [skill, setSkill] = useState('') // set when a person is added from a task that needs this skill
   const [counts, setCounts] = useState<Counts>({ people: 0, projects: 0, skills: 0, empty: true })
@@ -44,9 +46,9 @@ export function App() {
     return () => removeEventListener('beforeunload', warn)
   }, [])
 
-  if (screen === 'map') return <Home saved={counts.people} selected={selected} select={setSelected} go={(next) => { setHelpFrom('map'); go(next) }} openPerson={(id) => openPerson(id, 'map')} />
-  const back = screen === 'person' ? person.from : screen === 'addPerson' ? (skill ? 'task' : 'people') : screen === 'task' ? 'tasks' : screen === 'newTask' ? helpFrom : 'map'
   const openTask = (id: number) => { setTask(id); go('task') }
+  if (screen === 'map') return <Home saved={counts.people} selected={selected} select={setSelected} go={(next) => { setHelpFrom('map'); go(next) }} openPerson={(id) => openPerson(id, 'map')} openTask={openTask} />
+  const back = screen === 'person' ? person.from : screen === 'addPerson' ? (skill ? 'task' : 'people') : screen === 'ask' ? 'task' : screen === 'task' ? 'tasks' : screen === 'newTask' ? helpFrom : 'map'
   const saved = (id: number) => { dirty.current = false; if (skill) go('task', t.task.added); else openPerson(id, 'people') }
   return (
     <main class="page">
@@ -59,7 +61,8 @@ export function App() {
       {screen === 'addPerson' && <PersonForm skill={skill} setDirty={setDirty} onSaved={(id) => { refresh().catch(() => {}); saved(id) }} onCancel={() => go(back)} />}
       {screen === 'tasks' && <Tasks message={message} openTask={openTask} onNew={() => { setHelpFrom('tasks'); go('newTask') }} />}
       {screen === 'newTask' && <NewTask setDirty={setDirty} onSettings={() => go('settings')} onSaved={(id) => { dirty.current = false; refresh().catch(() => {}); openTask(id) }} />}
-      {screen === 'task' && <TaskPage id={task} message={message} openPerson={(id) => openPerson(id, 'task')} addPerson={(s) => { setSkill(s); go('addPerson') }} onDeleted={() => go('tasks', t.task.deleted)} />}
+      {screen === 'task' && <TaskPage id={task} message={message} openPerson={(id) => openPerson(id, 'task')} addPerson={(s) => { setSkill(s); go('addPerson') }} askPerson={(personId, skillId) => { setAsk({ taskId: task, skillId, personId }); go('ask') }} onDeleted={() => go('tasks', t.task.deleted)} />}
+      {screen === 'ask' && <AskPage ask={ask} setDirty={setDirty} onSettings={() => go('settings')} />}
       {screen === 'add' && <AddProject setDirty={setDirty} onSettings={() => go('settings')}
         onSaved={(n) => { dirty.current = false; refresh().catch(() => {}); go('people', t.add.saved(n)) }} />}
     </main>

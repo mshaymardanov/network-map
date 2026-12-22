@@ -24,3 +24,4 @@ The data model keeps room for these; no UI in version 1.
 
 ## Asked for later
 - A picture for each person: added on the profile, shown on the profile and in the map ball instead of the initials. Shrunk before saving, stays on the device, never sent to Claude, and part of the backup file (which gets bigger).
+- Compare circles: open two or more circles on the map at the same time, to compare the networks in different groups (who is in each, their skills, who links them). Now only one circle can be open. To settle first: is seeing them open together on the map enough, or also a side-by-side list of people and skills?

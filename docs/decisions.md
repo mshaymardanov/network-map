@@ -50,3 +50,7 @@ Short log: what was decided and why.
 | 2026-12-21 | Ranking = skill level, plus 2 for the tie that suits the kind of task, minus 1 for a similar skill; people not seen for a year are listed apart | Simple enough to explain in one sentence on screen |
 | 2026-12-21 | "Second degree" in version 1 = someone you know who can put you back in touch, or who may know someone | The app holds only people the user knows |
 | 2026-12-21 | Skill names nothing uses any more are deleted | They would stay in backups and could be sent to Claude later |
+| 2026-12-21 | The first draft of an ask is written on the device; Claude only changes the tone | Works without a key, and nothing is sent until the user chooses a tone |
+| 2026-12-21 | Before a tone change, the person's name and contact details are swapped for marks and put back afterwards | Claude does not need to know who the message is for |
+| 2026-12-21 | Advice is suggested until 3 asks have helped; after that a small piece of help. A bigger favour can always be chosen | Start small, without locking anything |
+| 2026-12-21 | "Copy message" logs the ask; "I did not send it" removes it. An answer moves "last in touch" to the day of the ask | One tap less, and people who answered no longer count as out of touch |

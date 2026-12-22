@@ -40,7 +40,11 @@ export type TaskKind = (typeof taskKinds)[number]
 /** `similar` holds pairs: a needed skill, and another skill that would also do. */
 export interface Task { id: number; description: string; date: string; status: 'open' | 'done'; kind: TaskKind; skillIds: number[]; similar: [number, number][] }
 export interface TaskMatch { id: number; taskId: number; skillId: number; personId: number | null }
-export interface Ask { id: number; taskId: number; personId: number; message: string; dateSent: string; outcome: 'helped' | 'declined' | 'no reply' | null; thanked: boolean; referralPersonId: number | null }
+export const askSizes = ['advice', 'small', 'big'] as const
+export type AskSize = (typeof askSizes)[number]
+/** `skillId` is the skill the task needs, also when the person was found through a similar one. `contactBefore` is the person's
+ * "last in touch" from before an answer moved it, or null. */
+export interface Ask { id: number; taskId: number; personId: number; skillId: number; size: AskSize; message: string; dateSent: string; outcome: 'helped' | 'declined' | 'no reply' | null; thanked: boolean; contactBefore: string | null; referralPersonId: number | null }
 export interface Offer { id: number; skillId: number; description: string }
 export interface Nudge { id: number; type: 'reconnect' | 'introduce'; personIds: number[]; reason: string; dateShown: string; actedOn: boolean }
 

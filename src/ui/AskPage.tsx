@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { AiError, changeTone, tones, type Tone } from '../ai'
+import { askSizes, countHelped, getSettings, getTask, isDormant, saveAsk, type AskSize, type Match, type TaskDetails } from '../data'
+import { Face } from './face'
+import { t } from './strings'
+
+export interface AskFor { taskId: number; skillId: number; personId: number }
+const USED_TO_IT = 3 // good experiences before the app suggests more than advice
+
+/** Works on http too (the preview on the phone), where browsers offer no clipboard. */
+async function copy(area: HTMLTextAreaElement) {
+  try { await navigator.clipboard.writeText(area.value); return true } catch { area.focus(); area.setSelectionRange(0, area.value.length); return document.execCommand('copy') }
+}
+
+export function AskPage({ ask, onSettings, setDirty }: { ask: AskFor; onSettings: () => void; setDirty: (dirty: boolean) => void }) {
+  const [found, setFound] = useState<{ match: Match; task: TaskDetails['task']; need: string; helped: number } | 'gone' | 'failed'>()
+  const [size, setSize] = useState<AskSize>('advice')
+  const [text, setText] = useState('')
+  const [safe, setSafe] = useState('') // the last text that is not the user's own work, or is already logged
+  const [before, setBefore] = useState<{ text: string; after: string } | null>(null) // Claude's last change
+  const [note, setNote] = useState('')
+  const [problem, setProblem] = useState('')
+  const [busy, setBusy] = useState<'' | 'ai' | 'save'>('')
+  const area = useRef<HTMLTextAreaElement>(null), writing = useRef<AbortController | null>(null)
+  const { apiKey, model } = getSettings()
+
+  const draft = (match: Match, description: string, need: string, size: AskSize) => t.ask.draft({
+    first: match.person.name.trim().split(/\s+/)[0], description, need, good: match.via ?? need, project: match.project, size, dormant: isDormant(match.person), learning: match.level === 1,
+  })
+  useEffect(() => {
+    Promise.all([getTask(ask.taskId), countHelped()]).then(([details, helped]) => {
+      const need = details?.needs.find((n) => n.skillId === ask.skillId)
+      const match = need && [...need.matches, ...need.dormant].find((m) => m.person.id === ask.personId)
+      if (!details || !need || !match) return setFound('gone')
+      const open = details.asks.findLast((a) => a.ask.personId === ask.personId && a.ask.skillId === ask.skillId && !a.ask.outcome)
+      const start = open?.ask.size ?? (helped < USED_TO_IT ? 'advice' : 'small'), message = open?.ask.message ?? draft(match, details.task.description, need.label, start)
+      setSize(start); setText(message); setSafe(message)
+      setFound({ match, task: details.task, need: need.label, helped })
+    }).catch(() => setFound('failed'))
+    return () => writing.current?.abort()
+  }, [])
+  useEffect(() => { setDirty(text !== safe); return () => setDirty(false) }, [text, safe])
+
+  if (!found) return null
+  if (found === 'gone' || found === 'failed') return <p role="alert">{found === 'gone' ? t.ask.gone : t.loadFailed}</p>
+  const { match: m, task, need, helped } = found, p = m.person
+
+  const change = (next: string) => { setText(next); setNote(''); setProblem('') }
+  async function rewrite(tone: Tone) {
+    const stop = writing.current = new AbortController()
+    setBusy('ai'); setProblem(''); setNote('')
+    try {
+      const next = await changeTone({ apiKey, model }, { message: text, tone, name: p.name }, stop.signal)
+      if (stop.signal.aborted) return
+      setBefore({ text, after: next }); setText(next)
+    } catch (e) {
+      const why = e instanceof AiError ? e.problem : 'failed'
+      if (stop.signal.aborted || why === 'cancelled') return
+      setProblem(why === 'failed' || why === 'refused' ? t.ask.notChanged : t.add.ai[why])
+    }
+    setBusy('')
+  }
+  async function send() {
+    setBusy('save'); setProblem(''); setNote('')
+    const copied = await copy(area.current!)
+    try { await saveAsk({ ...ask, size, message: text }); setSafe(text); setNote(copied ? t.ask.copied : t.ask.copyYourself) } catch { setProblem(copied ? t.ask.notLogged : t.data.failed) }
+    setBusy('')
+  }
+
+  return (
+    <>
+      <section class="leaf">
+        <div class="head"><Face name={p.name} type={p.relationshipType} /><h2>{p.name}</h2></div>
+        <ul class="chips">{[need, t.ask.time[size], `${t.tie[p.tie]} · ${p.lastContact ? t.person.last(p.lastContact) : t.person.lastUnknown}`].map((c) => <li key={c}>{c}</li>)}</ul>
+        <h3>{t.ask.why}</h3>
+        <p>{[m.project && t.ask.together(m.project), t.ask.level(m.via ?? need, t.levels[m.level])].filter(Boolean).join(' ')}</p>
+        {m.example && <p class="soft">{m.example}</p>}
+        {m.introducer && <p class="soft">{t.task.introduce(m.introducer.name)}</p>}
+      </section>
+      <section class="leaf">
+        <label class="field">{t.ask.size}
+          <select value={size} disabled={busy !== ''} onChange={(e) => {
+            const next = e.currentTarget.value as AskSize
+            if (text !== draft(m, task.description, need, size) && !confirm(t.ask.confirmNew)) { e.currentTarget.value = size; return }
+            const message = draft(m, task.description, need, next)
+            setSize(next); change(message); setSafe(message); setBefore(null)
+          }}>{askSizes.map((s) => <option key={s} value={s}>{t.ask.sizes[s]}</option>)}</select>
+        </label>
+        <p class="soft">{helped < USED_TO_IT ? t.ask.startSmall : t.ask.readyForMore(helped)}</p>
+        <label class="field">{t.ask.message}<textarea ref={area} rows={12} value={text} disabled={busy === 'ai'} onInput={(e) => change(e.currentTarget.value)} /></label>
+        <h3>{t.ask.tone}</h3>
+        {apiKey ? <>
+          <div class="buttons">
+            {busy === 'ai'
+              ? <><span role="status" class="reading">{t.ask.writing}</span><button type="button" class="pill" onClick={() => { writing.current?.abort(); setBusy('') }}>{t.add.stop}</button></>
+              : tones.map((x) => <button type="button" class="pill" key={x} disabled={busy !== '' || !text.trim()} onClick={() => rewrite(x)}>{t.ask.tones[x]}</button>)}
+            {busy !== 'ai' && before !== null && <button type="button" class="quiet" onClick={() => { if (text === before.after || confirm(t.ask.confirmUndo)) { change(before.text); setBefore(null) } }}>{t.ask.undo}</button>}
+          </div>
+          <p class="soft">{t.ask.notice}</p>
+        </> : <>
+          <p class="soft">{t.ask.noKey}</p>
+          <button type="button" class="pill" onClick={onSettings}>{t.add.openSettings}</button>
+        </>}
+      </section>
+      <p>{t.ask.encourage}</p>
+      <p role="alert" class="message">{problem}</p>
+      <button type="button" class="pill main" disabled={busy !== '' || !text.trim()} onClick={send}>{t.ask.copy}</button>
+      <p role="status" class="message">{note}</p>
+    </>
+  )
+}
