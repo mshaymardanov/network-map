@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { BackupError, saveGuide, emptyData, fillIfEmpty, getSettings, parseBackup, relationshipTypes, replaceAll, sampleData, saveSettings, type RelationshipType, type Settings as SettingsData } from '../data'
+import { BackupError, saveGuide, emptyData, fillIfEmpty, getSettings, localDay, parseBackup, relationshipTypes, replaceAll, sampleData, saveSettings, type RelationshipType, type Settings as SettingsData } from '../data'
 import type { Counts } from './App'
 import { saveBackup } from './saveBackup'
 import { t } from './strings'
@@ -57,7 +57,7 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
       <section class="leaf">
         <h2>{t.data.title}</h2>
         <p>{t.data.counts(counts.people, counts.projects, counts.skills)}</p>
-        <p class="soft">{settings.lastBackup ? t.data.lastBackup(new Date(settings.lastBackup).toLocaleDateString()) : t.data.never}</p>
+        <p class="soft">{settings.lastBackup ? t.data.lastBackup(t.date(localDay(new Date(settings.lastBackup)))) : t.data.never}</p>
         <div class="buttons">
           <button type="button" class="pill main" disabled={empty} onClick={backup}>{t.data.backup}</button>
           <label class="pill file">{t.data.restore}

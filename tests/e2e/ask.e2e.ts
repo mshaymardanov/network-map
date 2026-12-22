@@ -33,6 +33,7 @@ test('ask without a key, copy it, and a week later the app checks back', async (
   await openTask(page)
   await button(page, 'Ask Maya').click()
   await expect(message(page)).toHaveValue(/^Hi Maya,\n\nI am working on this: Plan a summer camp\.\n\nI thought of you because of Spring fair, and because you are good at Budgeting\. Could I ask for your advice on Budgeting\? 15 minutes is plenty\.\n\n.*Or do you know someone who could help\?$/)
+  expect(await message(page).evaluate((a) => a.scrollHeight <= a.clientHeight + 1)).toBe(true) // the whole draft shows, no scrolling inside the box
   await expect(page.getByText('start small')).toBeVisible()
   await expect(page.getByText('People say yes more often than we expect.')).toBeVisible()
   await expect(button(page, 'Shorter')).toHaveCount(0)
