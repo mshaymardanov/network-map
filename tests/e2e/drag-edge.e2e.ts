@@ -31,8 +31,8 @@ async function drag(page: Page, from: readonly [number, number], to: readonly [n
   await page.mouse.up()
 }
 /** Same drag as touch pointer events, as an iPhone sends them. Pointer capture is stubbed because made-up pointers cannot be captured. */
-async function touchDrag(page: Page, from: readonly [number, number], to: readonly [number, number], pinch = false) {
-  await page.evaluate(({ from, to, pinch }) => {
+async function touchDrag(page: Page, from: readonly [number, number], to: readonly [number, number], pinch = false, end = 'pointerup') {
+  await page.evaluate(({ from, to, pinch, end }) => {
     const svg = document.querySelector('svg.map')!
     svg.setPointerCapture = () => {}
     const fire = (type: string, id: number, x: number, y: number) => svg.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 1, clientX: x, clientY: y, bubbles: true }))
@@ -40,9 +40,9 @@ async function touchDrag(page: Page, from: readonly [number, number], to: readon
     for (let i = 1; i <= 6; i++) fire('pointermove', 1, from[0] + (to[0] - from[0]) * i / 12, from[1] + (to[1] - from[1]) * i / 12)
     if (pinch) { fire('pointerdown', 2, 30, 30); fire('pointermove', 2, 10, 10) }
     for (let i = 7; i <= 12; i++) fire('pointermove', 1, from[0] + (to[0] - from[0]) * i / 12, from[1] + (to[1] - from[1]) * i / 12)
-    fire('pointerup', 1, ...to)
+    fire(end, 1, ...to)
     if (pinch) fire('pointerup', 2, 10, 10)
-  }, { from, to, pinch })
+  }, { from, to, pinch, end })
 }
 async function start(page: Page, backedUp = true) {
   await page.addInitScript((at) => { if (!localStorage.getItem('network-map-settings')) localStorage.setItem('network-map-settings', JSON.stringify({ lastBackup: at })) }, backedUp ? new Date().toISOString() : '2020-01-01T00:00:00.000Z')
@@ -116,6 +116,13 @@ test('touch drag moves a person; a second finger (pinch) while dragging cancels 
   expect(await circleIn(page, 1)).toBe('Alpha')
   await page.waitForTimeout(1500)
   await touchDrag(page, await ball(page, 'Ava Test'), await cloud(page, 'beta'))
+  await expect(note(page)).toContainText('Moved Ava Test to Beta')
+  expect(await circleIn(page, 1)).toBe('Beta')
+})
+
+test('a finger drag that Safari ends as cancelled still drops into the lit circle', async ({ page }) => {
+  await start(page)
+  await touchDrag(page, await ball(page, 'Ava Test'), await cloud(page, 'beta'), false, 'pointercancel')
   await expect(note(page)).toContainText('Moved Ava Test to Beta')
   expect(await circleIn(page, 1)).toBe('Beta')
 })

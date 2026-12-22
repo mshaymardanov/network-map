@@ -301,7 +301,8 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   const up = (e: PointerEvent) => {
     pts.delete(e.pointerId)
     const tapped = e.type === 'pointerup' && start && !start.moved ? start : null, d = held
-    const into = e.type === 'pointerup' && start?.moved && d?.person ? over(d, e.clientX, e.clientY) : undefined
+    // iPhone Safari can end a finger drag as pointercancel: then the circle that was lit up under the finger counts
+    const into = start?.moved && d?.person ? (e.type === 'pointerup' ? over(d, e.clientX, e.clientY) : lit) : undefined
     release(); start = null; labelsAt = -1e9
     if (into) onDrop(d!.person!, into) // dropped inside another circle: move them there
     if (!tapped) return
