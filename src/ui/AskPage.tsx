@@ -82,6 +82,7 @@ export function AskPage({ ask, onSettings, setDirty }: { ask: AskFor; onSettings
         <p>{[m.project && t.ask.together(m.project), t.ask.level(m.via ?? need, t.levels[m.level])].filter(Boolean).join(' ')}</p>
         {m.example && <p class="soft">{m.example}</p>}
         {m.introducer && <p class="soft">{t.task.introduce(m.introducer.name)}</p>}
+        {p.need && <><h3>{t.ask.theirNeed}</h3><p class="notes">{p.need}</p><p class="soft">{t.ask.theirNeedNote}</p></>}
       </section>
       <section class="leaf">
         <label class="field">{t.ask.size}

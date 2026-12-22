@@ -66,6 +66,8 @@ export async function getTask(id: number, now = new Date()) {
         // Nobody has it: the people who know the most others, those who link circles first, may know someone.
         mayKnow: all.length ? [] : map.people.filter((p) => !isDormant(p, now) && knows.has(p.id))
           .sort((a, b) => (bridges.get(b.id)?.length ?? 0) - (bridges.get(a.id)?.length ?? 0) || knows.get(b.id)!.length - knows.get(a.id)!.length || a.name.localeCompare(b.name)).slice(0, 3),
+        // Nobody has it: people whose reach (connections, introductions) covers the field.
+        byReach: all.length ? [] : map.people.filter((p) => !isDormant(p, now) && reaches(p, label.get(skillId) ?? '')).slice(0, 5),
       }
     })
     const asks = await db.asks.where({ taskId: id }).toArray()
@@ -73,6 +75,13 @@ export async function getTask(id: number, now = new Date()) {
   })
 }
 export type TaskDetails = NonNullable<Awaited<ReturnType<typeof getTask>>>
+
+/** Whether someone's reach or introductions name the field of a skill: a shared word, compared by its first 5 letters. */
+export function reaches(p: Pick<Person, 'reach' | 'introduce'>, skill: string) {
+  const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3).map((w) => w.slice(0, 5))
+  const wanted = new Set(words(skill))
+  return [...p.reach ?? [], ...p.introduce ?? []].some((tag) => words(tag).some((w) => wanted.has(w)))
+}
 
 /** Open tasks first, newest first. */
 export const listTasks = async () => (await db.tasks.toArray()).sort((a, b) => +(a.status === 'done') - +(b.status === 'done') || b.id - a.id)

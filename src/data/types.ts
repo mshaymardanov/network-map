@@ -2,6 +2,10 @@
 export const relationshipTypes = ['work', 'family', 'friends', 'community', 'other'] as const
 export type RelationshipType = (typeof relationshipTypes)[number]
 export type Visibility = 'private' | 'public'
+export type Rating = 1 | 2 | 3 | 4 | 5
+/** The four sides of a tie (Granovetter), each 1 to 5. */
+export const tieSides = ['time', 'emotion', 'trust', 'help'] as const
+export type TieSide = (typeof tieSides)[number]
 
 /** Phone, email or link. Stays on the device: never put this in an AI request unless the user chose to. */
 export interface ContactDetail { kind: 'phone' | 'email' | 'link'; value: string; label?: string }
@@ -27,6 +31,20 @@ export interface Person {
   visibility: Visibility
   /** A small JPEG made on the device (see `isPhoto`), or missing. Never sent to Claude. */
   photo?: string
+  /** Up to four ratings the user gave or confirmed. Missing ones are worked out from `tie` (see `tieRatings`). */
+  tieSides?: Partial<Record<TieSide, Rating>>
+  /** Overall closeness, 1 to 5, the average of `tieSides`; sets the distance on the map. `tie` is worked out from it. */
+  closeness?: number
+  /** Their reach: where they have connections (organisations, sectors, fields). */
+  reach?: string[]
+  /** Position and influence, 1 to 5. */
+  influence?: Rating
+  /** Who or what they could introduce the user to. */
+  introduce?: string[]
+  /** What they are working on now. Never sent to Claude unless a button clearly says so. */
+  need?: string
+  /** YYYY-MM-DD: when `need` was last written. */
+  needDate?: string
 }
 export interface Project {
   id: number

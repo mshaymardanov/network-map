@@ -23,21 +23,16 @@ const tap = async (page: Page, name: string | RegExp) => {
 const overlap = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)) / (b.width * b.height)
 
-test('the "How close" list keeps its name although an i button sits in its label', async ({ page }) => {
+test('the four ratings keep their names, open no explanation by themselves, and tapping their words opens none', async ({ page }) => {
   await page.goto('')
   await menu(page, 'People')
   await button(page, 'Add a person').click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Got it' }).click()
-  await expect(page.getByRole('combobox', { name: 'How close' })).toHaveCount(1)
-})
-
-test('tapping the words "How close" does not open an explanation', async ({ page }) => {
-  await page.goto('')
-  await menu(page, 'People')
-  await button(page, 'Add a person').click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Got it' }).click()
-  await page.locator('label.field > span', { hasText: 'How close' }).click({ position: { x: 5, y: 5 } })
+  for (const name of ['Time together', 'How close you feel', 'Trust and sharing', 'Helping each other']) await expect(page.getByRole('radiogroup', { name })).toHaveCount(1)
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.locator('.scale .named', { hasText: 'Time together' }).click({ position: { x: 5, y: 5 } })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await button(page, 'What is a time score?').click()
+  await expect(page.getByRole('dialog', { name: 'Time score' })).toBeVisible()
 })
 
 test('an explanation opening by itself does not cover the person card the user just opened on the map', async ({ page }) => {

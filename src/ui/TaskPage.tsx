@@ -68,6 +68,7 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
             {hidden > 0 && <button type="button" class="quiet" onClick={() => setAll([...all, n.skillId])}>{t.task.more(hidden)}</button>}
             {!n.matches.length && !n.dormant.length && <p>{t.task.nobody}</p>}
             {!!n.mayKnow.length && <><h3>{t.task.mayKnow}<Info terms={['secondDegree']} /></h3><p class="soft">{t.task.mayKnowNote}</p><ul class="people">{n.mayKnow.map((p) => row(p, [[p.circle, t.tie[p.tie]].filter(Boolean).join(' · ')]))}</ul></>}
+            {!!n.byReach.length && <><h3>{t.task.byReach}</h3><p class="soft">{t.task.byReachNote}</p><ul class="people">{n.byReach.map((p) => row(p, [[...p.reach ?? [], ...p.introduce ?? []].join(', ')]))}</ul></>}
             {!n.matches.length && <>
               <h3>{t.task.doYouKnow(n.label)}</h3>
               <button type="button" class="pill" onClick={() => addPerson(n.label)}>{t.task.yesAdd}</button>

@@ -174,6 +174,7 @@ function PersonFields({ row, known, change }: { row: PersonRow; known: People; c
             </select>
           </label>
         </div>}
+        {row.existingId === null && !!Object.keys(row.tieSides ?? {}).length && <label class="tick"><input type="checkbox" checked={!!row.useSides} onChange={(e) => change({ useSides: e.currentTarget.checked })} />{t.add.useSides(Object.entries(row.tieSides!).map(([k, n]) => `${t.person.sides[k as 'time']} ${n}`).join(', '))}</label>}
         <p class="label">{t.add.skills}</p>
         {row.skills.map((s, i) => <SkillRow key={i} skill={s} change={(part) => change({ skills: replace(row.skills, i, 'label' in part ? savedLevel({ ...s, ...part }, linked) : part) })} />)}
         <button type="button" class="quiet" onClick={() => change({ skills: [...row.skills, newSkill()] })}>{t.add.addSkill}</button>

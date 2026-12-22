@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { AiError, suggestSkills } from '../ai'
-import { getSettings, listPeople, listUsedSkills, localDay, relationshipTypes, sameName, savePerson, type ContactDetail, type Person, type PersonDetails, type RelationshipType } from '../data'
+import { getSettings, listPeople, listUsedSkills, localDay, relationshipTypes, sameName, savePerson, tieRatings, tieSides, type ContactDetail, type Person, type PersonDetails, type Rating, type RelationshipType } from '../data'
 import { Face } from './face'
 import { Info } from './Info'
 import { shrinkPhoto } from './photo'
@@ -20,6 +20,8 @@ export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDi
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState<'' | 'ai' | 'save'>('')
   const [newCircle, setNewCircle] = useState('')
+  const [reach, setReach] = useState(() => p.reach?.join(', ') ?? ''), [introduce, setIntroduce] = useState(() => p.introduce?.join(', ') ?? '')
+  const tags = (text: string) => text.split(',').map((x) => x.trim()).filter(Boolean)
   const [photoProblem, setPhotoProblem] = useState('')
   const photoInput = useRef<HTMLInputElement>(null)
   const tieChosen = useRef(!!details), reading = useRef<AbortController | null>(null)
@@ -55,7 +57,7 @@ export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDi
     const same = people.find((o) => o.id !== details?.person.id && sameName(o.name, p.name))
     if (same && !(details && sameName(details.person.name, p.name)) && !confirm(t.person.confirmSame(same.name, same.circle))) return
     setBusy('save'); setProblem('')
-    try { onSaved(await savePerson(details?.person.id ?? null, { ...p, skills: skills.filter((s) => s.on), knowsByHand: knows })) } catch { setProblem(t.data.failed); setBusy('') }
+    try { onSaved(await savePerson(details?.person.id ?? null, { ...p, tieSides: tieRatings(p), reach: tags(reach), introduce: tags(introduce), skills: skills.filter((s) => s.on), knowsByHand: knows })) } catch { setProblem(t.data.failed); setBusy('') }
   }
 
   const others = people.filter((o) => o.id !== details?.person.id)
@@ -130,21 +132,29 @@ export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDi
           <label class="field">{t.person.often}
             <select value={p.contactFrequency} onChange={(e) => {
               const contactFrequency = e.currentTarget.value as Person['contactFrequency']
-              // How often you talk suggests how close you are, until the user says otherwise.
-              change(tieChosen.current ? { contactFrequency } : { contactFrequency, tie: contactFrequency === 'weekly' || contactFrequency === 'monthly' ? 'strong' : 'weak' })
+              // How often you talk suggests the time score, until the user sets it.
+              change(tieChosen.current ? { contactFrequency } : { contactFrequency, tieSides: { ...tieRatings(p), time: ({ weekly: 5, monthly: 4, yearly: 2, rarely: 1 } as const)[contactFrequency] } })
             }}>
               {(['weekly', 'monthly', 'yearly', 'rarely'] as const).map((f) => <option key={f} value={f}>{t.often[f]}</option>)}
             </select>
           </label>
-          <label class="field tied"><span>{t.person.tie}</span>
-            <select value={p.tie} onChange={(e) => { tieChosen.current = true; change({ tie: e.currentTarget.value as Person['tie'] }) }}>
-              {(['strong', 'weak'] as const).map((k) => <option key={k} value={k}>{t.person.ties[k]}</option>)}
-            </select>
-            {/* After the list, so the label names the list and a tap on the words opens it. */}
-            <Info terms={['strong', 'weak']} />
-          </label>
           <label class="field">{t.person.lastContact}<input type="date" max={localDay()} value={p.lastContact} onChange={(e) => change({ lastContact: e.currentTarget.value })} /></label>
         </div>
+
+        <h3>{t.person.sidesTitle}</h3>
+        <p class="soft">{t.person.sidesNote}</p>
+        {tieSides.map((side) => <Scale key={side} label={t.person.sides[side]} info={side} value={tieRatings(p)[side]} set={(n) => { if (side === 'time') tieChosen.current = true; change({ tieSides: { ...tieRatings(p), [side]: n } }) }} />)}
+
+        <details class="more">
+          <summary>{t.person.more}</summary>
+          <label class="field">{t.person.reach}<input value={reach} onInput={(e) => { setDirty(true); setReach(e.currentTarget.value) }} /></label>
+          <p class="soft">{t.person.reachNote}</p>
+          <Scale label={t.person.influence} info="influence" value={p.influence} set={(n) => change({ influence: n })} />
+          <label class="field">{t.person.introduce}<input value={introduce} onInput={(e) => { setDirty(true); setIntroduce(e.currentTarget.value) }} /></label>
+          <p class="soft">{t.person.introduceNote}</p>
+          <label class="field">{t.person.need}<textarea rows={3} value={p.need ?? ''} placeholder={t.person.needHint} onInput={(e) => change({ need: e.currentTarget.value })} /></label>
+          {p.needDate && <p class="soft">{t.person.needSince(t.date(p.needDate))}</p>}
+        </details>
 
         <h3>{t.person.details}</h3>
         <p class="soft">{t.person.detailsNote}</p>
@@ -180,5 +190,24 @@ export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDi
         <button type="button" class="pill" onClick={cancel}>{t.cancel}</button>
       </div>
     </>
+  )
+}
+
+/** A row of five buttons, 1 to 5, for one rating. */
+function Scale({ label, info, value, set }: { label: string; info: 'time' | 'emotion' | 'trust' | 'help' | 'influence'; value?: Rating; set: (n: Rating) => void }) {
+  return (
+    <div class="scale">
+      <span class="named">{label}<Info quiet terms={[info]} /></span>
+      {/* Radio pattern: one Tab stop per row, arrow keys move and choose. */}
+      <div role="radiogroup" aria-label={label} onKeyDown={(e) => {
+        const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number>)[e.key]
+        if (!step) return
+        e.preventDefault()
+        const n = Math.min(5, Math.max(1, (value ?? 0) + step)) as Rating
+        set(n); (e.currentTarget.children[n - 1] as HTMLElement).focus()
+      }}>
+        {([1, 2, 3, 4, 5] as const).map((n) => <button type="button" key={n} role="radio" aria-checked={value === n} tabindex={value === n || (!value && n === 1) ? 0 : -1} aria-label={t.person.rate(label, n)} onClick={() => set(n)}>{n}</button>)}
+      </div>
+    </div>
   )
 }

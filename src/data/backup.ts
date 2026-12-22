@@ -1,5 +1,5 @@
 import { readAll, tableNames } from './db'
-import { askSizes, relationshipTypes, taskKinds, type AllData } from './types'
+import { askSizes, relationshipTypes, taskKinds, tieSides, type AllData } from './types'
 
 const VERSION = 1
 type Check = (v: unknown) => boolean
@@ -13,6 +13,7 @@ const day: Check = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) &
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const contact: Check = (v) => isObject(v) && oneOf('phone', 'email', 'link')(v.kind) && str(v.value) && (v.label === undefined || str(v.label))
 const visibility = oneOf('private', 'public')
+const rating = oneOf(1, 2, 3, 4, 5)
 /** Only a small JPEG made by the app: no other image types, links or scripts can come in through a backup. */
 export const MAX_PHOTO = 120_000
 export const isPhoto: Check = (v) => typeof v === 'string' && v.length <= MAX_PHOTO && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(v)
@@ -20,7 +21,10 @@ export const isPhoto: Check = (v) => typeof v === 'string' && v.length <= MAX_PH
 const shape: { [K in keyof AllData]: { [F in Exclude<keyof AllData[K][number], 'id'>]: Check } } = {
   people: {
     name: str, circle: str, relationshipType: oneOf(...relationshipTypes), contactFrequency: oneOf('weekly', 'monthly', 'yearly', 'rarely'),
-    lastContact: str, tie: oneOf('strong', 'weak'), contacts: list(contact), supportTypes: list(str), careerResources: list(str), notes: str, visibility, otherCircles: (v) => v === undefined || list(str)(v), otherTypes: (v) => v === undefined || list(oneOf(...relationshipTypes))(v), photo: (v) => v === undefined || v === '' || isPhoto(v),
+    lastContact: str, tie: oneOf('strong', 'weak'), contacts: list(contact), supportTypes: list(str), careerResources: list(str), notes: str, visibility, otherCircles: (v) => v === undefined || list(str)(v), otherTypes: (v) => v === undefined || list(oneOf(...relationshipTypes))(v),
+    tieSides: (v) => v === undefined || isObject(v) && Object.entries(v).every(([k, n]) => (tieSides as readonly string[]).includes(k) && rating(n)),
+    closeness: (v) => v === undefined || typeof v === 'number' && v >= 1 && v <= 5, reach: (v) => v === undefined || list(str)(v), influence: (v) => v === undefined || rating(v),
+    introduce: (v) => v === undefined || list(str)(v), need: (v) => v === undefined || str(v), needDate: (v) => v === undefined || v === '' || day(v), photo: (v) => v === undefined || v === '' || isPhoto(v),
   },
   projects: { name: str, description: str, start: str, end: str, source: oneOf('spoken', 'pasted', 'uploaded', 'linkedin', 'typed'), rawText: str, visibility },
   projectMembers: { projectId: id, personId: id, role: str, skillIds: list(id), example: str, confirmedByUser: bool },

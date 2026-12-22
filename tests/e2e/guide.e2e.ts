@@ -68,10 +68,7 @@ test('an explanation opens by itself the first time only; the i button opens it 
   await page.keyboard.press('Escape')
   await expect(strong).toHaveCount(0)
 
-  await button(page, 'Edit').click() // "How close" explains both kinds of tie; strong was seen, weak not yet
-  const both = page.getByRole('dialog')
-  await expect(both).toContainText('Weak tie')
-  await expect(both).toContainText('Strong tie')
-  await both.getByRole('button', { name: 'Got it' }).click()
+  await button(page, 'Edit').click() // the four ratings explain themselves only when tapped
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await fits(page)).toBe(true)
 })
