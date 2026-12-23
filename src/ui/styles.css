@@ -31,6 +31,9 @@ body { background:var(--bg2); color:var(--ink); font:16px/1.5 Inter, system-ui, 
 .wire { fill:none; stroke-linecap:round; } .wire.strong { stroke-width:2.4; opacity:.9; } .wire.weak { stroke-width:1.2; stroke-dasharray:3 6; opacity:.85; }
 .wire.know { stroke:var(--know); stroke-width:.8; opacity:.38; } .wire.bridge { stroke:var(--me); stroke-width:2; opacity:.95; }
 .map:not(.lit) .wire.mine { opacity:0 !important; } .map .wire.mine { transition:opacity .8s; } /* your lines show only after a tap on you */
+.wire.lit { opacity:1; } .wire.know.lit { stroke-width:1.6; opacity:.9; } .wire.strong.lit { stroke-width:3; } .wire.weak.lit { stroke-width:1.7; } .wire.bridge.lit { stroke-width:2.6; }
+.map .wire.mine.lit { opacity:1 !important; } .map .wire.lit.sleep { opacity:.45 !important; stroke-dasharray:1 5; } /* a chosen person's line to you shows too */
+.name.near { font-weight:600; }
 .kind { fill:none; stroke-width:2.6; } .spot { stroke:var(--bg); stroke-width:1.5; } .nth { font-size:.62em; font-weight:700; }
 .dot3d.dim, .name.dim { opacity:.5; }
 .dot3d { cursor:pointer; outline:none; } .halo { fill:none; stroke:var(--me); stroke-width:2.2; opacity:.95; }

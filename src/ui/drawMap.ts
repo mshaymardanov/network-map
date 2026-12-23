@@ -230,7 +230,13 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     const near = one && new Set(lines.filter((l) => l.source === one || l.target === one).flatMap((l) => [l.source, l.target]))
     const key = sel && 'circle' in sel ? sel.circle : one?.group?.key
     dots.forEach((d) => { d.on = !sel || (one ? d === one || near!.has(d) : !!d.me || d.group?.key === key || !!d.person && circlesOf(d.person).includes(key!)); d.el.classList.toggle('faded', !d.on); d.label.classList.toggle('faded', !d.on) })
-    lines.forEach((l) => l.el.classList.toggle('faded', !!sel && (one ? l.source !== one && l.target !== one : !(l.source.on && l.target.on))))
+    lines.forEach((l) => {
+      const mine = !!one && (l.source === one || l.target === one), other = l.source === one ? l.target : l.source
+      l.el.classList.toggle('faded', !!sel && (one ? !mine : !(l.source.on && l.target.on)))
+      l.el.classList.toggle('lit', mine) // the chosen person's lines stand out, a quiet one to someone you have lost touch with
+      l.el.classList.toggle('sleep', mine && (other.me ? isDormant(one!.person!) : !!other.person && isDormant(other.person)))
+    })
+    dots.forEach((d) => { const on = !!near && d !== one && near.has(d); d.el.classList.toggle('near', on); d.label.classList.toggle('near', on) })
     hulls.forEach((h) => { const off = !!sel && h.circle.key !== key; h.el.classList.toggle('faded', off); h.label.classList.toggle('faded', off) })
     again()
   }
@@ -288,7 +294,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     const chosen = (d: Dot) => !!sel && 'person' in sel && d.person?.id === sel.person
     dots.filter((d) => !d.me).sort((a, b) => +chosen(b) - +chosen(a) || +b.on - +a.on || +!!b.circle - +!!a.circle || b.r - a.r).forEach((d) => {
       const w = d.name.length * (d.circle ? 4 : 3.4) + 1, box: Box = [d.sx - w, d.sy + d.sr + 3, d.sx + w, d.sy + d.sr + (d.circle ? 20 : 16)]
-      const wanted = !!d.circle || d === hover || d.bridge || d.person?.tie === 'strong' && !isDormant(d.person)
+      const wanted = !!d.circle || d === hover || d.bridge || d.el.classList.contains('near') || d.person?.tie === 'strong' && !isDormant(d.person)
       const ok = chosen(d) || d === hover || wanted && (d.on || !!d.circle) && !taken.some((b) => hit(box, b)) && !dots.some((o) => o !== d && hit(box, [o.sx - o.sr, o.sy - o.sr, o.sx + o.sr, o.sy + o.sr]))
       d.label.classList.toggle('gone', !ok)
       if (ok) taken.push(box)
