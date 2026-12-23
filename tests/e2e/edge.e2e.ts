@@ -123,8 +123,8 @@ for (const [width, height] of [[320, 568], [844, 390]]) test(`fits ${width}x${he
     const bad: string[] = []
     if (document.documentElement.scrollWidth > innerWidth) bad.push(`page is ${document.documentElement.scrollWidth} wide`)
     for (const e of document.querySelectorAll<HTMLElement>('button, label.file, input:not([type=file])')) {
-      const r = e.getBoundingClientRect()
       if (!e.getClientRects().length) continue // not shown at all (display:none), so not a tap target
+      const r = (e.closest('label.tick') ?? e).getBoundingClientRect() // a tick box is tapped anywhere on its label row
       if (r.width < 43.9 || r.height < 43.9) bad.push(`small: ${e.textContent || e.outerHTML.slice(0, 60)} ${r.width}x${r.height}`)
       if (r.left < 0 || r.right > innerWidth + .5) bad.push(`off screen: ${e.textContent}`)
       if (document.querySelector('.home') && (r.top < 0 || r.bottom > innerHeight)) bad.push(`cut off: ${e.textContent}`)

@@ -35,7 +35,9 @@ body { background:var(--bg2); color:var(--ink); font:16px/1.5 Inter, system-ui, 
 .dot3d.dim, .name.dim { opacity:.5; }
 .dot3d { cursor:pointer; outline:none; } .halo { fill:none; stroke:var(--me); stroke-width:2.2; opacity:.95; }
 .dot3d:focus-visible > circle:last-of-type { stroke:var(--ink); stroke-width:3; } text:focus-visible { outline:3px solid var(--work); outline-offset:2px; }
-.glow { animation:glow 5.5s ease-in-out infinite; } @keyframes glow { 50% { opacity:.55; } }
+/* Only your own glow breathes; the rest stay still so the map can rest between touches. */
+[data-id=me] .glow { animation:glow 5.5s ease-in-out infinite; } @keyframes glow { 50% { opacity:.55; } }
+.map.simple .glow { display:none; }
 .initial { text-anchor:middle; dominant-baseline:central; font-weight:650; pointer-events:none; }
 .name, .circlename { text-anchor:middle; paint-order:stroke; stroke:var(--bg); stroke-width:3.5px; stroke-opacity:.8; stroke-linejoin:round; }
 .name { fill:var(--ink); font-size:12px; font-weight:500; pointer-events:none; } .circlename { fill:var(--soft); font-size:13px; font-weight:600; letter-spacing:-.01em; cursor:pointer; }

@@ -7,9 +7,10 @@ export interface Settings {
   theme: 'auto' | Mode
   colours: Record<Mode, Partial<Record<RelationshipType, string>>> // only the ones the user changed
   lastBackup: string // ISO time, or '' if never
+  simpleMap: boolean // no glow or pulses on the map
 }
 const KEY = 'network-map-settings'
-const defaults: Settings = { apiKey: '', model: 'claude-sonnet-5-5', theme: 'auto', colours: { light: {}, dark: {} }, lastBackup: '' }
+const defaults: Settings = { apiKey: '', model: 'claude-sonnet-5-5', theme: 'auto', colours: { light: {}, dark: {} }, lastBackup: '', simpleMap: false }
 
 export function getSettings(): Settings {
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return defaults }

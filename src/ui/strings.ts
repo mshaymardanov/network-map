@@ -336,7 +336,7 @@ export const t = {
     datesSwapped: 'A project ends before it starts. Check the dates.',
     saved: (n: number) => (n === 1 ? 'Project saved, with 1 person.' : `Project saved, with ${n} people.`),
   },
-  look: { title: 'Look', theme: 'Light or dark', auto: 'Same as device', light: 'Light', dark: 'Dark', colours: 'Relationship colours', coloursNote: 'Light and dark mode each keep their own colours.', reset: 'Original colours' },
+  look: { title: 'Look', simpleMap: 'Simple map: no glow or pulses (lighter for older phones)', theme: 'Light or dark', auto: 'Same as device', light: 'Light', dark: 'Dark', colours: 'Relationship colours', coloursNote: 'Light and dark mode each keep their own colours.', reset: 'Original colours' },
   ai: {
     title: 'AI help',
     key: 'Your Claude API key',

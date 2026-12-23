@@ -89,6 +89,7 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
             <option value="dark">{t.look.dark}</option>
           </select>
         </label>
+        <label class="tick"><input type="checkbox" checked={settings.simpleMap} onChange={(e) => change({ simpleMap: e.currentTarget.checked })} />{t.look.simpleMap}</label>
         <h3>{t.look.colours}</h3>
         {relationshipTypes.map((type) => (
           <label class="row" key={type}>{t.relationship[type]}

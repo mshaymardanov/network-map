@@ -1,5 +1,5 @@
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type Simulation } from 'd3-force'
-import { circlesOf, closenessOf, typesOf, findBridges, isDormant, nameKey, relationshipTypes, type MapData, type Person, type RelationshipType } from '../data'
+import { circlesOf, closenessOf, getSettings, typesOf, findBridges, isDormant, nameKey, relationshipTypes, type MapData, type Person, type RelationshipType } from '../data'
 import { initials, inkOn } from './face'
 import { t } from './strings'
 import { device } from './theme'
@@ -36,6 +36,7 @@ const unfolded = new Set<string>() // circles the user opened; they stay open un
 
 export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selected) => void, first: Selected, covered: Covered, onOpen: (open: number, all: number) => void, onDrop: (person: Person, circle: Circle) => void) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  svg.classList.toggle('simple', getSettings().simpleMap) // no glow or pulses
   const NS = 'http://www.w3.org/2000/svg'
   const make = <K extends keyof SVGElementTagNameMap>(tag: K, cls: string, parent: Element) => {
     const e = document.createElementNS(NS, tag)
@@ -44,6 +45,8 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   }
   const set = (e: Element, values: Record<string, number | string>) => { for (const k in values) e.setAttribute(k, String(values[k])) }
 
+  const wake = () => { if (!frame && !document.hidden) frame = requestAnimationFrame(draw) }
+  const again = () => { labelsAt = -1e9; wake() } // names need placing again
   const pressable = (e: SVGElement, press: () => void) => {
     e.addEventListener('keydown', (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); press() } })
     e.addEventListener('click', (c) => { if (!c.detail) press() }) // screen readers click without a finger or mouse
@@ -59,7 +62,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   let W = 0, H = 0, view = { k: 1, x: 0, y: 0 }, goal = view
   let dots: Dot[] = [], lines: Line[] = [], hulls: { circle: Circle; el: SVGCircleElement; label: SVGTextElement; box: [number, number]; at: [number, number, number] }[] = []
   let hover: Dot | null = null
-  let sim: Simulation<Dot, undefined> | undefined, sel = first, room = covered, held: Dot | null = null, labelsAt = -1e9, frame = 0
+  let sim: Simulation<Dot, undefined> | undefined, sel = first, room = covered, held: Dot | null = null, labelsAt = -1e9, frame = 0, drawn = false, lastAt = 0
 
   // --- what is on the map ---
   const openCircle = () => !sel ? undefined : 'circle' in sel ? sel.circle : nameKey(data.people.find((p) => 'person' in sel! && p.id === sel.person)?.circle ?? '')
@@ -88,8 +91,8 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       const full: Dot = { bridge: false, x: from?.x ?? NaN, y: from?.y ?? NaN, px: from?.px ?? 0, py: from?.py ?? 0, sx: 0, sy: 0, sr: 0, on: true, el, parts, text, label, ...d }
       pressable(el, () => d.me ? flash() : pick(full))
       if (!d.me) for (const [on, off] of [['pointerenter', 'pointerleave'], ['focus', 'blur']] as const) { // a name shows while pointed at
-        el.addEventListener(on, () => { hover = full; labelsAt = -1e9 })
-        el.addEventListener(off, () => { if (hover === full) hover = null; labelsAt = -1e9 })
+        el.addEventListener(on, () => { hover = full; again() })
+        el.addEventListener(off, () => { if (hover === full) hover = null; again() })
       }
       dots.push(full)
       return full
@@ -189,8 +192,8 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       .force('links', forceLink<Dot, { source: Dot; target: Dot }>(lines.filter((l) => !l.source.me).map(({ source, target }) => ({ source, target }))).distance(58).strength((l) => (l.source.group === l.target.group ? .05 : .004)))
       .stop()
     sim.tick(260)
-    aim()
-    if (!frame) {
+    aim(); wake()
+    if (!drawn) {
       view = goal
       if (opened || calm) dots.forEach((d) => { d.px = d.x; d.py = d.y })
     }
@@ -229,19 +232,21 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     dots.forEach((d) => { d.on = !sel || (one ? d === one || near!.has(d) : !!d.me || d.group?.key === key || !!d.person && circlesOf(d.person).includes(key!)); d.el.classList.toggle('faded', !d.on); d.label.classList.toggle('faded', !d.on) })
     lines.forEach((l) => l.el.classList.toggle('faded', !!sel && (one ? l.source !== one && l.target !== one : !(l.source.on && l.target.on))))
     hulls.forEach((h) => { const off = !!sel && h.circle.key !== key; h.el.classList.toggle('faded', off); h.label.classList.toggle('faded', off) })
-    labelsAt = -1e9
+    again()
   }
 
   // --- every frame ---
   function draw(now: number) {
     if (sim && (held || sim.alpha() > .02)) sim.tick()
-    const ease = calm ? 1 : .13, near = (a: number, b: number) => a + (b - a) * ease
+    // Gliding by time, not by frame, so a slow phone settles as quickly as a fast one.
+    const frames = Math.min(60, (now - (lastAt || now - 16.7)) / 16.7); lastAt = now
+    const ease = calm ? 1 : 1 - .87 ** frames, glide = calm ? 1 : 1 - .9 ** frames, near = (a: number, b: number) => a + (b - a) * ease
     if (!pts.size) view = { k: near(view.k, goal.k), x: near(view.x, goal.x), y: near(view.y, goal.y) }
     const k = view.k, grow = Math.min(1.5, Math.sqrt(k))
-    dots.forEach((d, i) => {
-      const drift = calm || d === held || d.me ? 0 : 2.6, step = d === held || calm ? 1 : .1
+    dots.forEach((d) => {
+      const step = d === held ? 1 : glide
       d.px += (d.x - d.px) * step; d.py += (d.y - d.py) * step
-      d.sx = (d.px + drift * Math.sin(now / 1900 + i * 1.7)) * k + view.x; d.sy = (d.py + drift * Math.cos(now / 2300 + i * 2.3)) * k + view.y; d.sr = d.r * grow
+      d.sx = d.px * k + view.x; d.sy = d.py * k + view.y; d.sr = d.r * grow
       set(d.el, { transform: `translate(${d.sx},${d.sy})` })
       set(d.parts.ball, { r: d.sr }); set(d.parts.halo, { r: d.sr + (d.parts.kinds ? 7.5 : 4.5) })
       if (d.parts.kinds) { // a ring split into the colours of their kinds of relationship
@@ -267,9 +272,13 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       h.box = [Math.min(W - half - 8, Math.max(half + 8, cx)), cy - r - 7]
       set(h.label, { x: h.box[0], y: h.box[1] })
     })
-    if (now - labelsAt > 400) { labelsAt = now; placeNames() }
-    opened = true
-    frame = requestAnimationFrame(draw)
+    // Keep drawing only while something moves: a drag, a pinch, the view gliding, people settling.
+    const off = (a: number, b: number, e: number) => Math.abs(a - b) > e
+    const moving = !!held || pts.size > 0 || (!!sim && sim.alpha() > .02) || off(view.k, goal.k, 1e-3) || off(view.x, goal.x, .3) || off(view.y, goal.y, .3) || dots.some((d) => off(d.x, d.px, .2) || off(d.y, d.py, .2))
+    if (now - labelsAt > 400 || !moving) { labelsAt = now; placeNames() }
+    opened = drawn = true
+    frame = moving && !document.hidden ? requestAnimationFrame(draw) : 0
+    if (!frame) lastAt = 0 // the next wake starts fresh, without a jump
   }
   // A name shows only where it does not cover another name or person. Zooming in shows the rest.
   type Box = [number, number, number, number]
@@ -293,9 +302,10 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   const zoom = (f: number, x: number, y: number) => {
     const k = Math.min(4, Math.max(.2, view.k * f)), by = k / view.k
     goal = view = { k, x: x - (x - view.x) * by, y: y - (y - view.y) * by }
+    wake()
   }
   const down = (e: PointerEvent) => {
-    svg.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); goal = view
+    svg.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); goal = view; wake()
     if (pts.size > 1) { release(); start = null; return }
     const [gap, d] = dots.filter((n) => !n.me).map((n) => [Math.hypot(n.sx - e.clientX, n.sy - e.clientY) - n.sr, n] as const).sort((a, b) => a[0] - b[0])[0] ?? [Infinity, null]
     held = gap < 14 ? d : null
@@ -318,6 +328,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   const move = (e: PointerEvent) => {
     const p = pts.get(e.pointerId)
     if (!p) return
+    wake()
     if (pts.size > 1) {
       const o = [...pts].find(([id]) => id !== e.pointerId)![1]
       zoom(Math.hypot(e.clientX - o[0], e.clientY - o[1]) / (Math.hypot(p[0] - o[0], p[1] - o[1]) || 1), (e.clientX + o[0]) / 2, (e.clientY + o[1]) / 2)
@@ -332,7 +343,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     const tapped = e.type === 'pointerup' && start && !start.moved ? start : null, d = held
     // iPhone Safari can end a finger drag as pointercancel: then the circle that was lit up under the finger counts
     const into = start?.moved && d?.person ? (e.type === 'pointerup' ? over(d, e.clientX, e.clientY) : lit) : undefined
-    release(); start = null; labelsAt = -1e9
+    release(); start = null; again()
     if (into) onDrop(d!.person!, into) // dropped inside another circle: move them there
     if (!tapped) return
     if (d) pick(d)
@@ -346,6 +357,8 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   svg.addEventListener('pointerdown', down); svg.addEventListener('pointermove', move); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up)
   svg.addEventListener('wheel', wheel, { passive: false })
   device.addEventListener('change', paint)
+  const shown = () => { if (document.hidden) { cancelAnimationFrame(frame); frame = 0 } else wake() } // nothing runs in a hidden tab
+  document.addEventListener('visibilitychange', shown)
   const resized = new ResizeObserver(() => { if (svg.clientWidth !== W || svg.clientHeight !== H) layout() })
   resized.observe(svg)
 
@@ -353,18 +366,19 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   const startKey = openCircle()
   if (crowded && startKey && real.some((c) => c.key === startKey)) unfolded.add(startKey)
   build(); told()
-  frame = requestAnimationFrame(draw)
   return {
     /** Shows a person or circle. `covered` is the part of the screen behind a card. */
     show(next: Selected, covered: Covered) {
       sel = next; room = covered
       const key = openCircle()
       if (crowded && key && real.some((c) => c.key === key) && !unfolded.has(key)) { unfolded.add(key); build(); told() }
-      else { marks(); aim() }
+      else { marks(); aim(); wake() }
     },
     /** Opens every circle, or closes them all. */
     openAll(on: boolean) { unfolded.clear(); if (on) real.forEach((c) => unfolded.add(c.key)); build(); told() },
     close(key: string) { if (unfolded.delete(key)) { build(); told() } },
-    stop() { clearTimeout(flashing); cancelAnimationFrame(frame); resized.disconnect(); device.removeEventListener('change', paint); sim?.stop() },
+    stop() { clearTimeout(flashing); cancelAnimationFrame(frame); frame = -1 /* never wakes again */; resized.disconnect(); device.removeEventListener('change', paint)
+      // The same svg gets a new map after every change: an old map left listening would drop people with old positions.
+      svg.removeEventListener('pointerdown', down); svg.removeEventListener('pointermove', move); svg.removeEventListener('pointerup', up); svg.removeEventListener('pointercancel', up); svg.removeEventListener('wheel', wheel); document.removeEventListener('visibilitychange', shown); sim?.stop() },
   }
 }
