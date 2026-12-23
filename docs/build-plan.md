@@ -1,6 +1,6 @@
 # Build plan: Network Map, version 1
 
-Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 done, milestone 13 done, milestone 14 done, milestone 15 done (smooth on a real iPhone), milestone 16 done** · 23 Dec 2026
+Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 done, milestone 13 done, milestone 14 done, milestone 15 done (smooth on a real iPhone), milestone 16 done, milestone 17 done** · 23 Dec 2026
 
 ## Decisions from the interview
 
@@ -149,6 +149,12 @@ Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad,
 - Line style shows the kind of tie: close ties stronger, weaker ties thinner, dormant ones dashed or dimmer, and the gold bridge line kept.
 - A short line on the person card says how many people they are connected to; tapping the empty map clears it.
 - *Try it:* tap Lena Berg on the sample map and see her links across circles.
+
+### 17 · Weekly reconnect nudge (chosen from future ideas, 23 Dec 2026)
+- At most once a week the map shows one small card: someone you have not been in touch with for longer than usual, with a concrete reason from what you wrote (what they are working on, their reach, who they could introduce you to).
+- "I got in touch" sets today as last contact; "Not this week" hides it until next week; "Later" hides it until the app is opened again; you can open their card from it.
+- Nobody is suggested twice within 90 days. Worked out on the device; no AI, nothing leaves the phone. Nudges are in the backup.
+- *Try it:* load the sample people and open the map.
 
 ## Project skills to write as we go
 - `add-screen`: new screen + route + strings + test.

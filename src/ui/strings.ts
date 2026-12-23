@@ -369,6 +369,18 @@ export const t = {
       damaged: 'This backup is damaged and cannot be read. Nothing was changed.',
     },
   },
+  nudge: {
+    title: (name: string) => `Get back in touch with ${name}?`,
+    reason: {
+      need: (p: { need?: string }) => `They were working on: ${p.need}`,
+      reach: (p: { reach?: string[] }) => `They know people in ${p.reach!.filter((r) => r.trim()).join(', ')}.`,
+      introduce: (p: { introduce?: string[] }) => `They could introduce you to ${p.introduce!.filter((r) => r.trim()).join(', ')}.`,
+      time: () => 'It has been longer than usual. A short hello is enough.',
+    },
+    done: 'I got in touch',
+    notNow: 'Not this week',
+    open: 'Open their page',
+  },
   reminder: {
     title: 'Time for a backup',
     text: 'Your people are saved only on this device. On iPhone and iPad, Safari can delete them after 7 days without use, unless the app is on your home screen.',

@@ -240,6 +240,7 @@ test.describe('without the service worker', () => {
     await tabTo(/^List the skills/); await page.keyboard.press('Enter')
     await tabTo(/^Skill$/); await page.keyboard.type('baking')
     await tabTo(/^See who/); await page.keyboard.press('Enter')
+    await expect(page.getByText('Ada Test').first()).toBeVisible() // under load the list can come after 25 Tabs
     await tabTo(/Ada Test/); await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Ada Test' })).toBeVisible()
   })

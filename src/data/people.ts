@@ -134,7 +134,7 @@ export async function deletePerson(id: number) {
     await db.taskMatches.filter((m) => m.personId === id).modify({ personId: null })
     await db.asks.where({ personId: id }).delete()
     await db.asks.filter((a) => a.referralPersonId === id).modify({ referralPersonId: null })
-    await db.nudges.filter((n) => n.personIds.includes(id)).delete()
+    await db.nudges.filter((n) => n.personIds.includes(id)).modify((n) => { n.personIds = n.personIds.filter((p) => p !== id); n.actedOn = true }) // kept, so this week still counts as nudged
     await removeUnusedSkills()
   })
 }

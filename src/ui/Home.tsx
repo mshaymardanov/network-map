@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { backupIsDue, circlesOf, findBridges, getSettings, isDormant, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type RelationshipType } from '../data'
+import { backupIsDue, circlesOf, findBridges, getNudge, getSettings, handleNudge, isDormant, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type RelationshipType } from '../data'
 import type { Screen } from './App'
 import { drawMap, groupCircles, type Circle, type Selected } from './drawMap'
 import { Face } from './face'
@@ -9,6 +9,7 @@ import { saveBackup } from './saveBackup'
 import { t } from './strings'
 
 let askLater = false
+let nudgeLater = false // "Later" on the nudge lasts until the app is opened again
 let later = false // "Later" on the backup reminder lasts until the app is opened again
 
 export function Home({ saved, selected, select, go, openPerson, openTask }: { saved: number; selected: Selected; select: (s: Selected) => void; go: (screen: Screen) => void; openPerson: (id: number) => void; openTask: (id: number) => void }) {
@@ -16,6 +17,7 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   const [skills, setSkills] = useState(new Map<number, string[]>())
   const [asked, setAsked] = useState<Awaited<ReturnType<typeof listDueAsks>>>([])
   const [failed, setFailed] = useState(false)
+  const [nudge, setNudge] = useState<Awaited<ReturnType<typeof getNudge>>>(null)
   const [open, setOpen] = useState<'menu' | 'legend' | null>(null)
   const [, redraw] = useState(0)
   const [moved, setMoved] = useState<{ text: string; undo: () => void } | null>(null)
@@ -28,7 +30,7 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
     const [m, people] = await Promise.all([loadMap(), listPeople()])
     setData(m); setSkills(new Map(people.map((p) => [p.id, p.skills])))
   }
-  useEffect(() => { load().catch(() => setFailed(true)); listDueAsks().then(setAsked, () => {}) }, [])
+  useEffect(() => { load().catch(() => setFailed(true)); listDueAsks().then(setAsked, () => {}); getNudge().then(setNudge, () => {}) }, [])
 
   const circles = useMemo(() => groupCircles(data?.people ?? []), [data])
   const bridges = useMemo(() => findBridges(data ?? { people: [], links: [] }), [data])
@@ -75,7 +77,9 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   const backup = async () => { try { if (await saveBackup()) { later = true; redraw((n) => n + 1) } } catch { alert(t.data.failed) } }
   const remind = !open && !chosen && !moved && !later && backupIsDue(getSettings().lastBackup, saved)
   const checkBack = !open && !chosen && !moved && !remind && !askLater ? asked[0] : undefined
-  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, circle?.key, open, remind, checkBack, !!moved])
+  const reconnect = !open && !chosen && !moved && !remind && !checkBack && !nudgeLater ? nudge : null
+  const handled = async (gotInTouch: boolean) => { if (await change(() => handleNudge(reconnect!.nudge.id, gotInTouch))) setNudge(null) }
+  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, circle?.key, open, remind, checkBack, !!moved, !!reconnect])
 
   const card = (title: string, content: ComponentChildren, face?: ComponentChildren) => (
     <section class="sheet" ref={sheet} aria-label={title}>
@@ -178,7 +182,20 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
           </div>
         </section>
       )}
-      {!open && !chosen && !remind && !checkBack && (
+      {reconnect && (
+        <section class="sheet" aria-label={t.nudge.title(reconnect.person.name)} ref={sheet}>
+          <div class="head"><Face name={reconnect.person.name} type={reconnect.person.relationshipType} photo={reconnect.person.photo} /><h2>{t.nudge.title(reconnect.person.name)}</h2></div>
+          <p class="soft">{t.person.last(reconnect.person.lastContact)}</p>
+          <p>{t.nudge.reason[reconnect.reason](reconnect.person)}</p>
+          <div class="buttons">
+            <button type="button" class="pill main" onClick={() => handled(true)}>{t.nudge.done}</button>
+            <button type="button" class="pill" onClick={() => handled(false)}>{t.nudge.notNow}</button>
+            <button type="button" class="pill" onClick={() => openPerson(reconnect.person.id)}>{t.nudge.open}</button>
+            <button type="button" class="soft" onClick={() => { nudgeLater = true; redraw((n) => n + 1) }}>{t.reminder.later}</button>
+          </div>
+        </section>
+      )}
+      {!open && !chosen && !remind && !checkBack && !reconnect && (
         <div class="actions">
           <button type="button" class="pill main" onClick={() => go('add')}>{t.actions.addProject}</button>
           <button type="button" class="pill" onClick={() => go('newTask')}>{t.actions.getHelp}</button>
