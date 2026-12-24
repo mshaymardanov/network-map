@@ -2,7 +2,7 @@
 export * from './types'
 export { localDay } from './day'
 export { db, readAll, replaceAll, fillIfEmpty, emptyData, countData } from './db'
-export { createBackup, parseBackup, isPhoto, MAX_PHOTO, BackupError, type BackupProblem } from './backup'
+export { createBackup, parseBackup, isLocked, unlockBackup, isPhoto, MAX_PHOTO, BackupError, type BackupProblem } from './backup'
 export { getSettings, saveSettings, backupIsDue, type Settings, type Mode } from './settings'
 export { getGuide, saveGuide, terms, type Term, type GuideState } from './guide'
 export { sampleData } from './sample'

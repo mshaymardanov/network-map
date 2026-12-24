@@ -1,6 +1,6 @@
 # Build plan: Network Map, version 1
 
-Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 done, milestone 13 done, milestone 14 done, milestone 15 done (smooth on a real iPhone), milestone 16 done, milestone 17 done, milestone 18 done** · 24 Dec 2026
+Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 done, milestone 13 done, milestone 14 done, milestone 15 done (smooth on a real iPhone), milestone 16 done, milestone 17 done, milestone 18 done, milestone 19 done** · 24 Dec 2026
 
 ## Decisions from the interview
 
@@ -162,6 +162,12 @@ Each milestone ends with: what works, how to try it on MacBook, iPhone and iPad,
 - "I introduced them" marks them as knowing each other on the map; "Not this week" and "Later" as before. No pair twice within 90 days.
 - Worked out on the device; no AI, nothing leaves the phone.
 - *Try it:* load the sample people; a week after first use, Lena Berg and Sana Pohl are suggested.
+
+### 19 · Password-protected backup (chosen from future ideas, 24 Dec 2026)
+- In Settings, an optional password (at least 8 characters, typed twice) locks the backup file. Without the password nobody can read it; the app cannot open it either, so a forgotten password cannot be recovered.
+- Restoring a locked file asks for its password; a wrong password changes nothing. Files without a password work as before.
+- Locked with AES-GCM in the browser; the key comes from the password (PBKDF2, 600,000 rounds). The password is never saved. Nothing leaves the device.
+- *Try it:* Settings → type a password twice → Save a backup → Delete all → Restore a backup → type the password.
 
 ## Project skills to write as we go
 - `add-screen`: new screen + route + strings + test.

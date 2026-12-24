@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'preact/hooks'
-import { BackupError, saveGuide, emptyData, fillIfEmpty, getSettings, localDay, parseBackup, relationshipTypes, replaceAll, sampleData, saveSettings, type RelationshipType, type Settings as SettingsData } from '../data'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { BackupError, saveGuide, emptyData, fillIfEmpty, getSettings, isLocked, localDay, parseBackup, unlockBackup, relationshipTypes, replaceAll, sampleData, saveSettings, type RelationshipType, type Settings as SettingsData } from '../data'
 import type { Counts } from './App'
 import { saveBackup } from './saveBackup'
 import { t } from './strings'
@@ -11,6 +11,13 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
   const [mode, setMode] = useState(applyTheme)
 
   const [notSaved, setNotSaved] = useState(false)
+  const [password, setPassword] = useState('')
+  const [again, setAgain] = useState('')
+  const [locked, setLocked] = useState('') // the text of a locked backup waiting for its password
+  const [unlock, setUnlock] = useState('')
+  const [busy, setBusy] = useState(false)
+  const unlocking = useRef(false) // a ref too, so two taps before the next render can't both start
+  const canLock = !!globalThis.crypto?.subtle // missing on plain http, such as the phone preview over Wi-Fi
   useEffect(() => {
     const update = () => setMode(applyTheme())
     device.addEventListener('change', update)
@@ -35,13 +42,36 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
       setMessage(e instanceof BackupError ? t.data.problems[e.problem] : t.data.failed)
     }
   }
-  const backup = () => run(async () => (await saveBackup()) ? t.data.saved : undefined)
-  const restore = (file: File) => run(async () => {
-    const data = parseBackup(await file.text())
+  const backup = () => run(async () => {
+    if (password && password.length < 8) return t.data.tooShort
+    if (password !== again && password) return t.data.notSame
+    if (!(await saveBackup(password))) return
+    const done = password ? t.data.savedLocked : t.data.saved
+    setPassword(''); setAgain('')
+    return done
+  })
+  const restoreText = async (text: string) => {
+    const data = parseBackup(text)
     if (!confirm(t.data.confirmRestore(data.people.length, data.projects.length))) return
     await replaceAll(data)
     return t.data.restored
+  }
+  const restore = (file: File) => run(async () => {
+    const text = await file.text()
+    if (isLocked(text) && !canLock) return t.data.needsHttps
+    if (isLocked(text)) { setLocked(text); setUnlock(''); return }
+    setLocked('')
+    return restoreText(text)
   })
+  const open = () => {
+    if (unlocking.current) return
+    unlocking.current = true; setBusy(true)
+    return run(async () => {
+      const done = await restoreText(await unlockBackup(locked, unlock))
+      setLocked(''); setUnlock('')
+      return done
+    }).finally(() => { unlocking.current = false; setBusy(false) })
+  }
   const clear = () => run(async () => {
     if (!confirm(t.data.confirmClear)) return
     await replaceAll(emptyData())
@@ -58,6 +88,15 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
         <h2>{t.data.title}</h2>
         <p>{t.data.counts(counts.people, counts.projects, counts.skills)}</p>
         <p class="soft">{settings.lastBackup ? t.data.lastBackup(t.date(localDay(new Date(settings.lastBackup)))) : t.data.never}</p>
+        {canLock && !empty && <>
+          <label class="field">{t.data.password}
+            <input type="password" autocomplete="new-password" value={password} onInput={(e) => setPassword(e.currentTarget.value)} />
+          </label>
+          {password && <label class="field">{t.data.passwordAgain}
+            <input type="password" autocomplete="new-password" value={again} onInput={(e) => setAgain(e.currentTarget.value)} />
+          </label>}
+          <p class="soft">{t.data.passwordNote}</p>
+        </>}
         <div class="buttons">
           <button type="button" class="pill main" disabled={empty} onClick={backup}>{t.data.backup}</button>
           <label class="pill file">{t.data.restore}
@@ -71,6 +110,16 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
             ? <button type="button" class="pill" onClick={sample}>{t.data.sample}</button>
             : <button type="button" class="pill danger" onClick={clear}>{t.data.clear}</button>}
         </div>
+        {locked && <form onSubmit={(e) => { e.preventDefault(); open() }}>
+          <p>{t.data.lockedFile}</p>
+          <label class="field">{t.data.unlockPassword}
+            <input type="password" autocomplete="current-password" value={unlock} onInput={(e) => setUnlock(e.currentTarget.value)} />
+          </label>
+          <div class="buttons">
+            <button type="submit" class="pill main" disabled={!unlock || busy}>{t.data.open}</button>
+            <button type="button" class="pill" disabled={busy} onClick={() => { setLocked(''); setUnlock('') }}>{t.cancel}</button>
+          </div>
+        </form>}
         <p role="status" class="message">{message}</p>
         <p class="soft">{t.data.fileNote}</p>
       </section>

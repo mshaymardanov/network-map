@@ -45,7 +45,7 @@ test('no nudge in the first week; then one card with a reason; Later, Not this w
   await expect(card(page)).toHaveCount(0) // one a week
   await button(page, 'Menu').click(); await button(page, 'People').click()
   await page.getByRole('link', { name: new RegExp(name) }).or(page.getByRole('button', { name: new RegExp(name) })).first().click()
-  await expect(page.getByText(/Last in touch/)).toContainText(new Date(Date.now()).getFullYear().toString())
+  await expect(page.getByText(/Last in touch/)).toContainText(String(await page.evaluate(() => new Date().getFullYear()))) // the page clock, which may be in next year
 
   await page.clock.setFixedTime(Date.now() + 16 * DAY) // the next week: an introduction, taking turns
   await page.goto(''); await button(page, 'Later').click()

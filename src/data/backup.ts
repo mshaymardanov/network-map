@@ -49,14 +49,50 @@ const links: [keyof AllData, string, keyof AllData][] = [
 ]
 
 // Only the database is read here. Settings and the API key live elsewhere and never reach this file.
-export async function createBackup(now = new Date()): Promise<File> {
-  const text = JSON.stringify({ app: 'network-map', version: VERSION, exportedAt: now.toISOString(), data: await readAll() })
-  return new File([text], `network-map-backup-${now.toISOString().slice(0, 10)}.json`, { type: 'application/json' })
+// With a password the file is locked with AES-GCM; the key comes from the password (PBKDF2). The password is never stored.
+export async function createBackup(now = new Date(), password = ''): Promise<File> {
+  let text = JSON.stringify({ app: 'network-map', version: VERSION, exportedAt: now.toISOString(), data: await readAll() })
+  if (password) text = await lock(text, password)
+  return new File([text], `network-map-backup-${now.toISOString().slice(0, 10)}${password ? '-locked' : ''}.json`, { type: 'application/json' })
 }
 
-export type BackupProblem = 'not-a-backup' | 'newer-version' | 'damaged'
+export type BackupProblem = 'not-a-backup' | 'newer-version' | 'damaged' | 'wrong-password'
 export class BackupError extends Error {
   constructor(public problem: BackupProblem, detail = '') { super(`${problem} ${detail}`.trim()) }
+}
+
+const ITERATIONS = 600_000
+const toBase64 = (bytes: Uint8Array) => {
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(s)
+}
+const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+async function keyFor(password: string, salt: Uint8Array<ArrayBuffer>) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey'])
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITERATIONS, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+}
+async function lock(text: string, password: string) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12))
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyFor(password, salt), new TextEncoder().encode(text))
+  return JSON.stringify({ app: 'network-map', locked: 1, salt: toBase64(salt), iv: toBase64(iv), data: toBase64(new Uint8Array(data)) })
+}
+
+export function isLocked(text: string): boolean {
+  try { const file = JSON.parse(text); return isObject(file) && file.app === 'network-map' && file.locked === 1 } catch { return false }
+}
+
+/** Gives back the readable backup text, ready for parseBackup. */
+export async function unlockBackup(text: string, password: string): Promise<string> {
+  let salt, iv, data
+  try {
+    const file = JSON.parse(text)
+    ;[salt, iv, data] = [file.salt, file.iv, file.data].map(fromBase64)
+  } catch { throw new BackupError('damaged') }
+  if (salt.length !== 16 || iv.length !== 12) throw new BackupError('damaged')
+  // A wrong password and a changed file look the same to AES-GCM.
+  try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await keyFor(password, salt), data)) }
+  catch { throw new BackupError('wrong-password') }
 }
 
 /** Checks the whole file before anything is replaced. Fields the app doesn't know are dropped. */

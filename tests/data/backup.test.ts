@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, expect, test } from 'vitest'
-import { backupIsDue, createBackup, db, emptyData, fillIfEmpty, parseBackup, readAll, replaceAll, sampleData } from '../../src/data'
+import { backupIsDue, createBackup, db, emptyData, fillIfEmpty, isLocked, parseBackup, readAll, replaceAll, sampleData, unlockBackup } from '../../src/data'
 
 beforeEach(() => replaceAll(emptyData()))
 
@@ -66,4 +66,34 @@ test('backup reminder', () => {
   expect(backupIsDue('', 1, now)).toBe(true)
   expect(backupIsDue('2026-12-18', 1, now)).toBe(false)
   expect(backupIsDue('2026-12-10', 1, now)).toBe(true)
+})
+
+test('a locked backup opens only with its password and hides everything', async () => {
+  await replaceAll(sampleData())
+  const plain = await (await createBackup()).text()
+  const file = await createBackup(new Date('2026-12-24T10:00:00Z'), 'correct horse')
+  const text = await file.text()
+  expect(file.name).toBe('network-map-backup-2026-12-24-locked.json')
+  expect(isLocked(text)).toBe(true)
+  expect(isLocked(plain)).toBe(false)
+  expect(isLocked('nope')).toBe(false)
+  expect(text).not.toContain('Lena')
+  expect(text).not.toContain('people')
+  expect(() => parseBackup(text)).toThrow('not-a-backup')
+  await expect(unlockBackup(text, 'wrong horse')).rejects.toThrow('wrong-password')
+  const opened = JSON.parse(await unlockBackup(text, 'correct horse'))
+  expect(opened.data).toEqual(JSON.parse(plain).data)
+  // Two locks of the same data differ (fresh salt and iv).
+  expect(await (await createBackup(new Date(), 'correct horse')).text()).not.toBe(text)
+})
+
+test('a changed or broken locked file is refused', async () => {
+  const text = await (await createBackup(new Date(), 'secret12')).text()
+  const file = JSON.parse(text)
+  const flipped = (file.data[5] === 'A' ? 'B' : 'A')
+  const changed = JSON.stringify({ ...file, data: file.data.slice(0, 5) + flipped + file.data.slice(6) })
+  await expect(unlockBackup(changed, 'secret12')).rejects.toThrow('wrong-password')
+  await expect(unlockBackup(JSON.stringify({ ...file, iv: 'AAAA' }), 'secret12')).rejects.toThrow('damaged')
+  await expect(unlockBackup(JSON.stringify({ ...file, salt: 5 }), 'secret12')).rejects.toThrow('damaged')
+  await expect(unlockBackup('not json', 'secret12')).rejects.toThrow('damaged')
 })

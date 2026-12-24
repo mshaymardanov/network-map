@@ -16,7 +16,6 @@ The data model keeps room for these; no UI in version 1.
 - Gradual timeline prompts ("Shall we go back to 2024?").
 - Showing kinds of help (House) and career resources (Hirschi) on the profile (already stored).
 - ESCO skill taxonomy mapping (field `taxonomy reference` already exists).
-- Password-protected backup file.
 - Finnish interface (text already in one file).
 - Small server between the app and Claude, so people without their own key can use it.
 
@@ -24,4 +23,5 @@ The data model keeps room for these; no UI in version 1.
 - Profile photos, several circles open at once, and dragging people between circles: moved to the build plan as milestones 9 to 11.
 - Weekly reconnect nudges: moved to the build plan as milestone 17.
 - Introduction suggestions: moved to the build plan as milestone 18.
+- Password-protected backup file: moved to the build plan as milestone 19.
 - World map: not now. When it is built it must use the Constellation style of the map (see `design-notes.md`); what it shows is still to be described.

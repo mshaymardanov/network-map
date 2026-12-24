@@ -25,6 +25,7 @@ playwright-report/
 # product spec and brief stay on the owner's Mac only
 docs/network-app-spec.md
 docs/network-app-claude-code-brief.md
+network-map-next-steps.md
 docs/strategy-private.md
 # mood reference images, kept on this Mac only
 docs/design-references/
