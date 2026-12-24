@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { BackupError, saveGuide, emptyData, fillIfEmpty, getSettings, isLocked, localDay, parseBackup, unlockBackup, relationshipTypes, replaceAll, sampleData, saveSettings, type RelationshipType, type Settings as SettingsData } from '../data'
 import type { Counts } from './App'
+import { clearDraft } from './chatDraft'
 import { saveBackup } from './saveBackup'
 import { t } from './strings'
 import { applyTheme, device } from './theme'
@@ -11,6 +12,7 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
   const [mode, setMode] = useState(applyTheme)
 
   const [notSaved, setNotSaved] = useState(false)
+  const [advanced] = useState(() => !!getSettings().apiKey) // open at first when a key is set; then the person decides
   const [password, setPassword] = useState('')
   const [again, setAgain] = useState('')
   const [locked, setLocked] = useState('') // the text of a locked backup waiting for its password
@@ -75,6 +77,7 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
   const clear = () => run(async () => {
     if (!confirm(t.data.confirmClear)) return
     await replaceAll(emptyData())
+    clearDraft() // unfinished text from the AI steps goes too
     saveSettings({ lastBackup: '' }) // so the reminder starts fresh
     return t.data.cleared
   })
@@ -154,6 +157,8 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
 
       <section class="leaf">
         <h2>{t.ai.title}</h2>
+        <p>{t.ai.chatFirst}</p>
+        <details class="more" open={advanced}><summary>{t.ai.advanced}</summary>
         <label class="field">{t.ai.key}
           <input type="password" autocomplete="off" spellcheck={false} value={settings.apiKey} onInput={(e) => change({ apiKey: e.currentTarget.value.trim() })} />
         </label>
@@ -164,6 +169,7 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
             <option value="claude-opus-5-5">{t.ai.opus}</option>
           </select>
         </label>
+        </details>
       </section>
     </>
   )

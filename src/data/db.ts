@@ -17,6 +17,7 @@ db.version(1).stores({
   offers: '++id',
   nudges: '++id',
 })
+db.version(2).stores({ skillPairs: '++id' })
 
 export const tableNames = db.tables.map((t) => t.name) as (keyof AllData)[]
 
@@ -31,7 +32,8 @@ export async function readAll(): Promise<AllData> {
     Object.fromEntries(await Promise.all(tableNames.map(async (n) => [n, await db.table(n).toArray()]))) as AllData)
 }
 
-const isEmpty = async () => (await Promise.all(db.tables.map((t) => t.count()))).every((n) => n === 0)
+// Skill answers alone are not data: they are kept by name for when people come back.
+const isEmpty = async () => (await Promise.all(db.tables.filter((t) => t.name !== 'skillPairs').map((t) => t.count()))).every((n) => n === 0)
 
 /** Fills an empty app. Returns false and changes nothing if any data exists, even if another tab just added it. */
 export async function fillIfEmpty(data: AllData) {

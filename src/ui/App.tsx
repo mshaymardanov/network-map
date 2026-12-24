@@ -10,6 +10,7 @@ import { PersonForm } from './PersonForm'
 import { Profile } from './Profile'
 import { Settings } from './Settings'
 import { t } from './strings'
+import { draftScreen, loadDraft } from './chatDraft'
 import { TaskPage } from './TaskPage'
 import { ProjectPage, Together } from './Together'
 import { Tasks } from './Tasks'
@@ -18,12 +19,13 @@ export type Screen = keyof typeof t.screens
 export type Counts = Awaited<ReturnType<typeof countData>>
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>('map')
+  // After a reload with unfinished work (often an iPhone, back from an AI chat), reopen that screen.
+  const [screen, setScreen] = useState<Screen>(() => draftScreen() ?? 'map')
   const [selected, setSelected] = useState<Selected>(null)
   const [person, setPerson] = useState<{ id: number; from: 'map' | 'people' | 'task' }>({ id: 0, from: 'map' })
-  const [task, setTask] = useState(0)
+  const [task, setTask] = useState(() => Number(loadDraft('ask').taskId) || 0) // so Back from a reopened ask finds its task
   const [project, setProject] = useState(0)
-  const [ask, setAsk] = useState<AskFor>({ taskId: 0, skillId: 0, personId: 0 })
+  const [ask, setAsk] = useState<AskFor>(() => { const d = loadDraft('ask'); return { taskId: Number(d.taskId) || 0, skillId: Number(d.skillId) || 0, personId: Number(d.personId) || 0 } })
   const [helpFrom, setHelpFrom] = useState<'map' | 'tasks'>('map')
   const [skill, setSkill] = useState('') // set when a person is added from a task that needs this skill
   const [counts, setCounts] = useState<Counts>({ people: 0, projects: 0, skills: 0, empty: true })

@@ -22,7 +22,7 @@ async function claude(page: Page, answer: (n: number, route: Route) => unknown) 
 }
 const add = (page: Page) => page.getByRole('button', { name: 'Add a project' }).click()
 const read = async (page: Page, text = 'Ana Test sorted the budget') => {
-  await page.getByRole('textbox').fill(text)
+  await page.getByLabel(/Tell it like you would tell a friend/).fill(text)
   await page.getByRole('button', { name: 'Read this project' }).click()
 }
 const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true })
@@ -42,7 +42,7 @@ test.describe('without the service worker', () => {
     await read(page)
     await expect.poll(() => !!held).toBe(true)
     await page.getByRole('button', { name: 'Stop' }).click()
-    await expect(page.getByRole('textbox')).toHaveValue('Ana Test sorted the budget')
+    await expect(page.getByLabel(/Tell it like you would tell a friend/)).toHaveValue('Ana Test sorted the budget')
     await expect(page.getByRole('alert')).toHaveText('')
     await reply(held!, { projects: [project('First', [])] })
     await page.waitForTimeout(300)
@@ -195,8 +195,8 @@ test('server stopped after first load: a PDF still opens, and the Claude button 
   await page.goto(url)
   await add(page)
   await page.getByLabel('Open a PDF').setInputFiles(pdf)
-  await expect(page.getByRole('textbox')).toHaveValue('Ana Test sorted the budget')
+  await expect(page.getByLabel(/Tell it like you would tell a friend/)).toHaveValue('Ana Test sorted the budget')
   await page.getByRole('button', { name: 'Read this project' }).click()
   await expect(page.getByText('Claude could not be reached')).toBeVisible({ timeout: 15_000 })
-  await expect(page.getByRole('textbox')).toHaveValue('Ana Test sorted the budget')
+  await expect(page.getByLabel(/Tell it like you would tell a friend/)).toHaveValue('Ana Test sorted the budget')
 })

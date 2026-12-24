@@ -124,7 +124,7 @@ export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDi
           </div>
           <p class="soft">{t.person.notice}</p>
         </> : <><p>{t.person.question}</p><p class="soft">{t.person.noKey}</p></>}
-        {skills.map((s, i) => <SkillRow key={i} skill={s} change={(part) => changeSkills(replace(skills, i, part))} editExample />)}
+        {skills.map((s, i) => <SkillRow key={i} skill={s} known={[...new Set(people.flatMap((k) => k.skills))]} change={(part) => changeSkills(replace(skills, i, part))} editExample />)}
         <button type="button" class="quiet" disabled={busy === 'ai'} onClick={() => changeSkills([...skills, newSkill()])}>{t.add.addSkill}</button>
 
         <h3>{t.person.contactTitle}</h3>

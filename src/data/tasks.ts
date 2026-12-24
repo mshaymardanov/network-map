@@ -37,7 +37,7 @@ export async function saveTask({ description, kind, needs }: { description: stri
 
 /** A task with, for each needed skill, who can help. Worked out fresh each time, so new people show up by themselves. */
 export async function getTask(id: number, now = new Date()) {
-  return db.transaction('r', [db.tasks, db.people, db.skills, db.personSkills, db.projects, db.projectMembers, db.connections, db.asks], async () => {
+  return db.transaction('r', [db.tasks, db.people, db.skills, db.personSkills, db.projects, db.projectMembers, db.connections, db.asks, db.skillPairs], async () => {
     const task = await db.tasks.get(id)
     if (!task) return undefined
     const [map, skills, personSkills, projects, members] = await Promise.all([loadMap(), db.skills.toArray(), db.personSkills.toArray(), db.projects.toArray(), db.projectMembers.toArray()])
@@ -45,11 +45,20 @@ export async function getTask(id: number, now = new Date()) {
     const knows = new Map<number, number[]>()
     for (const [a, b] of map.links) { knows.set(a, [...(knows.get(a) ?? []), b]); knows.set(b, [...(knows.get(b) ?? []), a]) }
     const bridges = findBridges(map)
+    const answers = new Map((await db.skillPairs.toArray()).map((p) => [`${p.a}\n${p.b}`, p.same]))
+    const answer = (a: string, b: string) => answers.get(pairKey(a, b).join('\n'))
+    const held = new Set(personSkills.map((s) => s.skillId))
 
     const needs = task.skillIds.map((skillId) => {
+      const name = label.get(skillId) ?? ''
+      const others = skills.filter((s) => s.id !== skillId && held.has(s.id) && key(s.label) !== key(name))
+      // Counted as the same: what Claude suggested or you said yes to, unless you said no. Close wording waits for your answer.
+      const similar = new Set(task.similar.filter(([need]) => need === skillId).map(([, other]) => other))
+      const same = others.filter((s) => answer(name, s.label) ?? similar.has(s.id)).map((s) => s.id)
+      const closeIds = others.filter((s) => answer(name, s.label) === undefined && !similar.has(s.id) && closeWording(name, s.label)).map((s) => s.id)
       const found = new Map<number, Match>()
       // The skill itself first, so nobody is listed under a similar skill when they have the real one.
-      for (const wanted of [skillId, ...task.similar.filter(([need]) => need === skillId).map(([, other]) => other)]) for (const s of personSkills) {
+      for (const wanted of [skillId, ...same]) for (const s of personSkills) {
         const p = person.get(s.personId)
         if (s.skillId !== wanted || !p) continue
         const was = found.get(p.id)
@@ -59,15 +68,17 @@ export async function getTask(id: number, now = new Date()) {
         found.set(p.id, { person: p, skillId: wanted, level: s.level, example: s.example, via: wanted === skillId ? null : label.get(wanted)!, project: last?.name ?? null, introducer: friends.sort((a, b) => b.lastContact.localeCompare(a.lastContact))[0] ?? null })
       }
       const all = rankMatches(task.kind, [...found.values()])
+      const close = closeIds.map((id) => ({ skillId: id, label: label.get(id)!, people: personSkills.filter((s) => s.skillId === id && person.has(s.personId) && !found.has(s.personId)).map((s) => person.get(s.personId)!) })).filter((c) => c.people.length)
+      const none = !all.length && !close.length
       return {
-        skillId, label: label.get(skillId) ?? '',
+        skillId, label: name, close, chosen: same.map((id) => label.get(id)!),
         matches: all.filter((m) => !isDormant(m.person, now)),
         dormant: all.filter((m) => isDormant(m.person, now)),
         // Nobody has it: the people who know the most others, those who link circles first, may know someone.
-        mayKnow: all.length ? [] : map.people.filter((p) => !isDormant(p, now) && knows.has(p.id))
+        mayKnow: !none ? [] : map.people.filter((p) => !isDormant(p, now) && knows.has(p.id))
           .sort((a, b) => (bridges.get(b.id)?.length ?? 0) - (bridges.get(a.id)?.length ?? 0) || knows.get(b.id)!.length - knows.get(a.id)!.length || a.name.localeCompare(b.name)).slice(0, 3),
         // Nobody has it: people whose reach (connections, introductions) covers the field.
-        byReach: all.length ? [] : map.people.filter((p) => !isDormant(p, now) && reaches(p, label.get(skillId) ?? '')).slice(0, 5),
+        byReach: !none ? [] : map.people.filter((p) => !isDormant(p, now) && reaches(p, label.get(skillId) ?? '')).slice(0, 5),
       }
     })
     const asks = await db.asks.where({ taskId: id }).toArray()
@@ -76,9 +87,30 @@ export async function getTask(id: number, now = new Date()) {
 }
 export type TaskDetails = NonNullable<Awaited<ReturnType<typeof getTask>>>
 
-/** Whether someone's reach or introductions name the field of a skill: a shared word, compared by its first 5 letters. */
 /** Words longer than three letters, cut to five, so "venue" finds "venues". */
 export const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3).map((w) => w.slice(0, 5))
+// Words that say how, not what: "Writing songs" and "Writing grant applications" are not alike.
+const general = new Set(['writing', 'planning', 'running', 'making', 'managing', 'doing', 'working', 'using', 'creating', 'building', 'leading', 'organising', 'organizing', 'handling', 'helping', 'giving', 'with', 'from', 'other', 'about', 'skills', 'good',
+  'write', 'writes', 'plan', 'plans', 'make', 'makes', 'manage', 'lead', 'leads', 'work', 'works', 'uses', 'create', 'build', 'builds', 'help', 'helps', 'does', 'give', 'gives', 'handle', 'organise', 'organize'].map((w) => w.slice(0, 5)))
+const meaningful = (label: string) => new Set(words(label).filter((w) => !general.has(w)))
+/** Two skill names that share most of their meaningful words, such as "Grant writing" and "Writing grant applications". */
+export function closeWording(a: string, b: string) {
+  const x = meaningful(a), y = meaningful(b)
+  const shared = [...x].filter((w) => y.has(w)).length
+  return shared > 0 && shared * 2 >= Math.min(x.size, y.size)
+}
+const pairKey = (a: string, b: string) => [key(a), key(b)].sort() as [string, string]
+/** Remembers whether two skills count as the same when looking for help. */
+export async function setSkillPair(a: string, b: string, same: boolean) {
+  const [x, y] = pairKey(a, b)
+  if (x === y) return
+  await db.transaction('rw', db.skillPairs, async () => {
+    await db.skillPairs.filter((p) => p.a === x && p.b === y).delete()
+    await db.skillPairs.add({ a: x, b: y, same })
+  })
+}
+
+/** Whether someone's reach or introductions name the field of a skill: a shared word, compared by its first 5 letters. */
 export function reaches(p: Pick<Person, 'reach' | 'introduce'>, skill: string) {
   const wanted = new Set(words(skill))
   return [...p.reach ?? [], ...p.introduce ?? []].some((tag) => words(tag).some((w) => wanted.has(w)))

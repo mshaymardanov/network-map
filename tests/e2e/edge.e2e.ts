@@ -155,6 +155,7 @@ test('dropdowns are at least 44 px high', async ({ page }) => {
 test('every control has a name', async ({ page }) => {
   await page.goto('')
   await openSettings(page)
+  await page.getByText('Advanced: use a Claude API key').click()
   for (const role of ['button', 'combobox', 'textbox'] as const)
     for (const el of await page.getByRole(role).all()) await expect(el).toHaveAccessibleName(/\S/)
   for (const name of ['Work', 'Family', 'Friends', 'Community', 'Other', 'Your Claude API key', 'Restore a backup'])
@@ -172,5 +173,7 @@ test('keyboard only: open settings and reach every control', async ({ page }, in
   await tabTo('Settings')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
-  for (const name of ['Restore a backup', 'Load sample people', 'Light or dark', 'Work', 'Original colours', 'Your Claude API key', 'Claude model']) await tabTo(name)
+  for (const name of ['Restore a backup', 'Load sample people', 'Light or dark', 'Work', 'Original colours', 'Advanced']) await tabTo(name)
+  await page.keyboard.press('Enter') // opens Advanced
+  for (const name of ['Your Claude API key', 'Claude model']) await tabTo(name)
 })
