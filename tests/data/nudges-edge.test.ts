@@ -15,10 +15,10 @@ afterEach(() => vi.restoreAllMocks())
 test('the nudged person is deleted mid-week: no other nudge until the week is over', async () => {
   await db.people.bulkAdd([person(1, '2025-01-01'), person(2, '2025-02-01')])
   const first = (await getNudge(at('2026-06-15T12:00')))!
-  expect(first.person.id).toBe(1)
+  expect(first.people[0].id).toBe(1)
   await deletePerson(1)
   expect(await getNudge(at('2026-06-16T12:00'))).toBeNull() // one a week, even if the person is gone
-  expect((await getNudge(at('2026-06-22T12:00')))?.person.id).toBe(2)
+  expect((await getNudge(at('2026-06-22T12:00')))?.people[0].id).toBe(2)
 })
 
 test('handling a nudge whose person was deleted does not throw', async () => {
@@ -38,7 +38,7 @@ const backup = (change: (d: AllData) => void) => {
 test('a restored backup keeps an unhandled nudge from this week; one pointing at a missing person is refused', async () => {
   await replaceAll(parseBackup(backup((d) => d.nudges.push({ id: 7, type: 'reconnect', personIds: [2], reason: 'time', dateShown: '2026-06-14', actedOn: false }))))
   const n = (await getNudge(at('2026-06-16T12:00')))!
-  expect([n.nudge.id, n.person.id]).toEqual([7, 2])
+  expect([n.nudge.id, n.people[0].id]).toEqual([7, 2])
   expect(() => parseBackup(backup((d) => d.nudges.push({ id: 7, type: 'reconnect', personIds: [99], reason: 'time', dateShown: '2026-06-14', actedOn: false })))).toThrow('damaged')
 })
 
@@ -76,7 +76,7 @@ test('the week turns at local midnight across the clock change', async () => {
   const first = (await getNudge(at('2026-03-23T00:01')))!
   await handleNudge(first.nudge.id, false)
   expect(await getNudge(at('2026-03-29T23:59'))).toBeNull() // day 6
-  expect((await getNudge(at('2026-03-30T00:00')))?.person.id).toBe(2) // day 7
+  expect((await getNudge(at('2026-03-30T00:00')))?.people[0].id).toBe(2) // day 7
 })
 
 test('"I got in touch" while saving fails: nothing half-saved, the nudge stays', async () => {

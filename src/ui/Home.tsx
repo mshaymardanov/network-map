@@ -182,19 +182,21 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
           </div>
         </section>
       )}
-      {reconnect && (
-        <section class="sheet" aria-label={t.nudge.title(reconnect.person.name)} ref={sheet}>
-          <div class="head"><Face name={reconnect.person.name} type={reconnect.person.relationshipType} photo={reconnect.person.photo} /><h2>{t.nudge.title(reconnect.person.name)}</h2></div>
-          <p class="soft">{t.person.last(reconnect.person.lastContact)}</p>
-          <p>{t.nudge.reason[reconnect.reason](reconnect.person)}</p>
+      {reconnect && (() => {
+        const [a, b] = reconnect.people, intro = reconnect.nudge.type === 'introduce', title = intro ? t.nudge.introTitle(a.name, b.name) : t.nudge.title(a.name)
+        const r = reconnect.reason
+        return <section class="sheet" aria-label={title} ref={sheet}>
+          <div class="head"><Face name={a.name} type={a.relationshipType} photo={a.photo} />{intro && <Face name={b.name} type={b.relationshipType} photo={b.photo} />}<h2>{title}</h2></div>
+          <p class="soft">{intro ? t.nudge.introNote : t.person.last(a.lastContact)}</p>
+          <p>{r === 'helps' || r === 'field' ? t.nudge.reason[r](reconnect.people, reconnect.detail) : r === 'need' || r === 'reach' || r === 'introduce' ? t.nudge.reason[r](a) : t.nudge.reason.time()}</p>
           <div class="buttons">
-            <button type="button" class="pill main" onClick={() => handled(true)}>{t.nudge.done}</button>
+            <button type="button" class="pill main" onClick={() => handled(true)}>{intro ? t.nudge.introduced : t.nudge.done}</button>
             <button type="button" class="pill" onClick={() => handled(false)}>{t.nudge.notNow}</button>
-            <button type="button" class="pill" onClick={() => openPerson(reconnect.person.id)}>{t.nudge.open}</button>
+            {!intro && <button type="button" class="pill" onClick={() => openPerson(a.id)}>{t.nudge.open}</button>}
             <button type="button" class="soft" onClick={() => { nudgeLater = true; redraw((n) => n + 1) }}>{t.reminder.later}</button>
           </div>
         </section>
-      )}
+      })()}
       {!open && !chosen && !remind && !checkBack && !reconnect && (
         <div class="actions">
           <button type="button" class="pill main" onClick={() => go('add')}>{t.actions.addProject}</button>

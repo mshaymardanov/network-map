@@ -5,7 +5,6 @@ The data model keeps room for these; no UI in version 1.
 ## From the brief and spec
 - LinkedIn data export import (jobs → timeline, connections matched by company and date).
 - Give-and-take tracking on the profile.
-- Introduction suggestions (two contacts with shared interests who don't know each other).
 - "I can help with" offers; "Something you could offer back" on the focused ask.
 - Connecting like-minded people across users; double opt-in introductions.
 - Let contacts confirm or correct their own skill profile.
@@ -24,4 +23,5 @@ The data model keeps room for these; no UI in version 1.
 ## Asked for later
 - Profile photos, several circles open at once, and dragging people between circles: moved to the build plan as milestones 9 to 11.
 - Weekly reconnect nudges: moved to the build plan as milestone 17.
+- Introduction suggestions: moved to the build plan as milestone 18.
 - World map: not now. When it is built it must use the Constellation style of the map (see `design-notes.md`); what it shows is still to be described.

@@ -54,6 +54,7 @@ export function sampleData(now = new Date()): AllData {
     reach: ['City library', 'Local newspaper', 'Publishing'], influence: 4, introduce: ['Editors at the newspaper', 'The library board'],
     need: 'Looking for a venue for a small book launch in the spring.', needDate: daysAgo(30),
   })
+  who('Sana Pohl').reach = ['Event venues', 'Harbour businesses'] // she could help Lena find a venue, and they do not know each other
   Object.assign(who('Ben Okafor'), { reach: ['Health care', 'Sports clubs'], influence: 2, need: 'Training for a half marathon; would love a running partner.', needDate: daysAgo(220) })
   projects.forEach(([name, start, end, c, description], p) => {
     d.projects.push({ id: p + 1, name, description, start, end, source: 'typed', rawText: '', visibility: 'private' })

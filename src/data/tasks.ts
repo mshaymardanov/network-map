@@ -77,8 +77,9 @@ export async function getTask(id: number, now = new Date()) {
 export type TaskDetails = NonNullable<Awaited<ReturnType<typeof getTask>>>
 
 /** Whether someone's reach or introductions name the field of a skill: a shared word, compared by its first 5 letters. */
+/** Words longer than three letters, cut to five, so "venue" finds "venues". */
+export const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3).map((w) => w.slice(0, 5))
 export function reaches(p: Pick<Person, 'reach' | 'introduce'>, skill: string) {
-  const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3).map((w) => w.slice(0, 5))
   const wanted = new Set(words(skill))
   return [...p.reach ?? [], ...p.introduce ?? []].some((tag) => words(tag).some((w) => wanted.has(w)))
 }
