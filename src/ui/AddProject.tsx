@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
-import { AiError, MAX_TEXT, PdfError, readPdf, readProject, removeContacts } from '../ai'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { AiError, MAX_TEXT, PdfError, projectPrompt, readPdf, readProject, readProjectAnswer, removeContacts } from '../ai'
 import { getSettings, listPeople, listUsedSkills, relationshipTypes, sameName, saveProjects, type PersonDraft, type ProjectDraft, type RelationshipType, type SkillDraft } from '../data'
 import { newSkill, replace, SkillRow, type Ticked } from './SkillRow'
+import { ChatRoute } from './ChatRoute'
+import { clearDraft, listOf, loadDraft, saveDraft } from './chatDraft'
 import { Guide } from './Guide'
 import { t } from './strings'
 
@@ -19,18 +21,24 @@ const savedLevel = (s: Ticked<SkillDraft>, person?: People[number]) => {
 }
 
 export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people: number) => void; onSettings: () => void; setDirty: (dirty: boolean) => void }) {
-  const [text, setText] = useState('')
-  const [source, setSource] = useState<ProjectDraft['source']>('pasted')
+  const [draft] = useState(() => loadDraft('add'))
+  const [text, setText] = useState(typeof draft.text === 'string' ? draft.text : '')
+  const [pasted, setPasted] = useState(typeof draft.pasted === 'string' ? draft.pasted : '')
+  const [source, setSource] = useState<ProjectDraft['source']>(draft.source === 'uploaded' ? 'uploaded' : 'pasted')
   const [sendContacts, setSendContacts] = useState(false)
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState<'' | 'pdf' | 'ai' | 'save'>('')
-  const [rows, setRows] = useState<ProjectRow[] | null>(null)
+  const [rows, setRows] = useState<ProjectRow[] | null>(() => listOf<ProjectRow>(draft.rows, (p) => typeof p.name === 'string' && typeof p.start === 'string' && typeof p.end === 'string' && typeof p.description === 'string' &&
+    !!listOf(p.people, (x) => typeof x.name === 'string' && typeof x.role === 'string' && typeof x.circle === 'string' && Array.isArray(x.contacts) && !!listOf(x.skills, (s) => typeof s.label === 'string' && [1, 2, 3, 4].includes(s.level as number)))))
   const [known, setKnown] = useState<People>([])
   const reading = useRef<AbortController | null>(null)
   const { apiKey, model } = getSettings()
 
   useEffect(() => { listPeople().then(setKnown, () => setProblem(t.loadFailed)); return () => reading.current?.abort() }, [])
   useEffect(() => { setDirty(!!rows || !!text.trim()); return () => setDirty(false) }, [rows, text])
+  // Kept over a reload, such as when an iPhone reloads the page while the person is in their AI chat.
+  useLayoutEffect(() => { if (rows || text.trim() || pasted.trim()) saveDraft('add', { text, pasted, source, rows }); else clearDraft() }, [rows, text, pasted, source])
+  useLayoutEffect(() => clearDraft, []) // leaving the screen on purpose
   useEffect(() => { window.scrollTo(0, 0) }, [!rows])
 
 
@@ -46,16 +54,19 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
       const found = await readProject({ apiKey, model }, { text, knownSkills: await listUsedSkills(), sendContacts }, stop.signal)
       if (stop.signal.aborted) return
       if (!found.length) setProblem(t.add.nothingFound)
-      else setRows(found.map((p) => ({ ...p, on: true, source, rawText: text, people: p.people.map((x, n) => {
-        // The same name twice in one project is two people, so only the first is matched to someone in the app.
-        const same = p.people.findIndex((o) => sameName(o.name, x.name)) === n ? guessKnown(known, x.name, x.circle) : undefined
-        return { ...x, on: true, existingId: same?.id ?? null, skills: x.skills.map((s) => savedLevel({ ...s, on: true }, same)) }
-      }) })))
+      else show(found)
     } catch (e) {
       const why = e instanceof AiError ? e.problem : 'failed'
       if (why !== 'cancelled') setProblem(t.add.ai[why])
     }
     setBusy('')
+  }
+  function show(found: Awaited<ReturnType<typeof readProject>>) {
+    setRows(found.map((p) => ({ ...p, on: true, source, rawText: text, people: p.people.map((x, n) => {
+      // The same name twice in one project is two people, so only the first is matched to someone in the app.
+      const same = p.people.findIndex((o) => sameName(o.name, x.name)) === n ? guessKnown(known, x.name, x.circle) : undefined
+      return { ...x, on: true, existingId: same?.id ?? null, skills: x.skills.map((s) => savedLevel({ ...s, on: true }, same)) }
+    }) })))
   }
   const typeIt = () => { setProblem(''); setRows([{ on: true, name: '', description: '', start: '', end: '', source: 'typed', rawText: text, people: [newPerson()] }]) }
 
@@ -105,6 +116,8 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
   }
 
   const contacts = removeContacts(text).count
+  const chat = <ChatRoute main={!apiKey} pasted={pasted} setPasted={setPasted} contacts={contacts} disabled={!text.trim() || busy !== '' || text.length > MAX_TEXT}
+    prompt={() => projectPrompt(text, [...new Set(known.flatMap((k) => k.skills))])} read={(answer) => { show(readProjectAnswer(answer)); setProblem('') }} />
   return (
     <>
     <Guide step={1} />
@@ -133,9 +146,11 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
             : <button type="button" class="pill main" disabled={!text.trim() || busy !== '' || text.length > MAX_TEXT} onClick={read}>{t.add.read}</button>}
         </div>
         <p class="soft">{t.add.notice}</p>
+        <details class="more"><summary>{t.chat.orChat}</summary>{chat}</details>
       </> : <>
-        <p>{t.add.noKey}</p>
-        <button type="button" class="pill" onClick={onSettings}>{t.add.openSettings}</button>
+        <h3>{t.chat.title}</h3>
+        {chat}
+        <button type="button" class="quiet" onClick={onSettings}>{t.add.useKey}</button>
       </>}
       <h3>{t.add.orType}</h3>
       <button type="button" class="pill" disabled={busy !== ''} onClick={typeIt}>{t.add.typeIt}</button>
@@ -176,7 +191,7 @@ function PersonFields({ row, known, change }: { row: PersonRow; known: People; c
         </div>}
         {row.existingId === null && !!Object.keys(row.tieSides ?? {}).length && <label class="tick"><input type="checkbox" checked={!!row.useSides} onChange={(e) => change({ useSides: e.currentTarget.checked })} />{t.add.useSides(Object.entries(row.tieSides!).map(([k, n]) => `${t.person.sides[k as 'time']} ${n}`).join(', '))}</label>}
         <p class="label">{t.add.skills}</p>
-        {row.skills.map((s, i) => <SkillRow key={i} skill={s} change={(part) => change({ skills: replace(row.skills, i, 'label' in part ? savedLevel({ ...s, ...part }, linked) : part) })} />)}
+        {row.skills.map((s, i) => <SkillRow key={i} skill={s} known={[...new Set(known.flatMap((k) => k.skills))]} change={(part) => change({ skills: replace(row.skills, i, 'label' in part ? savedLevel({ ...s, ...part }, linked) : part) })} />)}
         <button type="button" class="quiet" onClick={() => change({ skills: [...row.skills, newSkill()] })}>{t.add.addSkill}</button>
         {row.contacts.map((c, i) => (
           <label class="tick" key={c.value}><input type="checkbox" checked onChange={() => change({ contacts: row.contacts.filter((_, n) => n !== i) })} />{t.contact[c.kind]}: {c.value}</label>

@@ -13,7 +13,7 @@ const skillList = array(object({
   level: { type: 'integer', enum: [1, 2, 3, 4], description: '1 learning, 2 can do it, 3 experienced, 4 expert' },
   example: text('What in the text shows this skill'),
 }))
-const skillRules = `- Skills are concrete things a person could help with, such as "Writing grant applications". Leave out vague traits such as "team player".
+export const skillRules = `- Skills are concrete things a person could help with, such as "Writing grant applications". Leave out vague traits such as "team player".
 - When a skill means the same as one in the known skills list, use that exact label.
 - Choose level 2 unless the text shows more or less.`
 export const textRules = `- Write in the language of the text.
@@ -73,7 +73,7 @@ export function toDrafts(answer: unknown): Pick<ProjectDraft, 'name' | 'descript
     people: list(p.people).filter((x) => str(x.name)).map((x) => ({
       existingId: null,
       name: str(x.name), circle: str(x.organisation), role: str(x.role), example: str(x.example),
-      relationshipType: relationshipTypes.includes(x.relationship as RelationshipType) ? (x.relationship as RelationshipType) : 'work',
+      relationshipType: relationshipTypes.find((r) => r === str(x.relationship).toLowerCase()) ?? 'work',
       skills: toSkills(x.skills),
       tieSides: toSides((x as { closeness?: unknown }).closeness),
       contacts: list(x.contacts).filter((c) => str(c.value) && ['phone', 'email', 'link'].includes(str(c.kind))).map((c) => ({ kind: c.kind as ContactDetail['kind'], value: str(c.value) })),

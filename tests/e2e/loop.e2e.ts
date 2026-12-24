@@ -36,7 +36,7 @@ test('core loop from an empty app: add a project, the map builds itself, describ
   await page.goto('')
 
   await button(page, 'Add a project').click()
-  await page.getByRole('textbox').fill('Last spring I ran the open day. Ana Test (ana@example.com, +358 40 123 4567) sorted the budget, Marco Test built the booking page.')
+  await page.getByLabel(/Tell it like you would tell a friend/).fill('Last spring I ran the open day. Ana Test (ana@example.com, +358 40 123 4567) sorted the budget, Marco Test built the booking page.')
   await button(page, 'Read this project').click()
   await button(page, 'Save').click()
   await expect(page.getByText('Project saved, with 2 people.')).toBeVisible()

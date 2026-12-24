@@ -88,7 +88,7 @@ test.describe('without the service worker', () => {
     await expect(message(page)).toHaveValue('My own words')
     await page.evaluate(() => { const real = IDBObjectStore.prototype.add; IDBObjectStore.prototype.add = function (...a) { if (this.name === 'asks') throw new DOMException('full', 'QuotaExceededError'); return real.apply(this, a) }; (window as any).fix = () => { IDBObjectStore.prototype.add = real } })
     await button(page, 'Copy message').click()
-    await expect(page.getByRole('alert')).toHaveText(/\S/)
+    await expect(page.getByRole('alert').last()).toHaveText(/\S/) // the page's own alert; the AI chat panel has one too
     await expect(message(page)).toHaveValue('My own words')
     await button(page, 'Task').click()
     expect(asked).toHaveLength(3)
@@ -168,7 +168,7 @@ test.describe('without the service worker', () => {
     await other.goto(''); await menu(other, 'People'); await button(other, /Ada Test/).click(); await button(other, 'Edit').click(); await button(other, 'Delete this person').click()
     await expect(other.getByText('Person deleted.')).toBeVisible()
     await button(page, 'Copy message').click()
-    await expect(page.getByRole('alert')).toHaveText(/\S/)
+    await expect(page.getByRole('alert').last()).toHaveText(/\S/) // the page's own alert; the AI chat panel has one too
     await expect(message(page)).toHaveValue('My own words')
     page.once('dialog', (d) => d.accept())
     await button(page, 'Task').click()

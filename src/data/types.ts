@@ -72,6 +72,8 @@ export type AskSize = (typeof askSizes)[number]
  * "last in touch" from before an answer moved it, or null. */
 export interface Ask { id: number; taskId: number; personId: number; skillId: number; size: AskSize; message: string; dateSent: string; outcome: 'helped' | 'declined' | 'no reply' | null; thanked: boolean; contactBefore: string | null; referralPersonId: number | null }
 export interface Offer { id: number; skillId: number; description: string }
+/** Your answer on whether two skills count as the same for finding help. Stored by name, so it outlives tasks and skills. */
+export interface SkillPair { id: number; a: string; b: string; same: boolean }
 export interface Nudge { id: number; type: 'reconnect' | 'introduce'; personIds: number[]; reason: string; dateShown: string; actedOn: boolean }
 
 export interface AllData {
@@ -86,4 +88,5 @@ export interface AllData {
   asks: Ask[]
   offers: Offer[]
   nudges: Nudge[]
+  skillPairs: SkillPair[]
 }

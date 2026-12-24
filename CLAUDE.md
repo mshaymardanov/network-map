@@ -6,6 +6,8 @@ This file holds instructions for Claude Code only. **Never put user data here or
 
 A progressive web app that helps one person map the people around them, see what concrete skills each one has, and find the right person for a task. It is a modern version of **grandma's notebook**: warm, private and personal, not a corporate dashboard. People are added through projects ("projects, not contacts"): the user describes a project, AI pulls out the people, roles and skills, and the map builds itself. Full spec: `docs/network-app-spec.md`. Plan: `docs/build-plan.md`. Decisions: `docs/decisions.md`.
 
+At the start of every session, read `docs/build-plan.md` first, including its checklist, and tick it after every step.
+
 ## Version 1 core loop
 
 Add a project (speak via keyboard dictation, paste or upload a PDF) → the map builds itself → describe a task → see who can help → send a focused ask.

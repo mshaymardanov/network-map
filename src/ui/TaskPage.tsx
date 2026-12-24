@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { deleteTask, getTask, updateTask, type Match, type Person, type TaskDetails } from '../data'
+import { deleteTask, getTask, listUsedSkills, sameName, setSkillPair, updateTask, type Match, type Person, type TaskDetails } from '../data'
 import { AskCheck } from './AskCheck'
 import { Info } from './Info'
 import { Face } from './face'
@@ -11,8 +11,9 @@ const SHOWN = 4 // people per skill before "Show more"
 export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDeleted }: { id: number; message: string; openPerson: (id: number) => void; addPerson: (skill: string) => void; askPerson: (personId: number, skillId: number) => void; onDeleted: () => void }) {
   const [details, setDetails] = useState<TaskDetails | 'gone' | 'failed'>()
   const [all, setAll] = useState<number[]>([]) // skills whose whole list is open
+  const [onMap, setOnMap] = useState<string[]>([])
   const load = () => getTask(id).then((d) => setDetails(d ?? 'gone'), () => setDetails('failed'))
-  useEffect(() => { load() }, [id])
+  useEffect(() => { load(); listUsedSkills().then(setOnMap, () => {}) }, [id])
   if (!details) return null
   if (details === 'gone' || details === 'failed') return <p role="alert">{details === 'gone' ? t.task.gone : t.loadFailed}</p>
 
@@ -66,7 +67,26 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
               <ul class="people">{dormant.map(match(n.skillId))}</ul>
             </>}
             {hidden > 0 && <button type="button" class="quiet" onClick={() => setAll([...all, n.skillId])}>{t.task.more(hidden)}</button>}
-            {!n.matches.length && !n.dormant.length && <p>{t.task.nobody}</p>}
+            {n.close.map((c) => (
+              <div key={c.skillId}>
+                <h3>{t.task.closeMatch(c.label)}</h3>
+                <p class="soft">{t.task.closeNote(n.label, c.label)}</p>
+                <ul class="people">{c.people.map((p) => row(p, [[t.tie[p.tie], p.lastContact ? t.person.last(p.lastContact) : t.person.lastUnknown].join(' · ')]))}</ul>
+                <div class="buttons">
+                  <button type="button" class="pill main" onClick={() => run(() => setSkillPair(n.label, c.label, true))}>{t.task.counts}</button>
+                  <button type="button" class="pill" onClick={() => run(() => setSkillPair(n.label, c.label, false))}>{t.task.notThis}</button>
+                </div>
+              </div>
+            ))}
+            {!n.matches.length && !n.dormant.length && !n.close.length && <p>{t.task.nobody}</p>}
+            {!!n.chosen.length && <p class="soft">{t.task.alsoCounts(n.chosen.join(', '))}{' '}
+              <button type="button" class="quiet" onClick={() => run(() => Promise.all(n.chosen.map((c) => setSkillPair(n.label, c, false))))}>{t.task.undoCounts}</button></p>}
+            <label class="field">{t.task.pick}
+              <select value="" onChange={(e) => { const v = e.currentTarget.value; if (v) run(() => setSkillPair(n.label, v, true)) }}>
+                <option value="">{t.task.pickNone}</option>
+                {onMap.filter((s) => !sameName(s, n.label) && !n.chosen.includes(s)).sort().map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </label>
             {!!n.mayKnow.length && <><h3>{t.task.mayKnow}<Info terms={['secondDegree']} /></h3><p class="soft">{t.task.mayKnowNote}</p><ul class="people">{n.mayKnow.map((p) => row(p, [[p.circle, t.tie[p.tie]].filter(Boolean).join(' · ')]))}</ul></>}
             {!!n.byReach.length && <><h3>{t.task.byReach}</h3><p class="soft">{t.task.byReachNote}</p><ul class="people">{n.byReach.map((p) => row(p, [[...p.reach ?? [], ...p.introduce ?? []].join(', ')]))}</ul></>}
             {!n.matches.length && <>

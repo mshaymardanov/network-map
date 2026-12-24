@@ -12,6 +12,7 @@ test('load sample, back up, delete, restore', async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath('home.png') })
   await page.getByRole('button', { name: 'Menu' }).click()
   await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByText('Advanced: use a Claude API key').click()
   await page.getByLabel('Your Claude API key').fill('sk-test-secret')
   await page.getByRole('button', { name: 'Load sample people' }).click()
   await expect(page.getByText('60 people, 5 projects, 12 skills')).toBeVisible()

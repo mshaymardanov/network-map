@@ -35,6 +35,7 @@ const shape: { [K in keyof AllData]: { [F in Exclude<keyof AllData[K][number], '
   taskMatches: { taskId: id, skillId: id, personId: orNull(id) },
   asks: { taskId: id, personId: id, skillId: id, size: oneOf(...askSizes), message: str, dateSent: day, outcome: oneOf('helped', 'declined', 'no reply', null), thanked: bool, contactBefore: (v) => v === null || v === '' || day(v), referralPersonId: orNull(id) },
   offers: { skillId: id, description: str },
+  skillPairs: { a: str, b: str, same: bool },
   nudges: { type: oneOf('reconnect', 'introduce'), personIds: list(id), reason: str, dateShown: str, actedOn: bool },
 }
 
@@ -103,7 +104,7 @@ export function parseBackup(text: string): AllData {
   if (file.version > VERSION) throw new BackupError('newer-version')
   const source = file.data
   const data = Object.fromEntries(tableNames.map((table) => {
-    const rows = source[table]
+    const rows = source[table] ?? (table === 'skillPairs' ? [] : undefined) // backups from before stage 1 have no skill pairs
     if (!Array.isArray(rows)) throw new BackupError('damaged', table)
     const seen = new Set<unknown>()
     return [table, rows.map((row) => {

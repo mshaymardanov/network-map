@@ -186,7 +186,7 @@ test("Claude's closeness guess is saved only for new people whose box is ticked"
   const sent = await claude(page, answer)
   await start(page, { people: [person(1, 'Old Test')] }, 'test-key')
   await button(page, 'Add a project').click()
-  await page.getByRole('textbox').fill('Ana Test, Bea Test and Old Test ran the book fair.')
+  await page.getByLabel(/Tell it like you would tell a friend/).fill('Ana Test, Bea Test and Old Test ran the book fair.')
   await button(page, 'Read this project').click()
   await expect(page.getByLabel('Project name')).toHaveValue('Book fair')
   expect(sent).toHaveLength(1)

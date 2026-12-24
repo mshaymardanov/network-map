@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { AiError, changeTone, tones, type Tone } from '../ai'
+import { AiError, ChatError, changeTone, readToneAnswer, tonePrompt, tones, type Tone } from '../ai'
 import { askSizes, countHelped, getSettings, getTask, isDormant, saveAsk, type AskSize, type Match, type TaskDetails } from '../data'
+import { ChatRoute } from './ChatRoute'
+import { clearDraft, loadDraft, saveDraft } from './chatDraft'
 import { Face } from './face'
 import { Guide } from './Guide'
 import { Info } from './Info'
@@ -23,6 +25,11 @@ export function AskPage({ ask, onSettings, setDirty }: { ask: AskFor; onSettings
   const [note, setNote] = useState('')
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState<'' | 'ai' | 'save'>('')
+  const [stored] = useState(() => loadDraft('ask'))
+  const [tone, setTone] = useState<Tone>(tones.find((x) => x === stored.tone) ?? 'friendly')
+  const [pasted, setPasted] = useState(typeof stored.pasted === 'string' ? stored.pasted : '')
+  // What the marks in the copied prompt stand for; only on the device, needed to read the answer.
+  const [marks, setMarks] = useState<{ kept: string[]; contacts: number } | null>(isMarks(stored.marks) ? stored.marks : null)
   const area = useRef<HTMLTextAreaElement>(null), writing = useRef<AbortController | null>(null)
   // The box grows with the message, so the whole draft can be read without scrolling inside it.
   useLayoutEffect(() => { const a = area.current; if (a) { a.style.height = 'auto'; a.style.height = `${a.scrollHeight + 4}px` } })
@@ -38,12 +45,19 @@ export function AskPage({ ask, onSettings, setDirty }: { ask: AskFor; onSettings
       if (!details || !need || !match) return setFound('gone')
       const open = details.asks.findLast((a) => a.ask.personId === ask.personId && a.ask.skillId === ask.skillId && !a.ask.outcome)
       const start = open?.ask.size ?? (helped < USED_TO_IT ? 'advice' : 'small'), message = open?.ask.message ?? draft(match, details.task.description, need.label, start)
-      setSize(start); setText(message); setSafe(message)
+      // Unfinished work on this same ask, kept over a reload, wins over a fresh draft.
+      const mine = stored.taskId === ask.taskId && stored.skillId === ask.skillId && stored.personId === ask.personId && typeof stored.text === 'string'
+      setSize(mine ? askSizes.find((s) => s === stored.size) ?? start : start); setText(mine ? stored.text as string : message); setSafe(message)
       setFound({ match, task: details.task, need: need.label, helped })
     }).catch(() => setFound('failed'))
     return () => writing.current?.abort()
   }, [])
   useEffect(() => { setDirty(text !== safe); return () => setDirty(false) }, [text, safe])
+  useLayoutEffect(() => {
+    if (typeof found !== 'object') return
+    if (text !== safe || pasted.trim() || marks) saveDraft('ask', { ...ask, text, size, pasted, tone, marks }); else clearDraft()
+  }, [found, text, safe, size, pasted, tone, marks])
+  useLayoutEffect(() => clearDraft, []) // leaving the screen on purpose
 
   if (!found) return null
   if (found === 'gone' || found === 'failed') return <p role="alert">{found === 'gone' ? t.ask.gone : t.loadFailed}</p>
@@ -64,6 +78,18 @@ export function AskPage({ ask, onSettings, setDirty }: { ask: AskFor; onSettings
     }
     setBusy('')
   }
+  const chat = <>
+    <label class="field">{t.ask.toneLabel}
+      <select value={tone} onChange={(e) => setTone(e.currentTarget.value as Tone)}>{tones.map((x) => <option key={x} value={x}>{t.ask.tones[x]}</option>)}</select>
+    </label>
+    <ChatRoute main={false} pasted={pasted} setPasted={setPasted} disabled={busy !== '' || !text.trim()}
+      prompt={() => { const { prompt, kept, contacts } = tonePrompt({ message: text, tone, name: p.name }); setMarks({ kept, contacts }); return prompt }}
+      read={(answer) => {
+        if (!marks) throw new ChatError('copy-first') // the marks come from copying
+        const next = readToneAnswer(answer, marks.kept, marks.contacts)
+        setBefore({ text, after: next }); change(next); setPasted(''); setMarks(null)
+      }} />
+  </>
   async function send() {
     setBusy('save'); setProblem(''); setNote('')
     const copied = await copy(area.current!)
@@ -105,9 +131,12 @@ export function AskPage({ ask, onSettings, setDirty }: { ask: AskFor; onSettings
             {busy !== 'ai' && before !== null && <button type="button" class="quiet" onClick={() => { if (text === before.after || confirm(t.ask.confirmUndo)) { change(before.text); setBefore(null) } }}>{t.ask.undo}</button>}
           </div>
           <p class="soft">{t.ask.notice}</p>
+          <details class="more"><summary>{t.chat.orChat}</summary>{chat}</details>
         </> : <>
-          <p class="soft">{t.ask.noKey}</p>
-          <button type="button" class="pill" onClick={onSettings}>{t.add.openSettings}</button>
+          <p class="soft">{t.ask.noKeyChat}</p>
+          {chat}
+          {before !== null && <button type="button" class="quiet" onClick={() => { if (text === before.after || confirm(t.ask.confirmUndo)) { change(before.text); setBefore(null) } }}>{t.ask.undo}</button>}
+          <button type="button" class="quiet" onClick={onSettings}>{t.add.useKey}</button>
         </>}
       </section>
       <p>{t.ask.encourage}</p>
@@ -117,3 +146,6 @@ export function AskPage({ ask, onSettings, setDirty }: { ask: AskFor; onSettings
     </>
   )
 }
+
+const isMarks = (v: unknown): v is { kept: string[]; contacts: number } =>
+  typeof v === 'object' && v !== null && Array.isArray((v as { kept?: unknown }).kept) && (v as { kept: unknown[] }).kept.every((k) => typeof k === 'string') && Number.isInteger((v as { contacts?: unknown }).contacts)
