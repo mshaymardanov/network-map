@@ -18,8 +18,8 @@ test('tap Lena Berg: her lines light up, the people she knows stand out across c
 
   await ball(page, 'Lena Berg').focus(); await page.keyboard.press('Enter')
   const card = page.locator('.sheet')
-  await expect(card).toContainText(/knows \d+ of your people/)
-  const n = Number((await card.textContent())!.match(/knows (\d+) of your people/)![1])
+  await expect(card).toContainText(/Knows \(\d+\)/)
+  const n = Number((await card.textContent())!.match(/Knows \((\d+)\)/)![1])
   expect(n).toBeGreaterThan(0)
 
   const lit = page.locator('svg.map .wire.lit')

@@ -58,6 +58,7 @@ test('renaming a circle keeps everyone on the map and the card follows the new n
 test('changing a relationship keeps everyone on the map', async ({ page }) => {
   await start(page)
   await person(page, 1).focus(); await page.keyboard.press('Enter')
+  await card(page, 'Test1 Person1').getByText('More about Test1').click() // the Relationship choice is under it
   await card(page, 'Test1 Person1').getByLabel('Relationship').selectOption('family')
   await expect(person(page, 1)).toHaveAccessibleName(/Family$/)
   await expect(map(page).getByRole('button', { name: /^Test\d+ Person/ })).toHaveCount(60)
@@ -68,6 +69,7 @@ test('the People view stays after a reload of the data (relationship change)', a
   await view(page, 'People').click()
   await expect(map(page)).toHaveClass(/people/)
   await person(page, 2).focus(); await page.keyboard.press('Enter')
+  await card(page, 'Test2 Person2').getByText('More about Test2').click() // the Relationship choice is under it
   await card(page, 'Test2 Person2').getByLabel('Relationship').selectOption('friends')
   await expect(person(page, 2)).toHaveAccessibleName(/Friends$/)
   await expect(map(page)).toHaveClass(/people/) // the map was drawn again

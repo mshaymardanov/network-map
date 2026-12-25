@@ -131,7 +131,7 @@ test('tapping a circle lights up people who are also in it; its card counts them
 test('the bridge card says it in plain words', async ({ page }) => {
   await start(page, { people: small() })
   await tap(page, who(page, 'Cy Test'))
-  await expect(page.getByText('Cy Test links Alpha and Beta.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Cy Test' }).locator('.goldline')).toHaveText(/^In both Alpha and Beta\./) // a member of both circles, no recorded link
 })
 
 test('dragging someone into one of their other circles, then Undo, gives back both circles', async ({ page }) => {
@@ -171,7 +171,7 @@ test('bridges show initials, same initials without a photo get a small number; o
 test('person form: kind tags are toggle buttons for keyboard and screen reader; other circles can become home', async ({ page }) => {
   await start(page, { people: small() })
   await tap(page, who(page, 'Ben Test'))
-  await page.getByRole('button', { name: 'Open full page' }).click()
+  await page.getByText('More about Ben').click()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   const tags = page.getByRole('group', { name: 'Also' })
   await expect(tags.getByRole('button')).toHaveCount(4) // every kind but the main one

@@ -53,7 +53,7 @@ test('the introduction card: Lena and Sana; "I introduced them" shows on the map
   await expect(intro(page)).toHaveCount(0)
   await page.getByRole('group', { name: 'Map of your people' }).getByRole('button', { name: /^Lena Berg, / }).first().focus()
   await page.keyboard.press('Enter')
-  await expect(page.locator('.sheet')).toContainText('knows 13 of your people') // 12 before, now Sana too, without a reload
+  await expect(page.locator('.sheet')).toContainText('Knows (13)') // 12 before, now Sana too, without a reload
 })
 
 test('one of the pair deleted mid-week: the card goes and nobody else is suggested that week', async ({ page }) => {
@@ -63,7 +63,7 @@ test('one of the pair deleted mid-week: the card goes and nobody else is suggest
   await page.getByRole('link', { name: /Sana Pohl/ }).or(page.getByRole('button', { name: /Sana Pohl/ })).first().click()
   await expect(page.getByRole('heading', { name: 'Sana Pohl', level: 1 })).toBeVisible()
   page.on('dialog', (d) => d.accept())
-  await button(page, 'Edit').click()
+  await page.getByText(/^More about /).click(); await button(page, 'Edit').click()
   await button(page, 'Delete this person').click()
   await expect(page.getByRole('heading', { name: 'Sana Pohl', level: 1 })).toHaveCount(0)
   await page.goto('')

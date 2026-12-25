@@ -100,6 +100,7 @@ test('with reduce motion a tap on a person still changes the map', async ({ page
   const before = await where(page, 'Milo Harp')
   await ball(page, 'Milo Harp').focus(); await page.keyboard.press('Enter')
   await expect.poll(() => where(page, 'Milo Harp')).not.toBe(before)
+  await expect(page.getByRole('region', { name: 'Milo Harp' })).toBeVisible() // the panel comes once his details are read
   expect(await rafsDuring(page, 600)).toBe(0)
 })
 

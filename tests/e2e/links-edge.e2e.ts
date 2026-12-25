@@ -108,7 +108,8 @@ test('a person with no links: only the line to you lights up; tap the empty map 
   await expect(page.getByText('Everything from the backup is back.')).toBeVisible()
   await button(page, 'Map').click(); await page.waitForTimeout(1500)
   await choose(page, 'Gus Loner')
-  await expect(page.locator('.sheet')).toContainText('knows 0 of your people')
+  await expect(page.locator('.sheet')).toBeVisible()
+  await expect(page.locator('.sheet')).not.toContainText('Knows (') // nobody to list
   await expect(lit(page)).toHaveCount(1)
   expect(await nearIds(page)).toEqual(['me'])
   await page.waitForTimeout(1000)

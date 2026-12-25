@@ -165,7 +165,7 @@ test.describe('without the service worker', () => {
     await message(page).fill('My own words')
     const other = await context.newPage()
     other.on('dialog', (d) => d.accept())
-    await other.goto(''); await menu(other, 'People'); await button(other, /Ada Test/).click(); await button(other, 'Edit').click(); await button(other, 'Delete this person').click()
+    await other.goto(''); await menu(other, 'People'); await button(other, /Ada Test/).click(); await other.getByText(/^More about /).click(); await button(other, 'Edit').click(); await button(other, 'Delete this person').click()
     await expect(other.getByText('Person deleted.')).toBeVisible()
     await button(page, 'Copy message').click()
     await expect(page.getByRole('alert').last()).toHaveText(/\S/) // the page's own alert; the AI chat panel has one too

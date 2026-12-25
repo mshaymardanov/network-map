@@ -1,6 +1,6 @@
 # Build plan: Network Map, version 1
 
-Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 done, milestone 13 done, milestone 14 done, milestone 15 done (smooth on a real iPhone), milestone 16 done, milestone 17 done, milestone 18 done, milestone 19 done, stage 1.1 and 1.2 done; new design Part A done on `design-polish`, waiting for the owner's OK (see the checklist below)** · 24 Dec 2026
+Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 done, milestone 13 done, milestone 14 done, milestone 15 done (smooth on a real iPhone), milestone 16 done, milestone 17 done, milestone 18 done, milestone 19 done, stage 1.1 and 1.2 done; new design Parts A and B done on `design-polish` (not merged yet); now the rest of stage 1** · 25 Dec 2026
 
 ## Decisions from the interview
 
@@ -221,14 +221,15 @@ Look and layout only; no working feature is removed without asking. Before and a
   - [x] (Owner OK, 24 Dec: the extra explanations of the old legend stay behind "What you see" next to the key.) Screen furniture: top left "60 people, 8 circles, 2 bridges"; top centre the switch; top right menu; bottom centre "Add a project" and "Get help with a task"; colour key bottom left on a laptop, in the menu on a phone.
   - [x] Drag and drop between circles and its Undo keep working; "Simple map" still works.
 - [x] Stop: screenshots → approved by the owner on 25 Dec 2026; committed on `design-polish`. Kept as approved: Open: "Other" grey and "Community" green are hard to tell apart for red-green colour blindness.
-- [ ] Part B: the profile panel, then the other pages.
-  - [ ] Profile: 400 px panel on the right on a laptop with the map moved so the person and links are in view; bottom sheet on a phone that pulls up to full height.
-  - [ ] Order: photo or initials, name, relationship and circle; for a bridge one gold sentence ("Your only recorded link between …") only when recorded links support it; Ask, Call, Email (Call and Email only when they exist); four ratings as five short bars with "4 of 5" and last in touch; Good at, Projects together, Knows as chips; closed "More about" with everything else, including Edit.
-  - [ ] People not linked to the selected person are dimmed; normal on close. Tapping a chip or another dot switches the panel; Escape or close closes it.
-  - [ ] Projects, People, Tasks, Settings and forms in the same colours, buttons and font; no ruled notebook page or red margin line.
-  - [ ] "i" explanations and guide cards in panel colours, never a white card on the dark map.
-- [ ] Before calling it done: screenshots laptop and iPhone, dark and light, 5, 60 and 300 people; text contrast at least 4.5 : 1; relationship colours distinguishable in a colour-blindness simulation; no more processing when still than before; all tests pass.
-- [ ] Stop: screenshots → [?] waiting for OK.
+- [x] Part B: the profile panel, then the other pages. Built 25 Dec: one profile for the map panel (400 px right / 60% sheet on a phone) and the full page; "Ask <name>" starts a task for that person (owner's choice); everything else under "More about"; notebook lines and margin removed; pages, pop-ups and guide cards in the panel colours. 739 browser + 5 speed + 175 unit tests pass.
+- [x] Stop: Part B screenshots → approved by the owner on 25 Dec 2026; committed on `design-polish`. Not built: pulling the phone sheet up to full height (it scrolls inside, at most 60% of the screen).
+  - [x] Profile: 400 px panel on the right on a laptop with the map moved so the person and links are in view; bottom sheet on a phone that pulls up to full height.
+  - [x] Order: photo or initials, name, relationship and circle; for a bridge one gold sentence ("Your only recorded link between …") only when recorded links support it; Ask, Call, Email (Call and Email only when they exist); four ratings as five short bars with "4 of 5" and last in touch; Good at, Projects together, Knows as chips; closed "More about" with everything else, including Edit.
+  - [x] People not linked to the selected person are dimmed; normal on close. Tapping a chip or another dot switches the panel; Escape or close closes it.
+  - [x] Projects, People, Tasks, Settings and forms in the same colours, buttons and font; no ruled notebook page or red margin line.
+  - [x] "i" explanations and guide cards in panel colours, never a white card on the dark map.
+- [x] Before calling it done (25 Dec): screenshots laptop and iPhone, dark and light, 5, 60 and 300 people; text contrast at least 4.5 : 1; relationship colours distinguishable in a colour-blindness simulation; no more processing when still than before; all tests pass. (Colour-blindness: "Other" and "Community" stay hard to tell apart, kept as approved.)
+- [x] Stop: screenshots → approved 25 Dec 2026.
 
 ### Step 3 · The rest of stage 1, in the new design
 Each problem reproduced before it is fixed, with an automatic test.

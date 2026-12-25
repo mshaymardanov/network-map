@@ -13,6 +13,8 @@ const task = (skillIds: number[]) => ({ id: 1, description: 'Plan a book fair', 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
 const menu = async (page: Page, name: string) => { await button(page, 'Menu').click(); await button(page, name).click() }
 const radio = (page: Page, side: string, n: number) => page.getByRole('radio', { name: `${side}: ${n} of 5` })
+/** Edit is at the end of the closed "More about" on the profile. */
+const edit = async (page: Page) => { await page.getByText(/^More about /).click(); await button(page, 'Edit').click() }
 const sides = ['Time together', 'How close you feel', 'Trust and sharing', 'Helping each other']
 
 async function start(page: Page, data: Record<string, unknown[]>, apiKey = '') {
@@ -70,11 +72,13 @@ const peers = [person(1, 'Ana Test'), person(2, 'Bea Test'), person(3, 'Cal Test
 test('rating all four sides and saving changes closeness, the tie label and the distance on the map', async ({ page }) => {
   await start(page, { people: peers })
   await openPerson(page, 'Ana Test')
+  await page.getByText('More about Ana').click()
   await expect(page.getByText(/Weak tie · Overall 2\.0 of 5/)).toBeVisible()
   await button(page, 'Edit').click()
   await expect(radio(page, 'Time together', 2)).toHaveAttribute('aria-checked', 'true') // weak starts at 2, 2, 2, 2
   for (const s of sides) await radio(page, s, 5).click()
   await button(page, 'Save').click()
+  await page.getByText('More about Ana').click()
   await expect(page.getByText(/Strong tie · Overall 5\.0 of 5/)).toBeVisible()
   await expect(page.getByRole('img', { name: /Time together: 5 of 5.*Overall 5\.0 of 5/ })).toBeVisible()
   expect(await stored(page, 'Ana Test')).toMatchObject({ tie: 'strong', closeness: 5, tieSides: { time: 5, emotion: 5, trust: 5, help: 5 } })
@@ -83,9 +87,10 @@ test('rating all four sides and saving changes closeness, the tie label and the 
   expect(await distance(page, 'Ana Test')).toBeLessThan(Math.min(await distance(page, 'Bea Test'), await distance(page, 'Cal Test')) - 5) // nearer than the weak ones in its circle
 
   // And back down: 3.25 is below 3.5, so weak again.
-  await openPerson(page, 'Ana Test'); await button(page, 'Edit').click()
+  await openPerson(page, 'Ana Test'); await edit(page)
   for (const [s, n] of [['Time together', 4], ['How close you feel', 3], ['Trust and sharing', 3], ['Helping each other', 3]] as const) await radio(page, s, n).click()
   await button(page, 'Save').click()
+  await page.getByText('More about Ana').click()
   await expect(page.getByText(/Weak tie · Overall 3\.3 of 5/)).toBeVisible()
 })
 
@@ -109,7 +114,7 @@ test('"More about them" is closed by default in the form and on the profile', as
   const more = page.locator('details.more')
   await expect(more).not.toHaveAttribute('open')
   await expect(page.getByText(NEED)).toBeHidden()
-  await page.getByText('More about them').click()
+  await page.getByText('More about Ana').click()
   await expect(page.getByText(NEED)).toBeVisible()
   await expect(page.getByText('This may be out of date.')).toBeHidden() // only 5 days old
   await button(page, 'Edit').click()
@@ -130,14 +135,15 @@ test('"More about them" is closed by default in the form and on the profile', as
 test('an old "working on" says it may be out of date, and Update it opens the form', async ({ page }) => {
   await start(page, { people: [person(1, 'Ana Test', { need: NEED, needDate: daysAgo(220) })] })
   await openPerson(page, 'Ana Test')
-  await page.getByText('More about them').click()
+  await page.getByText('More about Ana').click()
   await expect(page.getByText('This may be out of date.')).toBeVisible()
   await button(page, 'Update it').click()
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Ana Test')
   await page.getByText('More about them').click()
   await page.getByLabel('What they are working on').fill('Sewing a new zebra quilt')
   await button(page, 'Save').click()
-  await page.getByText('More about them').click()
+  await page.getByText('More about Ana').click()
+  await expect(page.getByText('Sewing a new zebra quilt')).toBeVisible() // the profile is back, its "More about" open
   await expect(page.getByText('This may be out of date.')).toBeHidden() // new text, new date
   expect((await stored(page, 'Ana Test')).needDate).toBe(daysAgo(0))
 })
@@ -216,7 +222,7 @@ test('at 320 px: form, profile and ratings fit, tap targets are 44 px, no sidewa
   await page.setViewportSize({ width: 320, height: 640 })
   await start(page, { people: [person(1, 'Ana Test', { reach: ['Publishing', 'City library board', 'Local newspaper'], influence: 5, introduce: ['Editors at the newspaper'], need: NEED, needDate: daysAgo(220) })] })
   await openPerson(page, 'Ana Test')
-  await page.getByText('More about them').click()
+  await page.getByText('More about Ana').click()
   expect(await layoutProblems(page)).toEqual([])
   await button(page, 'Edit').click()
   await page.getByText('More about them').click()
@@ -230,7 +236,7 @@ test('at 320 px: form, profile and ratings fit, tap targets are 44 px, no sidewa
 test('the rating rows work with the keyboard', async ({ page }) => {
   await start(page, { people: peers })
   await openPerson(page, 'Ana Test')
-  await button(page, 'Edit').click()
+  await edit(page)
   await radio(page, 'Trust and sharing', 4).focus()
   await page.keyboard.press('Space')
   await expect(radio(page, 'Trust and sharing', 4)).toHaveAttribute('aria-checked', 'true')
@@ -245,7 +251,7 @@ test('the rating rows work with the keyboard', async ({ page }) => {
 test('the rating rows follow the radio pattern: arrow keys move the choice, one tab stop per row', async ({ page }) => {
   await start(page, { people: peers })
   await openPerson(page, 'Ana Test')
-  await button(page, 'Edit').click()
+  await edit(page)
   await radio(page, 'Helping each other', 2).focus()
   await page.keyboard.press('ArrowRight')
   await expect(radio(page, 'Helping each other', 3)).toHaveAttribute('aria-checked', 'true')

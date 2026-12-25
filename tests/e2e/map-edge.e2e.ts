@@ -42,10 +42,12 @@ const layoutProblems = (page: Page) => page.evaluate(() => {
   for (const e of document.querySelectorAll<HTMLElement>('button, select, textarea, a[href], input:not([type=file])')) {
     if (e.closest('label.box')) continue // has its own test below
     if (!e.getClientRects().length) continue // not shown at all (display:none), so not a tap target
+    if (e.closest('details:not([open]) > :not(summary)')) continue // folded away in a closed "More about", so not a tap target
     const r = e.getBoundingClientRect(), what = `${e.getAttribute('aria-label') || e.textContent || e.tagName}`.slice(0, 40)
     if (r.width < 43.9 || r.height < 43.9) bad.push(`small: ${what} ${r.width}x${r.height}`)
     if (r.left < 0 || r.right > innerWidth + .5) bad.push(`off screen: ${what}`)
-    if (document.querySelector('.home') && (r.top < 0 || r.bottom > innerHeight)) bad.push(`cut off: ${what}`)
+    const scrolls = e.closest<HTMLElement>('.sheet'), reachable = !!scrolls && scrolls.scrollHeight > scrolls.clientHeight // the long profile panel scrolls inside
+    if (document.querySelector('.home') && !reachable && (r.top < 0 || r.bottom > innerHeight)) bad.push(`cut off: ${what}`)
   }
   return bad
 })
@@ -185,6 +187,7 @@ for (const [kind, name] of [['long', 'Maximiliana Test-Example of the Very Long 
   const bad: Record<string, string[]> = { list: await layoutProblems(page) }
   await page.getByRole('listitem').first().getByRole('button').click()
   await expect(page.getByRole('heading', { name: 'Good at' })).toBeVisible()
+  await page.getByText(/^More about /).click() // everything on the page, also what is folded away
   bad.profile = await layoutProblems(page)
   await page.screenshot({ path: info.outputPath('profile.png'), fullPage: true })
   await page.getByRole('button', { name: 'Edit' }).click()
@@ -235,6 +238,7 @@ test('a failed save keeps everything typed, and a second try saves once', async 
   await page.evaluate(() => { IDBObjectStore.prototype.add = (window as any).realAdd })
   await save.dblclick()
   await expect(page.getByRole('heading', { name: 'Bo Test' })).toBeVisible()
+  await page.getByText('More about Bo').click()
   await expect(page.getByText('Plays chess')).toBeVisible()
   await page.getByRole('button', { name: 'People', exact: true }).click()
   await expect(page.getByRole('listitem')).toHaveCount(2)
@@ -243,6 +247,7 @@ test('a failed delete keeps the person', async ({ page }) => {
   await start(page, { people: people([{ name: 'Ana Test' }]) })
   await toPeople(page)
   await page.getByRole('button', { name: /Ana Test/ }).click()
+  await page.getByText('More about Ana').click()
   await page.getByRole('button', { name: 'Edit' }).click()
   await page.evaluate(() => { IDBObjectStore.prototype.delete = () => { throw new DOMException('x', 'UnknownError') } })
   const said: string[] = []
@@ -257,6 +262,7 @@ const openEdit = async (page: Page, person: P) => {
   await start(page, { people: people([person]) })
   await toPeople(page)
   await page.getByRole('button', { name: new RegExp(person.name) }).click()
+  await page.getByText(/^More about /).click()
   await page.getByRole('button', { name: 'Edit' }).click()
 }
 test('Cancel asks before throwing away changes to a person', async ({ page }) => {
@@ -281,7 +287,9 @@ test('changing the kind of a contact detail changes its name', async ({ page }) 
   await page.getByLabel('Kind of contact detail').selectOption('phone')
   await page.getByLabel('Phone', { exact: true }).fill('+358000000000')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('link')).toHaveText('Phone: +358000000000', { timeout: 2000 })
+  await expect(page.getByRole('link', { name: 'Call', exact: true })).toHaveAttribute('href', 'tel:+358000000000', { timeout: 2000 })
+  await page.getByText('More about Ana').click()
+  await expect(page.locator('.contacts').getByRole('link')).toHaveText('Phone: +358000000000')
 })
 test('someone deleted in another tab: editing says so and brings nothing back', async ({ page, context }) => {
   await openEdit(page, { name: 'Ana Test' })
@@ -290,6 +298,7 @@ test('someone deleted in another tab: editing says so and brings nothing back', 
   await other.goto('')
   await toPeople(other)
   await other.getByRole('button', { name: /Ana Test/ }).click()
+  await other.getByText('More about Ana').click()
   await other.getByRole('button', { name: 'Edit' }).click()
   await other.getByRole('button', { name: 'Delete this person' }).click()
   await expect(other.getByText('Person deleted.')).toBeVisible()
@@ -318,6 +327,7 @@ test('a relationship that could not be saved is not shown as saved', async ({ pa
   await start(page, { people: people([{ name: 'Ana Test' }]) })
   await map(page).getByRole('button', { name: /Ana Test/ }).focus()
   await page.keyboard.press('Enter')
+  await page.getByText('More about Ana').click()
   await failWrites(page)
   page.on('dialog', (d) => d.accept())
   await page.getByLabel('Relationship').selectOption('friends')

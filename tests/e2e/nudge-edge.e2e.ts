@@ -141,7 +141,7 @@ test('the nudged person is deleted mid-week: the card goes and nobody else is su
   await button(page, 'Open their page').click()
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
   page.on('dialog', (d) => d.accept())
-  await button(page, 'Edit').click()
+  await page.getByText(/^More about /).click(); await button(page, 'Edit').click()
   await button(page, 'Delete this person').click()
   await expect(page.getByRole('heading', { name, level: 1 })).toHaveCount(0)
   await page.goto('')

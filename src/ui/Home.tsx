@@ -1,10 +1,11 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { backupIsDue, circlesOf, findBridges, getNudge, getSettings, handleNudge, isDormant, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type RelationshipType } from '../data'
+import { backupIsDue, circlesOf, findBridges, getNudge, getPerson, getSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
 import type { Screen } from './App'
 import { currentView, drawMap, groupCircles, type Circle, type Selected, type View } from './drawMap'
 import { Face } from './face'
 import { Info } from './Info'
+import { bridgeLines, ProfileCard } from './ProfileCard'
 import { saveBackup } from './saveBackup'
 import { t } from './strings'
 
@@ -12,7 +13,7 @@ let askLater = false
 let nudgeLater = false // "Later" on the nudge lasts until the app is opened again
 let later = false // "Later" on the backup reminder lasts until the app is opened again
 
-export function Home({ saved, selected, select, go, openPerson, openTask }: { saved: number; selected: Selected; select: (s: Selected) => void; go: (screen: Screen) => void; openPerson: (id: number) => void; openTask: (id: number) => void }) {
+export function Home({ saved, selected, select, go, openPerson, askPerson, openTask }: { saved: number; selected: Selected; select: (s: Selected) => void; go: (screen: Screen) => void; openPerson: (id: number, edit?: boolean) => void; askPerson: (id: number) => void; openTask: (id: number) => void }) {
   const [data, setData] = useState<MapData>()
   const [skills, setSkills] = useState(new Map<number, string[]>())
   const [asked, setAsked] = useState<Awaited<ReturnType<typeof listDueAsks>>>([])
@@ -37,6 +38,9 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   const person = selected && 'person' in selected ? data?.people.find((p) => p.id === selected.person) : undefined
   const circle = selected && 'circle' in selected ? circles.get(selected.circle) : undefined
   const chosen: Selected = person || circle ? selected : null
+  const [details, setDetails] = useState<PersonDetails>()
+  const names = useMemo(() => new Map((data?.people ?? []).map((p) => [p.id, p.name])), [data])
+  useEffect(() => { if (person) getPerson(person.id).then(setDetails, () => setFailed(true)) }, [person?.id, data])
   const members = circle ? data!.people.filter((p) => circlesOf(p).includes(circle.key)) : [] // also those whose home is another circle
 
   // Cards cover the bottom of a narrow screen and the right side of a wide one (see .sheet in styles.css).
@@ -73,7 +77,14 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   const checkBack = !open && !chosen && !moved && !remind && !askLater ? asked[0] : undefined
   const reconnect = !open && !chosen && !moved && !remind && !checkBack && !nudgeLater ? nudge : null
   const handled = async (gotInTouch: boolean) => { if (await change(() => handleNudge(reconnect!.nudge.id, gotInTouch))) setNudge(null) }
-  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, circle?.key, open, remind, checkBack, !!moved, !!reconnect])
+  const shown = useRef(chosen); shown.current = chosen
+  useEffect(() => { // a turned phone moves the cards (bottom ↔ right): measure again once they have moved
+    let f = 0
+    const again = () => { cancelAnimationFrame(f); f = requestAnimationFrame(() => map.current?.show(shown.current, covered())) }
+    addEventListener('resize', again)
+    return () => { removeEventListener('resize', again); cancelAnimationFrame(f) }
+  }, [])
+  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, open, remind, checkBack, !!moved, !!reconnect])
 
   const card = (title: string, content: ComponentChildren, face?: ComponentChildren) => (
     <section class="sheet" ref={sheet} aria-label={title}>
@@ -136,21 +147,23 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
         <p class="small">{t.map.closeness}<Info top terms={['strong', 'weak', 'dormant']} /> {t.map.yourLines}</p>
         <p class="soft small">{t.map.sizes}</p>
       </>)}
-      {!open && person && card(person.name, <>
-        {bridges.has(person.id) && <p>{t.map.bridge(person.name, [person.circle, ...bridges.get(person.id)!.map((k) => circles.get(k)?.name ?? person.otherCircles?.find((c) => nameKey(c) === k) ?? k)])}<Info top terms={['bridge']} /></p>}
-        <p class="soft">{[[person.circle, ...person.otherCircles ?? []].filter(Boolean).join(', '), t.tie[person.tie], t.map.knows(knows)].filter(Boolean).join(' · ')}<Info top terms={[person.tie]} /></p>
-        {isDormant(person) && <p>{t.person.dormant}<Info top terms={['dormant']} /></p>}
-        {!!skills.get(person.id)?.length && <p>{skills.get(person.id)!.slice(0, 4).join(', ')}</p>}
-        <label class="row plain">{t.add.relationship}
-          <select value={person.relationshipType} onChange={async (e) => {
-            const list = e.currentTarget, type = list.value as RelationshipType
-            if (!await change(() => setRelationship(person.id, type))) list.value = person.relationshipType
-          }}>
-            {relationshipTypes.map((r) => <option key={r} value={r}>{t.relationship[r]}</option>)}
-          </select>
-        </label>
-        <button type="button" class="pill main full" onClick={() => openPerson(person.id)}>{t.map.openPerson}</button>
-      </>, <Face name={person.name} type={person.relationshipType} photo={person.photo} />)}
+      {!open && person && details?.person.id === person.id && (
+        <section class="sheet profile" ref={sheet} aria-label={person.name}>
+          <ProfileCard details={details} names={names} bridge={bridgeLines(data!, person.id)} onPick={(id) => tap.current({ person: id })} onAsk={() => askPerson(person.id)} onEdit={() => openPerson(person.id, true)} onTogether={() => openPerson(person.id)}
+            head={<button type="button" class="round" aria-label={t.close} onClick={() => tap.current(null)}>✕</button>}
+            extra={<>
+              <label class="row plain">{t.add.relationship}
+                <select value={person.relationshipType} onChange={async (e) => {
+                  const list = e.currentTarget, type = list.value as RelationshipType
+                  if (!await change(() => setRelationship(person.id, type))) list.value = person.relationshipType
+                }}>
+                  {relationshipTypes.map((r) => <option key={r} value={r}>{t.relationship[r]}</option>)}
+                </select>
+              </label>
+              <button type="button" class="pill" onClick={() => openPerson(person.id)}>{t.map.openPerson}</button>
+            </>} />
+        </section>
+      )}
       {!open && circle && card(circle.name, <>
         <p class="soft">{t.map.people(members.length)}</p>
         {topSkills() && <p>{t.map.goodAt(topSkills())}</p>}

@@ -47,14 +47,14 @@ test('an explanation opens by itself the first time only; the i button opens it 
   await expect(page.getByText('Sample people loaded')).toBeVisible()
   await button(page, 'Map').click(); await menu(page, 'People')
   await button(page, /Lena Berg/).click()
-  const strong = page.getByRole('dialog', { name: 'Strong tie' })
-  await expect(strong).toContainText('first to help')
+  const strong = page.getByRole('dialog', { name: 'Bridge' }) // the gold line comes first; the tie is folded away under "More about Lena"
+  await expect(strong).toContainText('links two groups')
   await page.waitForTimeout(700) // the card slides in
   await page.screenshot({ path: info.outputPath('explain.png') })
   await expect(strong.getByRole('button', { name: 'Got it' })).toBeFocused()
   await strong.getByRole('button', { name: 'Got it' }).click()
   await expect(strong).toHaveCount(0)
-  const i = button(page, 'What is a strong tie?')
+  const i = button(page, 'What is a bridge?')
   await expect(i).toBeFocused() // back where the user was
   const box = (await i.boundingBox())!
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
@@ -62,12 +62,17 @@ test('an explanation opens by itself the first time only; the i button opens it 
   await page.reload() // the app opens on the map again
   await menu(page, 'People'); await button(page, /Lena Berg/).click()
   await expect(page.getByRole('heading', { name: 'Lena Berg' })).toBeVisible()
-  await expect(page.getByRole('dialog')).toHaveCount(0) // seen already
+  const tie = page.getByRole('dialog', { name: 'Strong tie' }) // the bridge is seen already; the tie, beside "Last in touch", explains itself once
+  await expect(tie).toBeVisible()
+  await expect(strong).toHaveCount(0)
+  await tie.getByRole('button', { name: 'Got it' }).click()
   await i.click()
   await expect(strong).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(strong).toHaveCount(0)
 
+  await page.getByText('More about Lena').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0) // nothing new under "More about"
   await button(page, 'Edit').click() // the four ratings explain themselves only when tapped
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await fits(page)).toBe(true)

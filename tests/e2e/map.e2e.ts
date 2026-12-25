@@ -35,17 +35,23 @@ test('sample map: circles are grouped, the bridge stands out, circle and person 
   await page.screenshot({ path: info.outputPath('circle.png') })
 
   await tap(page, 'Lena Berg, Work')
-  await expect(page.getByText('Lena Berg links Old office and Harbour project.')).toBeVisible()
+  const lena = page.getByRole('region', { name: 'Lena Berg' })
+  await expect(lena.locator('.goldline')).toHaveText(/^Your only recorded link between Old office and Harbour project\./)
   await page.waitForTimeout(1200)
   await page.screenshot({ path: info.outputPath('person.png') })
+  await lena.getByText('More about Lena').click()
   await page.getByLabel('Relationship').selectOption('friends')
   await expect(map.getByRole('button', { name: 'Lena Berg, Friends' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Open full page' }).click()
   await expect(page.getByRole('heading', { name: 'Lena Berg' })).toBeVisible()
-  await expect(page.getByText('2 projects. The latest: Spring open day.')).toBeVisible()
-  await expect(page.getByRole('link', { name: /Phone/ })).toHaveAttribute('href', 'tel:+358000000000')
-  await expect(page.getByRole('link', { name: /Email/ })).toHaveAttribute('href', 'mailto:lena@example.com')
+  await expect(page.locator('.entry').filter({ hasText: 'Spring open day' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'See all projects together' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Call', exact: true })).toHaveAttribute('href', 'tel:+358000000000')
+  await expect(page.getByRole('link', { name: 'Email', exact: true })).toHaveAttribute('href', 'mailto:lena@example.com')
+  await page.getByText('More about Lena').click()
+  await expect(page.getByRole('link', { name: /^Phone:/ })).toHaveAttribute('href', 'tel:+358000000000')
+  await expect(page.getByRole('link', { name: /^Email:/ })).toHaveAttribute('href', 'mailto:lena@example.com')
   await expect(page.getByRole('link', { name: /LinkedIn/ })).toHaveAttribute('href', 'https://example.com/')
   await page.screenshot({ path: info.outputPath('profile.png'), fullPage: true })
   await page.getByRole('button', { name: 'Anna Lund' }).click()
@@ -158,6 +164,7 @@ test('add, edit and delete a person by hand', async ({ page }, info) => {
 
   await expect(page.getByRole('heading', { name: 'Olga Test' })).toBeVisible()
   await expect(page.getByText('Winter concert')).toBeVisible()
+  await page.getByText('More about Olga').click()
   await expect(page.getByText('Link: javascript:alert(1)')).toBeVisible()
   await expect(page.getByRole('link')).toHaveCount(0) // shown, but never opened
 
@@ -167,6 +174,7 @@ test('add, edit and delete a person by hand', async ({ page }, info) => {
   await page.getByRole('button', { name: 'People', exact: true }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Olga Tester' })).toBeVisible()
+  await page.getByText('More about Olga').click()
   await page.getByRole('button', { name: 'Edit' }).click()
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Delete this person' }).click()

@@ -58,7 +58,9 @@ test('only one explanation at a time, also when the user taps another i button',
   await sample(page)
   await tap(page, 'Lena Berg, Work') // bridge and strong tie: the bridge, first on the card, opens by itself
   await expect(page.getByRole('dialog', { name: 'Bridge' })).toBeVisible()
-  await page.getByRole('region', { name: 'Lena Berg' }).getByRole('button', { name: /strong tie/i }).focus() // the dialog does not keep focus in, so Tab gets here
+  const lena = page.getByRole('region', { name: 'Lena Berg' })
+  await lena.getByText('More about Lena').focus(); await page.keyboard.press('Enter') // the tie is folded away under it
+  await lena.getByRole('button', { name: /strong tie/i }).focus() // the dialog does not keep focus in, so Tab gets here
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog')).toHaveCount(1)
 })
@@ -66,13 +68,17 @@ test('only one explanation at a time, also when the user taps another i button',
 test('with storage blocked, an explanation does not come back on every visit to the screen', async ({ page }) => {
   await sample(page)
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError') } })
-  await menu(page, 'People'); await button(page, /Ben Okafor/).click()
+  await menu(page, 'People'); await button(page, /Anna Lund/).click() // dormant: the flag explains itself
   const d = page.getByRole('dialog')
   await expect(d).toBeVisible()
   await d.getByRole('button', { name: 'Got it' }).click()
   await button(page, 'People').click()
-  await button(page, /Ben Okafor/).click()
-  await expect(page.getByRole('heading', { name: 'Ben Okafor' })).toBeVisible()
+  await button(page, /Anna Lund/).click() // her second term (tie, then dormant flag) opens now: one at a time
+  await expect(d).toBeVisible()
+  await d.getByRole('button', { name: 'Got it' }).click()
+  await button(page, 'People').click()
+  await button(page, /Anna Lund/).click()
+  await expect(page.getByRole('heading', { name: 'Anna Lund' })).toBeVisible()
   await page.waitForTimeout(300)
   await expect(d).toHaveCount(0)
 })
@@ -89,6 +95,7 @@ test('every i button is at least 44 px, fits at 320 px, and the explanation read
   const [fg, bg] = await d.evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor])
   expect(fg).not.toBe(bg)
   await d.getByRole('button', { name: 'Got it' }).click()
+  await page.getByText('More about Anna').click() // the tie's i button is folded away under it
   for (const i of await page.locator('button.info').all()) {
     const b = (await i.boundingBox())!
     expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44)

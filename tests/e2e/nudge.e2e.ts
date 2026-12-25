@@ -60,7 +60,7 @@ test('no nudge in the first week; then one card with a reason; Later, Not this w
   await expect(intro).toHaveCount(0)
   await page.getByRole('group', { name: 'Map of your people' }).getByRole('button', { name: /^Lena Berg, / }).first().focus()
   await page.keyboard.press('Enter')
-  await expect(page.locator('.sheet')).toContainText('knows 13 of your people') // 12 before, now Sana too
+  await expect(page.locator('.sheet')).toContainText('Knows (13)') // 12 before, now Sana too
 
   await page.clock.setFixedTime(Date.now() + 24 * DAY)
   await page.goto(''); await button(page, 'Later').click()

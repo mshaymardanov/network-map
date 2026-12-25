@@ -244,18 +244,19 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     }
   }
   /** Fits these boxes into the free part of the screen. */
-  function aimAt(boxes: number[][], most = 2.2) {
+  function aimAt(boxes: number[][], most = 2.2, focus?: { x: number; y: number }) {
     const x0 = Math.min(...boxes.map((b) => b[0])) - 16, y0 = Math.min(...boxes.map((b) => b[1])) - 8, x1 = Math.max(...boxes.map((b) => b[2])) + 16, y1 = Math.max(...boxes.map((b) => b[3])) + 16
     const top = room.top ?? 64, tall = Math.max(80, H - top - room.bottom), wide = Math.max(80, W - room.right)
     const k = Math.min(wide / (x1 - x0), tall / (y1 - y0), most)
     const shown = Math.max(k, MIN_K) // past this the map pans: you stay in the middle
-    goal = shown > k ? { k: shown, x: wide / 2 - shown * (x0 + x1) / 2, y: top - shown * y0 } /* starts at the top */ : { k, x: wide / 2 - k * (x0 + x1) / 2, y: top + tall / 2 - k * (y0 + y1) / 2 }
+    goal = shown > k && focus ? { k: shown, x: wide / 2 - shown * focus.x, y: top + tall / 2 - shown * focus.y } /* too much to fit: the chosen person in the middle */
+      : shown > k ? { k: shown, x: wide / 2 - shown * (x0 + x1) / 2, y: top - shown * y0 } /* starts at the top */ : { k, x: wide / 2 - k * (x0 + x1) / 2, y: top + tall / 2 - k * (y0 + y1) / 2 }
     return k
   }
   function aim() {
     const key = sel && 'circle' in sel ? sel.circle : undefined
     const list = sel ? dots.filter((d) => d.on && !(key && d.me)) : dots // a chosen circle fills the screen, without you
-    const k = aimAt([...list.map((d) => [d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r + 16]), ...real.filter((c) => !sel || c.key === key).map((c) => [c.home[0] - c.r, c.home[1] - c.r - 22 / Math.max(fitK, MIN_K), c.home[0] + c.r, c.home[1] + c.r])], key ? 3 : 2.2)
+    const k = aimAt([...list.map((d) => [d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r + 16]), ...real.filter((c) => !sel || c.key === key).map((c) => [c.home[0] - c.r, c.home[1] - c.r - 22 / Math.max(fitK, MIN_K), c.home[0] + c.r, c.home[1] + c.r])], key ? 3 : 2.2, sel && 'person' in sel ? dots.find((d) => d.person?.id === (sel as { person: number }).person) : undefined)
     if (!sel) fitK = k
   }
 
