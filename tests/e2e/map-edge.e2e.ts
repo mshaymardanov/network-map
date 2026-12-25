@@ -25,9 +25,9 @@ async function start(page: Page, data: Record<string, unknown[]>) {
   await expect(page.getByText(`${data.people.length === 1 ? '1 person' : `${data.people.length} people`} saved`)).toBeAttached()
   await page.waitForTimeout(1300) // people float to their place
 }
-/** Where each ball is drawn, without its glow. */
+/** Where each dot is drawn, without its glow. */
 const balls = (page: Page) => page.evaluate(() => [...document.querySelectorAll('svg.map .dot3d[role=button]:not([data-id=me])')].map((g) => {
-  const r = g.querySelector(':scope > circle:last-of-type')!.getBoundingClientRect()
+  const r = g.querySelector(':scope > circle.ball')!.getBoundingClientRect()
   return { name: g.getAttribute('aria-label')!, x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2 }
 }))
 const ball = async (page: Page, name: string) => (await balls(page)).find((b) => b.name.startsWith(name))!
@@ -49,16 +49,23 @@ const layoutProblems = (page: Page) => page.evaluate(() => {
   }
   return bad
 })
+/** A spot of empty sky: no circle, nobody within a tap's reach, no button or card on top. */
+const emptySpot = (page: Page) => page.evaluate(() => {
+  const svg = document.querySelector('svg.map')!, dots = [...svg.querySelectorAll('.dot3d circle.ball')].map((b) => { const q = b.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2] })
+  for (let y = 70; y < innerHeight - 90; y += 10) for (let x = 6; x < innerWidth; x += 10) if (document.elementFromPoint(x, y) === svg && dots.every((d) => Math.hypot(d[0] - x, d[1] - y) > 30)) return [x, y] as const
+  throw new Error('no empty sky')
+})
 const failWrites = (page: Page) => page.evaluate(() => { for (const m of ['add', 'put'] as const) IDBObjectStore.prototype[m] = () => { throw new DOMException('full', 'QuotaExceededError') } })
 
-for (const [n, circles, shown] of [[50, 5, 50], [51, 5, 5], [200, 25, 25]] as const) test(`${n} people in ${circles} circles: all on screen, apart and smooth`, async ({ page }, info) => {
+for (const [n, circles] of [[50, 5], [51, 5], [200, 25]] as const) test(`${n} people in ${circles} circles: everyone drawn, on screen, apart and smooth`, async ({ page }, info) => {
   await start(page, { people: many(n, circles) })
-  expect(await balls(page)).toHaveLength(shown)
+  expect(await balls(page)).toHaveLength(n) // every person is their own dot, at any size of map
   await page.screenshot({ path: info.outputPath('map.png') })
   const fps = await page.evaluate(() => new Promise<number>((done) => { let c = 0; const t0 = performance.now(); const f = (t: number) => { c++; t - t0 > 1500 ? done(c / 1.5) : requestAnimationFrame(f) }; requestAnimationFrame(f) }))
   const all = await balls(page)
   const over = all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < (a.r + b.r) * .8).map((b) => `${a.name} / ${b.name}`))
-  expect(await allOnScreen(page)).toEqual([])
+  // 200 people on a phone or tablet: the map pans instead of shrinking past half size, so only the laptop shows everyone.
+  if (n < 200 || info.project.name === 'mac') expect(await allOnScreen(page)).toEqual([])
   // Speed is only measured in the separate run (`SPEED=1`, one test at a time): other tests running at once slow it down.
   // The test version of Safari draws without the graphics chip, so only the Mac number means anything.
   if (info.project.name === 'mac' && process.env.SPEED) expect(fps).toBeGreaterThan(25)
@@ -84,7 +91,7 @@ test('tapping next to a ball opens it, tapping the background closes it', async 
   await page.mouse.click(b.x + b.r + 9, b.y)
   const card = page.getByRole('region', { name: 'Ana Test' })
   await expect(card).toBeVisible()
-  await page.mouse.click(page.viewportSize()!.width / 2, 20)
+  await page.mouse.click(...await emptySpot(page)) // the top middle holds the switch
   await expect(card).toBeHidden()
 })
 
@@ -103,6 +110,7 @@ test('two fingers zoom in, and do not open anyone', async ({ page }) => {
   await page.waitForTimeout(300)
   expect(await gap()).toBeGreaterThan(before * 1.5)
   await expect(page.getByRole('button', { name: 'Close' })).toBeHidden()
+  await expect(page.getByRole('group', { name: 'Show on the map' }).getByRole('button', { name: 'People' })).toHaveAttribute('aria-pressed', 'true') // the switch follows the zoom
 })
 
 test('zooming out never zooms in, also with 200 people', async ({ page }, info) => {
@@ -153,6 +161,7 @@ for (const [width, height] of [[320, 568], [844, 390], [667, 375]]) test(`cards 
   await page.setViewportSize({ width, height })
   await start(page, { people: people([{ name: 'Maximiliana Test-Example of the Very Long Family Name', circle: 'The neighbourhood gardening club' }, { name: 'Bo Test', circle: 'The neighbourhood gardening club' }]) })
   const bad: Record<string, string[]> = {}
+  if (!await page.getByRole('button', { name: 'What you see' }).isVisible()) await page.getByRole('button', { name: 'Menu' }).click() // under 700 px it is in the menu
   await page.getByRole('button', { name: 'What you see' }).click(); await page.waitForTimeout(500)
   await page.screenshot({ path: info.outputPath('legend.png') })
   bad.legend = await layoutProblems(page)
@@ -206,9 +215,10 @@ test('keyboard focus is kept when a circle opens', async ({ page }) => {
 test('less motion: nothing drifts', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await start(page, { people: many(60, 6) })
-  const before = await balls(page)
+  const still = async () => (await balls(page)).map((b) => ({ ...b, x: Math.round(b.x * 10), y: Math.round(b.y * 10), r: Math.round(b.r * 10) })) // to 0.1 px: WebKit's rounding is not drift
+  const before = await still()
   await page.waitForTimeout(700)
-  expect(await balls(page)).toEqual(before)
+  expect(await still()).toEqual(before)
 })
 
 test('a failed save keeps everything typed, and a second try saves once', async ({ page }) => {

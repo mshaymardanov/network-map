@@ -11,7 +11,7 @@ export interface Settings {
   nudgeFrom: string // YYYY-MM-DD: no reconnect nudge before this day (a week after first use), '' until the app first looks
 }
 const KEY = 'network-map-settings'
-const defaults: Settings = { apiKey: '', model: 'claude-sonnet-5-5', theme: 'auto', colours: { light: {}, dark: {} }, lastBackup: '', simpleMap: false, nudgeFrom: '' }
+const defaults: Settings = { apiKey: '', model: 'claude-sonnet-5-5', theme: 'dark', colours: { light: {}, dark: {} }, lastBackup: '', simpleMap: false, nudgeFrom: '' }
 
 export function getSettings(): Settings {
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return defaults }

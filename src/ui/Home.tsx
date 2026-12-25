@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { backupIsDue, circlesOf, findBridges, getNudge, getSettings, handleNudge, isDormant, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type RelationshipType } from '../data'
 import type { Screen } from './App'
-import { drawMap, groupCircles, type Circle, type Selected } from './drawMap'
+import { currentView, drawMap, groupCircles, type Circle, type Selected, type View } from './drawMap'
 import { Face } from './face'
 import { Info } from './Info'
 import { saveBackup } from './saveBackup'
@@ -23,8 +23,8 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   const [moved, setMoved] = useState<{ text: string; undo: () => void } | null>(null)
   const noted = useRef(false) // the map leaves room for the note
   noted.current = !!moved
-  const [circlesOpen, setCirclesOpen] = useState({ open: 0, all: 0 }) // all stays 0 when the map is small enough to show everyone
-  const refocus = useRef(false), middle = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null), sheet = useRef<HTMLElement>(null), map = useRef<ReturnType<typeof drawMap> | null>(null)
+  const [mapView, setMapView] = useState<View>(currentView())
+  const svg = useRef<SVGSVGElement>(null), sheet = useRef<HTMLElement>(null), map = useRef<ReturnType<typeof drawMap> | null>(null)
 
   const load = async () => {
     const [m, people] = await Promise.all([loadMap(), listPeople()])
@@ -40,7 +40,7 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   const members = circle ? data!.people.filter((p) => circlesOf(p).includes(circle.key)) : [] // also those whose home is another circle
 
   // Cards cover the bottom of a narrow screen and the right side of a wide one (see .sheet in styles.css).
-  const covered = () => !sheet.current ? { bottom: noted.current ? 150 : 84, right: 0 } : innerWidth < 700 ? { bottom: sheet.current.offsetHeight + 24, right: 0 } : { bottom: 24, right: sheet.current.offsetWidth + 24 }
+  const covered = () => ({ top: Math.max(56, ...[...document.querySelectorAll('.home .corner, .home .panel')].map((e) => e.getBoundingClientRect().bottom)) + 8, ...!sheet.current ? { bottom: (noted.current ? 66 : 0) + Math.max(84, innerHeight - (document.querySelector('.home .actions')?.getBoundingClientRect().top ?? innerHeight) + 8), right: 0 } : innerWidth < 700 ? { bottom: sheet.current.offsetHeight + 24, right: 0 } : { bottom: 24, right: sheet.current.offsetWidth + 24 } })
   const drop = useRef((_p: Person, _c: Circle) => {})
   drop.current = async (p, c) => {
     const from = p.circle, fromOthers = p.otherCircles ?? []
@@ -54,8 +54,7 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
   const tap = useRef(select)
   tap.current = (s) => { setOpen(null); select(s) }
   useLayoutEffect(() => {
-    setCirclesOpen({ open: 0, all: 0 })
-    map.current = drawMap(svg.current!, data ?? { people: [], links: [] }, (s) => tap.current(s), chosen, covered(), (open, all) => setCirclesOpen({ open, all }), (p, c) => drop.current(p, c))
+    map.current = drawMap(svg.current!, data ?? { people: [], links: [] }, (s) => tap.current(s), chosen, covered(), setMapView, (p, c) => drop.current(p, c))
     if (back.current) { svg.current!.querySelector<SVGElement>(`[data-id="p${back.current}"]`)?.focus(); back.current = 0 }
     return () => map.current?.stop()
   }, [data])
@@ -68,12 +67,7 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
     if (other && other !== circle && !confirm(t.map.confirmMerge(other.name))) return
     change(async () => { await renameCircle(circle!.name, name); select({ circle: nameKey(name) }) })
   }
-  const all = (on: boolean) => {
-    if (chosen) tap.current(null) // nobody chosen stays hidden inside a closed circle
-    map.current?.openAll(on)
-    refocus.current = true // the pressed button may be gone
-  }
-  useLayoutEffect(() => { if (refocus.current) { refocus.current = false; middle.current?.querySelector('button')?.focus() } }, [circlesOpen])
+  const switchTo = (v: View) => { setMapView(v); map.current?.setView(v) }
   const backup = async () => { try { if (await saveBackup()) { later = true; redraw((n) => n + 1) } } catch { alert(t.data.failed) } }
   const remind = !open && !chosen && !moved && !later && backupIsDue(getSettings().lastBackup, saved)
   const checkBack = !open && !chosen && !moved && !remind && !askLater ? asked[0] : undefined
@@ -87,6 +81,13 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
       {content}
     </section>
   )
+  const key = <>
+    <ul class="key small">
+      {relationshipTypes.map((r) => <li key={r}><span class="dot" style={{ background: `var(--${r})` }} />{t.relationship[r]}</li>)}
+      <li><span class="dot sleep" />{t.map.notInTouch}</li>
+    </ul>
+    <button type="button" class="soft small" aria-expanded={open === 'legend'} onClick={() => { select(null); setOpen('legend') }}>{t.map.legend}</button>
+  </>
   const knows = person ? data!.links.filter((l) => l.includes(person.id)).length : 0
   const topSkills = () => {
     const count = new Map<string, number>()
@@ -98,26 +99,21 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
     <main class="home">
       <div class="sky" aria-hidden="true" />
       <h1 class="hidden">{t.appName}</h1>
-      {!!circlesOpen.all && !open && (
-        <div class="corner middle" ref={middle}>
-          {circlesOpen.open < circlesOpen.all && <button type="button" class="pill" onClick={() => all(true)}>{t.map.openAll}</button>}
-          {!!circlesOpen.open && <button type="button" class="pill" onClick={() => all(false)}>{t.map.closeAll}</button>}
+      {!!data?.people.length && !open && (
+        <div class="corner middle switch" role="group" aria-label={t.map.viewLabel}>
+          {(['circles', 'people'] as const).map((v) => <button type="button" key={v} aria-pressed={mapView === v} onClick={() => switchTo(v)}>{t.map.views[v]}</button>)}
         </div>
       )}
       <svg ref={svg} class="map" role="group" aria-label={t.map.label} />
       {!!data?.people.length && <>
-        <dl class="panel">
-          <div><dt>{t.map.count.people}</dt><dd>{data.people.length}</dd></div>
-          <div><dt>{t.map.count.circles}</dt><dd>{[...circles.values()].filter((c) => c.people.length > 1).length}</dd></div>
-        </dl>
-        <dl class="panel right">
-          <div><dt>{t.map.count.bridges}<Info top quiet terms={['bridge']} /></dt><dd>{bridges.size}</dd></div>
-        </dl>
+        <p class="panel">
+          <span><b>{data.people.length}</b> {t.map.count.people(data.people.length)}</span>
+          <span><b>{[...circles.values()].filter((c) => c.people.length > 1).length}</b> {t.map.count.circles}</span>
+          <span class="gold"><b>{bridges.size}</b> {t.map.count.bridges(bridges.size)}<Info top quiet terms={['bridge']} /></span>
+        </p>
+        {!open && !chosen && <div class="keycorner">{key}</div>}
       </>}
       {(data || failed) && <p class={failed || !data?.people.length ? 'soft hint' : 'hidden'} role="status">{failed ? t.loadFailed : data!.people.length ? t.map.saved(data!.people.length) : t.placeholder.map}</p>}
-      <button type="button" class="pill round corner left" aria-label={t.map.legend} aria-expanded={open === 'legend'} onClick={() => { select(null); setOpen(open === 'legend' ? null : 'legend') }}>
-        <svg width="20" height="20" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="var(--work)" /><circle cx="15" cy="7" r="3.5" fill="var(--friends)" /><circle cx="10" cy="15" r="4" fill="var(--family)" /></svg>
-      </button>
       <button type="button" class="pill round corner" aria-label={t.menu} aria-expanded={open === 'menu'} onClick={() => { select(null); setOpen(open === 'menu' ? null : 'menu') }}>
         <svg width="20" height="20" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
       </button>
@@ -128,6 +124,7 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
       {open === 'menu' && (
         <nav class="sheet menu" aria-label={t.menu} ref={sheet}>
           {(['tasks', 'people', 'settings'] as const).map((id) => <button type="button" key={id} onClick={() => go(id)}>{t.screens[id]}</button>)}
+          <div class="menukey">{key}</div>
           <button type="button" class="soft" onClick={() => setOpen(null)}>{t.close}</button>
         </nav>
       )}
@@ -159,7 +156,6 @@ export function Home({ saved, selected, select, go, openPerson, openTask }: { sa
         {topSkills() && <p>{t.map.goodAt(topSkills())}</p>}
         <div class="buttons">
           <button type="button" class="pill" onClick={rename}>{t.map.rename}</button>
-          {!!circlesOpen.all && <button type="button" class="pill" onClick={() => { tap.current(null); map.current?.close(circle.key) }}>{t.map.closeCircle}</button>}
         </div>
       </>)}
       {remind && (

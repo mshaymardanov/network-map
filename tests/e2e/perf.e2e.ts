@@ -18,13 +18,23 @@ async function start(page: Page, people: unknown[], settings: Record<string, unk
   await expect(page.getByText('Everything from the backup is back.')).toBeVisible()
   await page.getByRole('button', { name: 'Map', exact: true }).click()
 }
-/** Drags the empty map at the bottom left (a mouse drag works on every device size here). */
+/** Drags the map at the right edge, halfway down: the bottom left holds the colour key (a mouse drag works on every device size here). */
 const pan = async (page: Page) => {
-  const { height } = page.viewportSize()!
-  await page.mouse.move(12, height - 40); await page.mouse.down()
-  for (let i = 1; i <= 8; i++) await page.mouse.move(12 + i * 8, height - 40 - i * 4)
+  const { width, height } = page.viewportSize()!
+  await page.mouse.move(width - 12, height / 2); await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(width - 12 - i * 8, height / 2 - i * 4)
   await page.mouse.up()
 }
+/** A scroll and a two-finger pinch in the middle of the map, sent as the browser would (made-up fingers cannot be captured). */
+const scroll = (page: Page) => page.evaluate(() => document.querySelector('svg.map')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true, cancelable: true })))
+const pinch = (page: Page) => page.evaluate(() => {
+  const svg = document.querySelector('svg.map')!, x = innerWidth / 2, y = innerHeight / 2
+  svg.setPointerCapture = () => {}
+  const send = (type: string, pointerId: number, dx: number) => svg.dispatchEvent(new PointerEvent(type, { pointerId, clientX: x + dx, clientY: y, bubbles: true, pointerType: 'touch' }))
+  send('pointerdown', 1, -20); send('pointerdown', 2, 20)
+  for (let i = 1; i <= 5; i++) { send('pointermove', 1, -20 + 2 * i); send('pointermove', 2, 20 - 2 * i) }
+  send('pointerup', 1, -10); send('pointerup', 2, 10)
+})
 /** How many times the people on the map were moved during `ms`. */
 const moves = (page: Page, ms: number, during?: () => Promise<unknown>) => Promise.all([page.evaluate((ms) => new Promise<number>((done) => {
   let n = 0
@@ -33,23 +43,35 @@ const moves = (page: Page, ms: number, during?: () => Promise<unknown>) => Promi
   setTimeout(() => { o.disconnect(); done(n) }, ms)
 }), ms), during?.()]).then(([n]) => n)
 
-test('300 people, all circles open: the map rests once settled and moves again on a pinch or scroll', async ({ page }, info) => {
+/** Waits until people have settled (a slow tablet takes a few seconds), then demands a full stop: not one redraw while you only look. */
+const rests = async (page: Page, ms = 1000) => {
+  await expect.poll(() => moves(page, 500), { timeout: 15_000 }).toBe(0)
+  expect(await moves(page, ms)).toBe(0)
+}
+
+test('300 people, everyone drawn: the map rests once settled and moves again on a pan, scroll or pinch', async ({ page }, info) => {
   test.slow()
   await start(page, many(300, 30))
-  await page.getByRole('button', { name: 'Open all' }).click()
   await page.waitForTimeout(3000)
   await expect(page.locator('svg.map .dot3d[role=button]:not([data-id=me])')).toHaveCount(300)
   await page.screenshot({ path: info.outputPath('300.png') })
-  expect(await moves(page, 1200)).toBe(0) // nothing is redrawn while you only look
+  await rests(page, 1200) // nothing is redrawn while you only look
   expect(await moves(page, 800, () => pan(page))).toBeGreaterThan(0)
-  await page.waitForTimeout(2000)
-  expect(await moves(page, 1000)).toBe(0) // and rests again
+  await rests(page) // and rests again
+  for (const touch of [scroll, pinch]) {
+    expect(await moves(page, 800, () => touch(page))).toBeGreaterThan(0)
+    await rests(page)
+  }
+  for (const v of ['People', 'Circles']) { // the switch wakes the map for its names, then it rests
+    await page.getByRole('group', { name: 'Show on the map' }).getByRole('button', { name: v }).click()
+    await rests(page)
+  }
   // Frames while panning by hand: only the separate speed run on the Mac measures this.
   if (info.project.name === 'mac' && process.env.SPEED) {
     const fps = page.evaluate(() => new Promise<number>((done) => { let c = 0; const t0 = performance.now(); const f = (t: number) => { c++; t - t0 > 1500 ? done(c / 1.5) : requestAnimationFrame(f) }; requestAnimationFrame(f) }))
-    const { height } = page.viewportSize()!
-    await page.mouse.move(40, height - 60); await page.mouse.down()
-    for (let i = 0; i < 30; i++) { await page.mouse.move(40 + i * 6, height - 60 - i * 3); await page.waitForTimeout(40) }
+    const { width, height } = page.viewportSize()!
+    await page.mouse.move(width - 12, height / 2); await page.mouse.down()
+    for (let i = 0; i < 30; i++) { await page.mouse.move(width - 12 - i * 6, height / 2 - i * 3); await page.waitForTimeout(40) }
     await page.mouse.up()
     expect(await fps).toBeGreaterThan(25)
   }

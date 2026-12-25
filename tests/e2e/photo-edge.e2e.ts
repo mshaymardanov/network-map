@@ -146,24 +146,35 @@ test('dark mode at 320 px: the photo row fits and the tap areas stay 44 px', asy
   await page.screenshot({ path: info.outputPath('dark320.png'), fullPage: true })
 })
 
-test('a restored backup with photos: 60 people, Open all, every photo sits inside its ball', async ({ page }, info) => {
+test('a restored backup with photos: 60 people; photos on bridges always, on others once zoomed in, always inside the dot', async ({ page }, info) => {
   await page.goto('')
   const colours = await Promise.all(['#c33', '#3a6', '#36c'].map((c) => jpeg(page, c)))
-  await restore(page, Array.from({ length: 60 }, (_, i) => someone(i + 1, i % 2 ? colours[i % 3] : undefined)))
+  // Test1..Test4 are also in the next circle: bridges. Every second person has a photo, so two bridges with and two without.
+  await restore(page, Array.from({ length: 60 }, (_, i) => ({ ...someone(i + 1, i % 2 ? colours[i % 3] : undefined), ...(i < 4 ? { otherCircles: [`Group ${(i + 2) % 6}`] } : {}) })))
   await button(page, 'Map').click()
-  await page.waitForTimeout(1300)
-  await button(page, 'Open all').click()
   await expect(map(page).getByRole('button', { name: /^Test\d+ Person/ })).toHaveCount(60)
   await page.waitForTimeout(1500)
-  const balls = await page.evaluate(() => [...document.querySelectorAll('svg.map .dot3d[role=button]')].filter((g) => /^Test/.test(g.getAttribute('aria-label')!)).map((g) => {
-    const ball = g.querySelector(':scope > circle:last-of-type')!.getBoundingClientRect(), img = g.querySelector('image.photo')?.getBoundingClientRect()
-    return { photo: !!img, inside: !img || (img.width <= ball.width + .5 && Math.abs(img.x + img.width / 2 - (ball.x + ball.width / 2)) < 1), clipped: !img || getComputedStyle(g.querySelector('image.photo')!).clipPath !== 'none', text: g.querySelector('text.initial')!.textContent }
+  const balls = () => page.evaluate(() => [...document.querySelectorAll('svg.map .dot3d[role=button]')].filter((g) => /^Test/.test(g.getAttribute('aria-label')!)).map((g) => {
+    const ball = g.querySelector(':scope > circle.ball')!.getBoundingClientRect(), photo = g.querySelector('image.photo'), img = photo?.getBoundingClientRect()
+    return { bridge: g.classList.contains('bridge'), photo: !!img, shown: photo?.getAttribute('visibility') === 'visible', inside: !img || (img.width <= ball.width + .5 && Math.abs(img.x + img.width / 2 - (ball.x + ball.width / 2)) < 1), clipped: !img || getComputedStyle(photo!).clipPath !== 'none', text: g.querySelector('text.initial')!.textContent }
   }))
-  expect(balls.filter((b) => b.photo)).toHaveLength(30)
-  expect(balls.every((b) => b.inside && b.clipped)).toBe(true)
-  expect(balls.filter((b) => b.photo).every((b) => b.text === '')).toBe(true)
-  expect(balls.filter((b) => !b.photo).every((b) => b.text !== '')).toBe(true)
+  const fitted = await balls()
+  expect(fitted.filter((b) => b.photo)).toHaveLength(30)
+  expect(fitted.filter((b) => b.bridge)).toHaveLength(4)
+  expect(fitted.every((b) => b.inside && b.clipped)).toBe(true)
+  expect(fitted.filter((b) => b.photo).every((b) => b.text === '')).toBe(true)
+  expect(fitted.filter((b) => b.photo && b.bridge).every((b) => b.shown)).toBe(true)
+  expect(fitted.filter((b) => b.photo && !b.bridge).some((b) => b.shown)).toBe(false) // too small to show at first
+  expect(fitted.filter((b) => !b.photo && b.bridge).every((b) => b.text !== '')).toBe(true) // initials instead
+  expect(fitted.filter((b) => !b.bridge).every((b) => b.text === '')).toBe(true) // ordinary people: no initials
   await page.screenshot({ path: info.outputPath('crowded.png') })
+  // Zoom in far (past 2.4 times the fitted size): photos show on everyone who has one.
+  for (let i = 0; i < 3; i++) await page.evaluate(() => document.querySelector('svg.map')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -300, clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true, cancelable: true })))
+  await page.waitForTimeout(800)
+  const zoomed = await balls()
+  expect(zoomed.filter((b) => b.photo).every((b) => b.shown)).toBe(true)
+  expect(zoomed.every((b) => b.inside && b.clipped)).toBe(true)
+  await page.screenshot({ path: info.outputPath('zoomed.png') })
 })
 
 test('a backup with a photo that is not a JPEG is refused and nothing is replaced', async ({ page }) => {

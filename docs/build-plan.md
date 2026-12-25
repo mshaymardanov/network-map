@@ -1,6 +1,6 @@
 # Build plan: Network Map, version 1
 
-Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 done, milestone 13 done, milestone 14 done, milestone 15 done (smooth on a real iPhone), milestone 16 done, milestone 17 done, milestone 18 done, milestone 19 done, stage 1.1 and 1.2 done; next the new design (see the checklist below)** · 24 Dec 2026
+Status: **approved, milestone 1 done, design accepted, milestone 2 done, milestone 3 done, milestone 5 done, milestone 7 done, milestone 7b done, milestone 8 done, v1.0 released, milestone 9 done, milestone 10 done, milestone 11 done, milestone 12 done, milestone 13 done, milestone 14 done, milestone 15 done (smooth on a real iPhone), milestone 16 done, milestone 17 done, milestone 18 done, milestone 19 done, stage 1.1 and 1.2 done; new design Part A done on `design-polish`, waiting for the owner's OK (see the checklist below)** · 24 Dec 2026
 
 ## Decisions from the interview
 
@@ -202,25 +202,25 @@ Marks: [x] done · [~] in progress · [?] built, waiting for the owner's OK · [
 
 ### Step 2 · New design (branch `design-polish`), built in two parts, stopping after each
 Look and layout only; no working feature is removed without asking. Before and after screenshots, laptop and iPhone size.
-- [ ] Part A: colours, dots, bridges, circle layout and the Circles / People switch.
-  - [ ] Colours for dark (default) and light from the spec; the whole app follows one setting, dark by default (replaces 1.8). The owner's own colour changes are kept.
-  - [ ] Dark: a sparse, still field of tiny stars instead of the dot grid; light: none.
-  - [ ] Font Inter (must be bundled with the app: no external fonts).
-  - [ ] Glow only for me, bridges and the selected person; gold only for me, bridges and bridge text.
-  - [ ] People: flat dots, strong tie about 20 px, others 15 px; not in touch for a year: 13 px outlined dot, name in quieter text, not faded.
-  - [ ] Two relationship types split the dot in halves, more in equal slices (replaces the split ring).
-  - [ ] Bridge: 36 px, photo or initials, gold ring, soft gold glow, name always shown; gold line to the edge of a second circle.
-  - [ ] Tap area at least 44 px where there is room; where dots are closer, a tap picks the nearest person.
-  - [ ] Circles view (default): circle name and count, dots without names, one gold line per bridge.
-  - [ ] People view: same positions, first names (plus surname initial when two share a first name in one circle), gold lines to each person a bridge connects.
-  - [ ] Zooming in shows names (phone and laptop, the switch follows); tapping a circle zooms to it; zooming further shows photos.
-  - [ ] Positions never change between views; moves about half a second, instant with reduce motion.
-  - [ ] Circles: soft fill stronger at the edge, thin border, name and count above; never touching; names never cover a circle or button.
-  - [ ] Laptop: full width, circles around me; phone: two loose columns; more circles than fit: smaller first, then panning. Test 3, 8 and 15 circles.
-  - [ ] Links between other people thin and faint.
-  - [ ] Screen furniture: top left "60 people, 8 circles, 2 bridges"; top centre the switch; top right menu; bottom centre "Add a project" and "Get help with a task"; colour key bottom left on a laptop, in the menu on a phone.
-  - [ ] Drag and drop between circles and its Undo keep working; "Simple map" still works.
-- [ ] Stop: screenshots → [?] waiting for OK.
+- [x] Part A: colours, dots, bridges, circle layout and the Circles / People switch. Built 25 Dec; 737 browser tests + 5 speed tests + 175 unit tests pass; privacy review PASS.
+  - [x] Colours for dark (default) and light from the spec; the whole app follows one setting, dark by default (replaces 1.8). The owner's own colour changes are kept. Note: existing installs keep their saved "Same as device"; only new installs start dark.
+  - [x] Dark: a sparse, still field of tiny stars instead of the dot grid; light: none.
+  - [x] Font Inter (already bundled in public/fonts: no external fonts).
+  - [x] Glow only for me, bridges and the selected person; gold only for me, bridges and bridge text.
+  - [x] People: flat dots, strong tie about 20 px, others 15 px; not in touch for a year: 13 px outlined dot, name in quieter text, not faded. Owner OK (24 Dec): influence and "knows many" no longer change the size.
+  - [x] Two relationship types split the dot in halves, more in equal slices (replaces the split ring).
+  - [x] Bridge: 36 px, photo or initials, gold ring, soft gold glow, name always shown; gold line to the edge of a second circle.
+  - [x] Tap area at least 44 px where there is room; where dots are closer, a tap picks the nearest person.
+  - [x] Circles view (default): circle name and count, dots without names, one gold line per bridge.
+  - [x] People view: same positions, first names (plus surname initial when two share a first name in one circle), gold lines to each person a bridge connects.
+  - [x] Zooming in shows names (phone and laptop, the switch follows); tapping a circle zooms to it; zooming further shows photos.
+  - [x] Positions never change between views; moves about half a second, instant with reduce motion.
+  - [x] Circles: soft fill stronger at the edge, thin border, name and count above; never touching; names never cover a circle or button.
+  - [x] Laptop: full width, circles around me; phone: two loose columns; more circles than fit: smaller first, then panning. Test 3, 8 and 15 circles.
+  - [x] Links between other people thin and faint.
+  - [x] (Owner OK, 24 Dec: the extra explanations of the old legend stay behind "What you see" next to the key.) Screen furniture: top left "60 people, 8 circles, 2 bridges"; top centre the switch; top right menu; bottom centre "Add a project" and "Get help with a task"; colour key bottom left on a laptop, in the menu on a phone.
+  - [x] Drag and drop between circles and its Undo keep working; "Simple map" still works.
+- [x] Stop: screenshots → approved by the owner on 25 Dec 2026; committed on `design-polish`. Kept as approved: Open: "Other" grey and "Community" green are hard to tell apart for red-green colour blindness.
 - [ ] Part B: the profile panel, then the other pages.
   - [ ] Profile: 400 px panel on the right on a laptop with the map moved so the person and links are in view; bottom sheet on a phone that pulls up to full height.
   - [ ] Order: photo or initials, name, relationship and circle; for a bridge one gold sentence ("Your only recorded link between …") only when recorded links support it; Ask, Call, Email (Call and Email only when they exist); four ratings as five short bars with "4 of 5" and last in touch; Good at, Projects together, Knows as chips; closed "More about" with everything else, including Edit.

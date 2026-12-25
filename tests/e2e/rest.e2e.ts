@@ -14,7 +14,7 @@ async function drag(page: Page, from: readonly [number, number], to: readonly [n
   for (let i = 1; i <= 12; i++) await page.mouse.move(from[0] + (to[0] - from[0]) * i / 12, from[1] + (to[1] - from[1]) * i / 12)
   await page.mouse.up()
 }
-async function sample(page: Page, open = true) {
+async function sample(page: Page) {
   // Counts animation frames asked for, and pointer listeners on the map (added minus removed).
   await page.addInitScript(() => {
     const w = window as unknown as { rafs: number; downs: number }
@@ -38,7 +38,6 @@ async function sample(page: Page, open = true) {
   await expect(page.getByText('Sample people loaded')).toBeVisible()
   await button(page, 'Map').click(); await button(page, 'Later').click()
   await page.waitForTimeout(1800)
-  if (open) { await button(page, 'Open all').click(); await page.waitForTimeout(1800) } // Milo Harp sits inside a closed circle at first
 }
 const rafsDuring = async (page: Page, ms: number) => {
   const a = await page.evaluate(() => (window as unknown as { rafs: number }).rafs)
@@ -47,14 +46,19 @@ const rafsDuring = async (page: Page, ms: number) => {
 }
 const where = (page: Page, name: string) => ball(page, name).getAttribute('transform')
 
-test('the map rests, then wakes for Open all, a tap on a person, closing the card and a resize', async ({ page }) => {
-  await sample(page, false)
+test('the map rests, then wakes for the switch, a tap on a person, closing the card and a resize', async ({ page }) => {
+  await sample(page)
   expect(await rafsDuring(page, 1000)).toBe(0) // resting: no frames at all
-  const n = await page.locator('svg.map .dot3d').count()
-  await button(page, 'Open all').click()
+  const n = await page.locator('svg.map .dot3d').count(), shown = () => page.locator('svg.map text.name:not(.gone)').count(), few = await shown()
+  const switched = rafsDuring(page, 600)
+  await page.getByRole('group', { name: 'Show on the map' }).getByRole('button', { name: 'People' }).click()
+  expect(await switched).toBeGreaterThan(0) // woke to place the names
   await page.waitForTimeout(1800)
-  expect(await page.locator('svg.map .dot3d').count()).toBeGreaterThan(n)
+  expect(await shown()).toBeGreaterThan(few)
+  expect(await page.locator('svg.map .dot3d').count()).toBe(n) // nobody added or removed
   expect(await rafsDuring(page, 800)).toBe(0)
+  await page.getByRole('group', { name: 'Show on the map' }).getByRole('button', { name: 'Circles' }).click()
+  await page.waitForTimeout(1800)
 
   const before = await where(page, 'Milo Harp')
   await ball(page, 'Milo Harp').focus(); await page.keyboard.press('Enter')
@@ -80,12 +84,11 @@ test('the map rests, then wakes for Open all, a tap on a person, closing the car
 
 test('a name shows on focus even when the map is asleep; tapping you lights your lines', async ({ page }) => {
   await sample(page)
-  // Pick someone whose name is hidden at rest.
-  const hidden = page.locator('svg.map text.name.gone').first()
-  await expect(hidden).toHaveCount(1)
-  const name = (await hidden.textContent())!
-  await ball(page, name).focus()
-  await expect(page.locator('svg.map text.name', { hasText: name }).first()).not.toHaveClass(/gone/)
+  // Pick someone whose name is hidden at rest. Each dot's name is drawn in the same order as the dots.
+  const i = await page.locator('svg.map text.name').evaluateAll((ts) => ts.findIndex((t) => t.classList.contains('gone')))
+  expect(i).toBeGreaterThan(0)
+  await page.locator('svg.map g.dot3d').nth(i).focus()
+  await expect(page.locator('svg.map text.name').nth(i)).not.toHaveClass(/gone/)
   await map(page).locator('[data-id=me]').focus(); await page.keyboard.press('Enter')
   await expect(map(page)).toHaveClass(/lit/)
   await expect(map(page)).not.toHaveClass(/lit/, { timeout: 5000 })
@@ -112,7 +115,7 @@ test('leaving the map leaves no loop running; coming back draws it', async ({ pa
 test('after a move and Undo the map has one set of pointer listeners, not one per redraw', async ({ page }) => {
   await sample(page)
   const downs = await page.evaluate(() => (window as unknown as { downs: number }).downs)
-  await drag(page, await middle(ball(page, 'Milo Harp').locator('circle').last().boundingBox()), await middle(page.locator('svg.map circle.hull[data-circle="family"]').boundingBox()))
+  await drag(page, await middle(ball(page, 'Milo Harp').locator('circle.ball').boundingBox()), await middle(page.locator('svg.map circle.hull[data-circle="family"]').boundingBox()))
   const note = page.getByRole('status').filter({ hasText: 'Moved Milo Harp to Family' })
   await expect(note).toBeVisible()
   await note.getByRole('button', { name: 'Undo' }).click()
@@ -135,7 +138,7 @@ test('move a person and Undo, three times: nobody else changes circle', async ({
   await sample(page)
   const before = await allCircles(page)
   for (let i = 0; i < 3; i++) {
-    await drag(page, await middle(ball(page, 'Milo Harp').locator('circle').last().boundingBox()), await middle(page.locator('svg.map circle.hull[data-circle="family"]').boundingBox()))
+    await drag(page, await middle(ball(page, 'Milo Harp').locator('circle.ball').boundingBox()), await middle(page.locator('svg.map circle.hull[data-circle="family"]').boundingBox()))
     const note = page.getByRole('status').filter({ hasText: 'Moved Milo Harp to Family' })
     await expect(note).toBeVisible()
     await note.getByRole('button', { name: 'Undo' }).click()

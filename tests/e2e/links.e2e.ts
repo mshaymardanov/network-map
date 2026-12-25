@@ -14,7 +14,7 @@ test('tap Lena Berg: her lines light up, the people she knows stand out across c
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
   await button(page, 'Map').click(); await button(page, 'Later').click()
-  await button(page, 'Open all').click(); await page.waitForTimeout(1500)
+  await page.waitForTimeout(1500)
 
   await ball(page, 'Lena Berg').focus(); await page.keyboard.press('Enter')
   const card = page.locator('.sheet')
@@ -27,7 +27,9 @@ test('tap Lena Berg: her lines light up, the people she knows stand out across c
   await expect(page.locator('svg.map .wire.lit.faded')).toHaveCount(0)
   await page.waitForTimeout(1000) // your line fades in
   expect(await lit.evaluateAll((ls) => ls.every((l) => +getComputedStyle(l).opacity > .4))).toBe(true)
-  await expect(page.locator('svg.map .dot3d.near')).toHaveCount(n + 1) // you too
+  // Everyone she knows and you stand out, and so do the people of her other circle (she is a bridge).
+  expect(await page.locator('svg.map .dot3d.near').count()).toBeGreaterThanOrEqual(n + 1)
+  await expect(page.locator('svg.map [data-id=me]')).toHaveClass(/near/)
   await expect(page.locator('svg.map .dot3d.near.faded')).toHaveCount(0)
   const circles = await page.locator('svg.map .dot3d.near').evaluateAll((ds) => new Set(ds.filter((d) => d.getAttribute('data-id') !== 'me').map((d) => d.getAttribute('aria-label')?.split(', ')[1])).size)
   expect(circles).toBeGreaterThan(1) // her links reach into more than one circle
@@ -44,7 +46,7 @@ test('someone you have lost touch with: their line to you is quiet', async ({ pa
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
   await button(page, 'Map').click(); await button(page, 'Later').click()
-  await button(page, 'Open all').click(); await page.waitForTimeout(1500)
+  await page.waitForTimeout(1500)
   await ball(page, 'Anna Lund').focus(); await page.keyboard.press('Enter')
   await expect(page.locator('svg.map .wire.mine.lit.sleep')).toHaveCount(1)
 })

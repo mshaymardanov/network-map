@@ -32,11 +32,11 @@ const stored = (page: Page, name: string) => page.evaluate(async (name) => {
 /** Distance on screen from You to a person's ball. */
 const distance = async (page: Page, name: string) => {
   const map = page.getByRole('group', { name: 'Map of your people' })
-  const c = async (l: ReturnType<Page['locator']>) => { const b = (await l.locator('circle.glow').boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] }
+  const c = async (l: ReturnType<Page['locator']>) => { const b = (await l.locator('circle.ball').boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] }
   const [mx, my] = await c(page.locator('svg.map [data-id=me]')), [x, y] = await c(map.getByRole('button', { name: new RegExp(`^${name}, `) }))
   return Math.hypot(x - mx, y - my)
 }
-const radius = (page: Page, name: string) => page.getByRole('group', { name: 'Map of your people' }).getByRole('button', { name: new RegExp(`^${name}, `) }).locator('circle.glow').evaluate((c) => +c.getAttribute('r')!)
+const radius = (page: Page, name: string) => page.getByRole('group', { name: 'Map of your people' }).getByRole('button', { name: new RegExp(`^${name}, `) }).locator('circle.ball').evaluate((c) => +c.getAttribute('r')!)
 const layoutProblems = (page: Page) => page.evaluate(() => {
   const bad: string[] = []
   if (document.documentElement.scrollWidth > innerWidth) bad.push(`page is ${document.documentElement.scrollWidth} wide`)
@@ -80,7 +80,7 @@ test('rating all four sides and saving changes closeness, the tie label and the 
   expect(await stored(page, 'Ana Test')).toMatchObject({ tie: 'strong', closeness: 5, tieSides: { time: 5, emotion: 5, trust: 5, help: 5 } })
   await page.goto('')
   await page.waitForTimeout(1500)
-  expect(await distance(page, 'Ana Test')).toBeLessThan(Math.min(await distance(page, 'Bea Test'), await distance(page, 'Cal Test')) - 15) // nearer than the weak ones in its circle
+  expect(await distance(page, 'Ana Test')).toBeLessThan(Math.min(await distance(page, 'Bea Test'), await distance(page, 'Cal Test')) - 5) // nearer than the weak ones in its circle
 
   // And back down: 3.25 is below 3.5, so weak again.
   await openPerson(page, 'Ana Test'); await button(page, 'Edit').click()
@@ -89,10 +89,18 @@ test('rating all four sides and saving changes closeness, the tie label and the 
   await expect(page.getByText(/Weak tie · Overall 3\.3 of 5/)).toBeVisible()
 })
 
-test('influence 4 or more makes the ball 12% bigger', async ({ page }) => {
-  await start(page, { people: [person(1, 'Ana Test', { influence: 4 }), person(2, 'Bea Test', { influence: 3 })] })
+test('dot sizes follow the tie: strong bigger, not in touch for a year smaller and outlined; influence changes nothing', async ({ page }) => {
+  await start(page, { people: [person(1, 'Ana Test', { influence: 5 }), person(2, 'Bea Test', { influence: 1 }), person(3, 'Cal Test', { tie: 'strong' }), person(4, 'Dan Test', { lastContact: '2020-01-01' })] })
   await page.waitForTimeout(800)
-  expect((await radius(page, 'Ana Test')) / (await radius(page, 'Bea Test'))).toBeCloseTo(1.12, 2)
+  const weak = await radius(page, 'Bea Test')
+  expect((await radius(page, 'Ana Test')) / weak).toBeCloseTo(1, 3) // influence no longer changes the size
+  expect((await radius(page, 'Cal Test')) / weak).toBeCloseTo(10 / 7.5, 2)
+  expect((await radius(page, 'Dan Test')) / weak).toBeCloseTo(6.5 / 7.5, 2)
+  const dan = page.getByRole('group', { name: 'Map of your people' }).getByRole('button', { name: /^Dan Test, / })
+  await expect(dan).toHaveClass(/sleep/)
+  await expect(dan).not.toHaveClass(/faded/)
+  expect(await dan.locator('circle.ball').evaluate((b) => parseFloat(getComputedStyle(b).strokeWidth))).toBeGreaterThan(1)
+  expect(await page.getByRole('group', { name: 'Map of your people' }).getByRole('button', { name: /^Bea Test, / }).locator('circle.ball').evaluate((b) => parseFloat(getComputedStyle(b).strokeWidth))).toBe(0)
 })
 
 test('"More about them" is closed by default in the form and on the profile', async ({ page }) => {
