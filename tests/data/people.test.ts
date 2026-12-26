@@ -43,10 +43,9 @@ test('people from one project know each other; renaming moves the whole circle',
   expect(await db.people.filter((p) => p.circle === 'Singers').count()).toBe(6)
 })
 
-test('the sample has two bridges: Lena between the office and the harbour, Ned between town and the choir', async () => {
+test('the sample has one bridge: Lena between the office and the harbour; Ned, in two circles, is not one', async () => {
   await replaceAll(sampleData())
-  const ned = (await db.people.toArray()).find((p) => p.name === 'Ned Forge')!.id
-  expect([...findBridges(await loadMap())]).toEqual([[1, ['harbour project']], [ned, ['choir']]])
+  expect([...findBridges(await loadMap())]).toEqual([[1, ['harbour project']]])
 })
 test('bridges: several separate links between two circles means nobody is the only link', () => {
   const people = ['A', 'A', 'B', 'B', 'C', ''].map((circle, i) => ({ id: i + 1, circle })) as MapData['people']
@@ -75,11 +74,11 @@ test('contact details open only as phone, email or web link', () => {
   for (const bad of ['javascript:alert(1)', ' JavaScript:alert(1)', 'java\nscript:alert(1)', 'data:text/html,x', 'file:///etc', 'sms:1', '']) expect(href('link', bad), bad).toBe(null)
 })
 
-test('someone in two circles is a bridge between them', async () => {
+test('someone in two circles is not a bridge by that alone', async () => {
   const p = (id: number, circle: string, otherCircles?: string[]) => ({ id, name: `P${id}`, circle, otherCircles } as never)
   const people = [p(1, 'A'), p(2, 'A'), p(3, 'B'), p(4, 'B'), p(5, 'A', ['b', 'C', 'a'])]
   expect(circlesOf(people[4] as never)).toEqual(['a', 'b', 'c'])
-  expect(findBridges({ people, links: [] }).get(5)).toEqual(['b']) // C has only them, so it links nothing
+  expect(findBridges({ people, links: [] }).size).toBe(0) // the map shows several circles with colours, not gold
 })
 test('moving someone to one of their other circles drops it from the others, and keeps the rest', async () => {
   const id = await db.people.add({ name: 'Ava', circle: 'A', otherCircles: ['B', 'C'], relationshipType: 'work', contactFrequency: 'rarely', lastContact: '', tie: 'weak', contacts: [], supportTypes: [], careerResources: [], notes: '', visibility: 'private' } as never)

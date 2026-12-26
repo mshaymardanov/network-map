@@ -208,8 +208,8 @@ Look and layout only; no working feature is removed without asking. Before and a
   - [x] Font Inter (already bundled in public/fonts: no external fonts).
   - [x] Glow only for me, bridges and the selected person; gold only for me, bridges and bridge text.
   - [x] People: flat dots, strong tie about 20 px, others 15 px; not in touch for a year: 13 px outlined dot, name in quieter text, not faded. Owner OK (24 Dec): influence and "knows many" no longer change the size.
-  - [x] Two relationship types split the dot in halves, more in equal slices (replaces the split ring).
-  - [x] Bridge: 36 px, photo or initials, gold ring, soft gold glow, name always shown; gold line to the edge of a second circle.
+  - [x] Two relationship types split the dot in halves, more in equal slices (replaces the split ring). Replaced on 26 Dec by the circle colours below.
+  - [x] Bridge: 36 px, photo or initials, gold ring, soft gold glow, name always shown; gold line to the edge of a second circle. From 26 Dec a bridge is only someone who links two circles through who knows whom; being in two circles is shown by colours (below).
   - [x] Tap area at least 44 px where there is room; where dots are closer, a tap picks the nearest person.
   - [x] Circles view (default): circle name and count, dots without names, one gold line per bridge.
   - [x] People view: same positions, first names (plus surname initial when two share a first name in one circle), gold lines to each person a bridge connects.
@@ -220,6 +220,20 @@ Look and layout only; no working feature is removed without asking. Before and a
   - [x] Links between other people thin and faint.
   - [x] (Owner OK, 24 Dec: the extra explanations of the old legend stay behind "What you see" next to the key.) Screen furniture: top left "60 people, 8 circles, 2 bridges"; top centre the switch; top right menu; bottom centre "Add a project" and "Get help with a task"; colour key bottom left on a laptop, in the menu on a phone.
   - [x] Drag and drop between circles and its Undo keep working; "Simple map" still works.
+- [x] Part A addition (owner, 26 Dec): people in several circles. Replaces earlier instructions about people in several circles and the "two relationship types" rule in network-map-design-spec.md.
+  - [x] A dot shows the colours of all the circles the person belongs to, plus any extra relationship type the owner gave them. One colour: plain dot. Two: halves. Three: equal slices.
+  - [x] Never more than three slices; the home circle's colour always first.
+  - [x] A small "+1" or "+2" for circles the colours cannot show: a second circle of the same colour, or a fourth circle and beyond.
+  - [x] Dots with two colours about 22 px, three colours about 26 px; a thin dark gap between slices (clear for colour-blind people).
+  - [x] Not in touch for a year: the same colours as an outline ring instead of a filled dot.
+  - [x] Each person appears once, in their home circle, near the edge facing their other circle where possible.
+  - [x] Tapping the person lights up all their circles and shows a faint outline of them in each one; the profile lists every circle by name.
+  - [x] Tapping a circle highlights all its members, including those whose home is elsewhere.
+  - [x] A circle's number counts all its members; the total at the top counts each person once.
+  - [x] One faint line between circles that share members; tapping it shows how many and who. Circles never overlap.
+  - [x] Gold only for me and bridges. A bridge is only someone who links two circles through who knows whom (owner's decision, 26 Dec); being in two circles no longer makes someone a bridge, and the gold line from a person to their second circle goes.
+  - [x] Test with a person in 1, 2, 3 and 5 circles, and in two circles of the same colour, on laptop and iPhone, dark and light.
+  - Built 26 Dec. Also: a bridge's gold lines to the people they know now show in both views (the gold line to a circle's edge is gone); tapping a line between circles shows the people in both on the map and in a card; tapping a bridge also lights the circle they link to. In the sample, Ned Forge is no longer a bridge (he is in two circles; nobody he knows links them), so it has one bridge, Lena Berg.
 - [x] Stop: screenshots → approved by the owner on 25 Dec 2026; committed on `design-polish`. Kept as approved: Open: "Other" grey and "Community" green are hard to tell apart for red-green colour blindness.
 - [x] Part B: the profile panel, then the other pages. Built 25 Dec: one profile for the map panel (400 px right / 60% sheet on a phone) and the full page; "Ask <name>" starts a task for that person (owner's choice); everything else under "More about"; notebook lines and margin removed; pages, pop-ups and guide cards in the panel colours. 739 browser + 5 speed + 175 unit tests pass.
 - [x] Stop: Part B screenshots → approved by the owner on 25 Dec 2026; committed on `design-polish`. Not built: pulling the phone sheet up to full height (it scrolls inside, at most 60% of the screen).

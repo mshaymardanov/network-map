@@ -87,23 +87,18 @@ test('close ties sit nearer to you than weak ones in the same circle; not in tou
   expect(look.fill).not.toBe(dee) // the inside is the sky colour, not the kind's colour
 })
 
-test('several kinds show as slices of the dot, a second circle as a gold line to its edge, and both are read out', async ({ page }) => {
+test('several kinds and circles show as slices of the dot, a faint line joins the two circles, nobody turns gold for it, and it is read out', async ({ page }) => {
   await start(page, { people: small() })
   await expect(who(page, 'Cy Test')).toHaveAttribute('aria-label', 'Cy Test, Work and Friends, also in Beta')
-  await expect(who(page, 'Cy Test').locator('path.slice')).toHaveCount(2) // two halves
+  expect(await who(page, 'Cy Test').locator('path.slice').count()).toBeGreaterThan(1)
   await expect(who(page, 'Cy Test').locator('circle.spot, circle.kind')).toHaveCount(0)
-  await expect(who(page, 'Cy Test')).toHaveClass(/dot3d/)
-  await expect(who(page, 'Cy Test').locator('circle.halo')).toHaveCount(1) // a bridge
+  await expect(who(page, 'Cy Test').locator('circle.halo')).toHaveCount(0) // being in two circles is not a bridge (owner, 26 Dec)
   await expect(who(page, 'Ben Test').locator('path.slice')).toHaveCount(0)
-  // Cy knows nobody in Beta, so the one gold line to Beta's edge shows in both views.
-  const edge = page.locator('svg.map path.wire.edge')
-  await expect(edge).toHaveCount(1)
-  for (const v of ['People', 'Circles']) {
-    await page.getByRole('group', { name: 'Show on the map' }).getByRole('button', { name: v }).click()
-    await expect(edge).toBeVisible()
-  }
+  await expect(page.locator('svg.map path.wire.edge')).toHaveCount(0) // no gold line to a second circle any more
+  const line = page.locator('svg.map path.wire.shared')
+  await expect(line).toHaveCount(1)
   // It ends on Beta's edge.
-  const [end, beta] = await Promise.all([edge.evaluate((e: SVGPathElement) => { const p = e.getPointAtLength(e.getTotalLength()); return [p.x, p.y] }), page.locator('svg.map circle.hull[data-circle="beta"]').evaluate((c) => [+c.getAttribute('cx')!, +c.getAttribute('cy')!, +c.getAttribute('r')!])])
+  const [end, beta] = await Promise.all([line.evaluate((e: SVGPathElement) => { const p = e.getPointAtLength(e.getTotalLength()); return [p.x, p.y] }), page.locator('svg.map circle.hull[data-circle="beta"]').evaluate((c) => [+c.getAttribute('cx')!, +c.getAttribute('cy')!, +c.getAttribute('r')!])])
   expect(Math.abs(Math.hypot(end[0] - beta[0], end[1] - beta[1]) - beta[2])).toBeLessThan(2)
 })
 
@@ -128,10 +123,11 @@ test('tapping a circle lights up people who are also in it; its card counts them
   await expect(who(page, 'Ava Test')).toHaveClass(/faded/)
 })
 
-test('the bridge card says it in plain words', async ({ page }) => {
+test('someone in two circles: the profile names both circles, and no gold bridge sentence', async ({ page }) => {
   await start(page, { people: small() })
   await tap(page, who(page, 'Cy Test'))
-  await expect(page.getByRole('region', { name: 'Cy Test' }).locator('.goldline')).toHaveText(/^In both Alpha and Beta\./) // a member of both circles, no recorded link
+  await expect(page.getByRole('region', { name: 'Cy Test' })).toContainText('Circles: Alpha, Beta')
+  await expect(page.getByRole('region', { name: 'Cy Test' }).locator('.goldline')).toHaveCount(0) // a member of both circles, no recorded link
 })
 
 test('dragging someone into one of their other circles, then Undo, gives back both circles', async ({ page }) => {
@@ -149,19 +145,21 @@ test('names: Circles shows only bridges, others on focus; People shows everyone\
   await start(page, { people: small() })
   const shown = () => page.evaluate(() => [...document.querySelectorAll('svg.map text.name')].filter((t) => getComputedStyle(t).opacity !== '0' && t.getAttribute('visibility') !== 'hidden' && t.textContent).map((t) => t.textContent))
   await page.waitForTimeout(600)
-  expect(await shown()).toEqual(['Cy Test']) // a bridge, with the full name
+  expect(await shown()).toEqual([]) // no bridges here, so no names until focus
   await who(page, 'Ben Test').focus()
   await page.waitForTimeout(600)
   expect(await shown()).toContain('Ben Test')
   await who(page, 'Ben Test').blur()
   await page.getByRole('group', { name: 'Show on the map' }).getByRole('button', { name: 'People' }).click()
   await page.waitForTimeout(1200)
-  expect((await shown()).sort()).toEqual(['Ava', 'Ben', 'Cy Test', 'Dee', 'Eli', 'Fay'])
+  expect((await shown()).sort()).toEqual(['Ava', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay'])
   await expect(page.locator('svg.map text.name.sleep')).toHaveText('Eli') // in the quieter colour
 })
 
 test('bridges show initials, same initials without a photo get a small number; ordinary people show none', async ({ page }) => {
-  await start(page, { people: people([{ name: 'Ann Lee', circle: 'Alpha', otherCircles: ['Beta'] }, { name: 'Al Lam', circle: 'Alpha', otherCircles: ['Beta'] }, { name: 'Bo Test', circle: 'Alpha' }, { name: 'Abe Lund', circle: 'Beta' }, { name: 'Dee Test', circle: 'Beta' }]) })
+  // Ann is the only one who knows people in Beta, Al the only one who knows people in Gamma: both bridges
+  await start(page, { people: people([{ name: 'Ann Lee', circle: 'Alpha' }, { name: 'Al Lam', circle: 'Alpha' }, { name: 'Bo Test', circle: 'Alpha' }, { name: 'Abe Lund', circle: 'Beta' }, { name: 'Dee Test', circle: 'Beta' }, { name: 'Gus Test', circle: 'Gamma' }, { name: 'Hal Test', circle: 'Gamma' }]),
+    connections: [[1, 4], [1, 5], [2, 6], [2, 7]].map(([personA, personB], i) => ({ id: i + 1, personA, personB })) })
   await expect(who(page, 'Ann Lee').locator('text.initial')).toHaveText('AL1')
   await expect(who(page, 'Al Lam').locator('text.initial')).toHaveText('AL2')
   await expect(who(page, 'Abe Lund').locator('text.initial')).toHaveText('') // same initials, but not a bridge

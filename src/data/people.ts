@@ -33,8 +33,8 @@ export const circlesOf = (p: Pick<Person, 'circle' | 'otherCircles'>) => [...new
 /** Every kind of relationship: the main one first, no repeats (a restored backup may hold some). */
 export const typesOf = (p: Pick<Person, 'relationshipType' | 'otherTypes'>) => [...new Set([p.relationshipType, ...p.otherTypes ?? []])]
 
-/** People who link circles, with the keys of the circles they link their home circle to:
- * someone who belongs to several circles, or the only one who knows people in another circle. */
+/** People who link circles, with the keys of the circles they link their home circle to: the only one who knows people in another circle.
+ * Being in several circles does not make someone a bridge (owner's decision, 26 Dec 2026): the map shows that with colours. */
 export function findBridges({ people, links }: MapData) {
   const circle = new Map(people.map((p) => [p.id, key(p.circle)]))
   const size = new Map<string, number>() // how many have it as home circle: only circles with 2 or more are drawn
@@ -53,10 +53,6 @@ export function findBridges({ people, links }: MapData) {
       bridges.set(id, [...(bridges.get(id) ?? []), other])
     }
   })
-  for (const p of people) {
-    const [home, ...more] = circlesOf(p)
-    for (const c of more) if (home && size.get(home)! > 1 && (size.get(c) ?? 0) > 1 && !bridges.get(p.id)?.includes(c)) bridges.set(p.id, [...(bridges.get(p.id) ?? []), c])
-  }
   return bridges
 }
 

@@ -53,8 +53,11 @@ body { background:var(--bg2); color:var(--ink); font:16px/1.5 Inter, system-ui, 
 .map { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
 .map :is(g,path,text,.hull) { transition:opacity .35s; }
 .wire { fill:none; stroke-linecap:round; } .wire.strong { stroke-width:2.2; opacity:.85; } .wire.weak { stroke-width:1.2; stroke-dasharray:3 6; opacity:.8; }
-.wire.know { stroke:var(--know); stroke-width:.8; opacity:.32; } .wire.bridge, .wire.edge { stroke:var(--me); stroke-width:1.8; opacity:.9; }
-.map:not(.people) .wire.bridge:not(.lit), .map.people .wire.edge.linked { display:none; } /* Circles: one gold line to the other circle; People: to each person */
+.wire.know { stroke:var(--know); stroke-width:.8; opacity:.32; } .wire.bridge { stroke:var(--me); stroke-width:1.8; opacity:.9; }
+.wire.shared { stroke:var(--soft); stroke-width:1.4; opacity:.35; } .wire.shared.shown { opacity:.8; } .sharedhit { fill:none; stroke:transparent; stroke-width:44; pointer-events:stroke; cursor:pointer; outline:none; } /* a faint line between circles that share people */
+.slice { stroke:#0b1222; stroke-width:1.2; } .hole { fill:var(--sky); } .plus { fill:var(--ink); font-size:11px; font-weight:700; pointer-events:none; } /* a thin dark gap between colours */
+.sharedhit:focus-visible { stroke:var(--me); stroke-opacity:.35; stroke-width:10; } /* the keyboard can see where it is */
+.ghost { fill:none; stroke-width:1.5; stroke-dasharray:2 3; opacity:.7; display:none; } .ghost.on { display:inline; }
 .map:not(.lit) .wire.mine { opacity:0 !important; } .map .wire.mine { transition:opacity .8s; } /* your lines show only after a tap on you */
 .wire.lit { opacity:1; } .wire.know.lit { stroke-width:1.4; opacity:.8; } .wire.strong.lit { stroke-width:2.8; } .wire.weak.lit { stroke-width:1.7; } .wire.bridge.lit { stroke-width:2.4; }
 .map .wire.mine.lit { opacity:1 !important; } .map .wire.lit.sleep { opacity:.45 !important; stroke-dasharray:1 5; } /* a chosen person's line to you shows too */

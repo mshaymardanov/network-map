@@ -184,7 +184,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
       {open === 'legend' && card(t.map.legend, <>
         <ul class="key small">{relationshipTypes.map((r) => <li key={r}><span class="dot" style={{ background: `var(--${r})` }} />{t.relationship[r]}</li>)}</ul>
         <ul class="key wide">
-          {(['know', 'bridge'] as const).map((k) => <li key={k}><svg width="34" height="12" aria-hidden="true"><path class={`wire ${k}`} d="M2,6H32" /></svg>{t.map.lines[k]}{k === 'bridge' && <Info top terms={[k]} />}</li>)}
+          {(['know', 'bridge', 'shared'] as const).map((k) => <li key={k}><svg width="34" height="12" aria-hidden="true"><path class={`wire ${k}`} d="M2,6H32" /></svg>{t.map.lines[k]}{k === 'bridge' && <Info top terms={[k]} />}</li>)}
         </ul>
         <p class="small">{t.map.closeness}<Info top terms={['strong', 'weak', 'dormant']} /> {t.map.yourLines}</p>
         <p class="soft small">{t.map.sizes}</p>
@@ -213,7 +213,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
           <button type="button" class="pill" onClick={rename}>{t.map.rename}</button>
         </div>
       </>)}
-      {!open && group && data && card(group.label, <p class="soft">{t.map.people(data.people.filter((p) => group.people.includes(p.id)).length)}</p>)}
+      {!open && group && data && card(group.label, <><p class="soft">{t.map.people(data.people.filter((p) => group.people.includes(p.id)).length)}</p><p>{data.people.filter((p) => group.people.includes(p.id)).map((p) => p.name).join(', ')}</p></>)}
       {remind && (
         <section class="sheet" aria-label={t.reminder.title} ref={sheet}>
           <h2>{t.reminder.title}</h2>

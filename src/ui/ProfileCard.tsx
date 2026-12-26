@@ -5,17 +5,12 @@ import { Face } from './face'
 import { Info } from './Info'
 import { t } from './strings'
 
-/** The gold sentence for a bridge, only as far as the recorded links and circles support it. */
+/** The gold sentence for a bridge, only as far as the recorded links support it. */
 export function bridgeLines(data: MapData, id: number) {
   const p = data.people.find((x) => x.id === id), keys = findBridges(data).get(id)
   if (!p || !keys) return []
-  const name = (k: string) => data.people.find((x) => nameKey(x.circle) === k)?.circle ?? p.otherCircles?.find((c) => nameKey(c) === k) ?? k
-  const homeOf = new Map(data.people.map((x) => [x.id, nameKey(x.circle)]))
-  return keys.map((k) => {
-    // findBridges: a link-based bridge carries every recorded link between the two circles
-    const linked = data.links.some(([a, b]) => (a === id || b === id) && homeOf.get(a === id ? b : a) === k)
-    return linked ? t.profile.bridgeOnly(p.circle, name(k)) : t.profile.bridgeBoth(p.circle, name(k))
-  })
+  const name = (k: string) => data.people.find((x) => nameKey(x.circle) === k)?.circle ?? k
+  return keys.map((k) => t.profile.bridgeOnly(p.circle, name(k)))
 }
 
 const KNOWS_SHOWN = 6
@@ -35,7 +30,7 @@ export function ProfileCard({ details, names, bridge, heading: Heading = 'h2', h
     <div class="profilecard" style={{ '--c': `var(--${p.relationshipType})` }}>
       <div class="head">
         <Face name={p.name} type={p.relationshipType} photo={p.photo} />
-        <div class="who"><Heading>{p.name}</Heading><p class="soft">{[typesOf(p).map((r) => t.relationship[r]).join(', '), ...circlesOf(p).length ? [[p.circle, ...p.otherCircles ?? []].filter(Boolean).join(', ')] : []].filter(Boolean).join(', ')}</p></div>
+        <div class="who"><Heading>{p.name}</Heading><p class="soft">{typesOf(p).map((r) => t.relationship[r]).join(', ')}</p>{circlesOf(p).length > 0 && <p class="soft">{t.profile.circles(circlesOf(p).length, [p.circle, ...p.otherCircles ?? []].filter((c) => c.trim()).join(', '))}</p>}</div>
         {head}
       </div>
       {bridge.map((line) => <p class="goldline" key={line}>{line}<Info top terms={['bridge']} /></p>)}

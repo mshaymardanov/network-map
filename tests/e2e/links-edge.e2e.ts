@@ -56,19 +56,16 @@ test('Circles view: Lena\'s gold lines to the people she knows in Harbour projec
   await expect(page.locator('svg.map text.circlename[data-circle="harbour project"]')).not.toHaveClass(/faded/)
   await expect(page.locator('svg.map .wire.lit.faded')).toHaveCount(0)
   await expect(page.locator('svg.map .dot3d.near.faded')).toHaveCount(0)
-  // A line to each one she knows, you included; the people of her other circle stand out too.
+  // A line to each one she knows, you included.
   expect(await near(page).count()).toBeGreaterThanOrEqual(await lit(page).count())
-  expect(await page.locator('svg.map circle.hull[data-circle="harbour project"]').evaluate((h) => { const [cx, cy, r] = ['cx', 'cy', 'r'].map((a) => +h.getAttribute(a)!); return [...document.querySelectorAll('svg.map .dot3d:not(.near):not(.chosen) circle.ball')].filter((b) => { const q = b.getBoundingClientRect(); return Math.hypot(q.x + q.width / 2 - cx, q.y + q.height / 2 - cy) < r }).length })).toBe(0) // nobody in Harbour project is left out
-  // In Circles the person-to-person gold lines are hidden, except the chosen person's.
+  // Her gold lines show in both views; there is no gold line to a circle's edge any more (owner, 26 Dec).
   const shown = (sel: string) => page.locator(sel).evaluateAll((ls) => ls.filter((l) => getComputedStyle(l).display !== 'none').length)
   expect(await page.locator('svg.map .wire.bridge.lit').count()).toBeGreaterThan(0)
-  expect(await shown('svg.map .wire.bridge.lit')).toBe(await page.locator('svg.map .wire.bridge.lit').count())
-  expect(await shown('svg.map .wire.bridge:not(.lit)')).toBe(0)
-  // Her line to Harbour's edge is the "linked" kind: it gives way to the person-to-person lines in the People view.
-  await page.getByRole('group', { name: 'Show on the map' }).getByRole('button', { name: 'People' }).click()
-  expect(await page.locator('svg.map .wire.edge.linked').count()).toBeGreaterThan(0)
-  expect(await shown('svg.map .wire.edge.linked')).toBe(0)
-  expect(await shown('svg.map .wire.bridge')).toBe(await page.locator('svg.map .wire.bridge').count())
+  await expect(page.locator('svg.map .wire.edge')).toHaveCount(0)
+  for (const v of ['People', 'Circles']) {
+    await page.getByRole('group', { name: 'Show on the map' }).getByRole('button', { name: v }).click()
+    expect(await shown('svg.map .wire.bridge')).toBe(await page.locator('svg.map .wire.bridge').count())
+  }
 })
 
 test('switching straight from Lena to Ben leaves nothing of Lena lit', async ({ page }) => {
@@ -91,7 +88,7 @@ test('choosing a circle lights no person\'s lines, also right after a person', a
   await sample(page)
   await choose(page, 'Lena Berg')
   await button(page, 'Close').click()
-  const choir = map(page).getByRole('button', { name: /^Choir/ }).first()
+  const choir = map(page).getByRole('button', { name: /^Choir, circle/ })
   await choir.focus(); await page.keyboard.press('Enter')
   await expect(page.locator('.sheet')).toContainText('Choir')
   await expect(lit(page)).toHaveCount(0)

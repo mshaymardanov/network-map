@@ -29,7 +29,7 @@ async function sample(page: Page) {
 const circleOf = async (page: Page, name: string) => {
   await button(page, 'Menu').click(); await button(page, 'People').click()
   await button(page, new RegExp(`^${name}`)).click()
-  const text = await page.locator('.profile p.soft').first().textContent()
+  const text = await page.locator('.profile .who').textContent() // kinds and circles
   await button(page, 'People').click(); await button(page, 'Map').click()
   await page.getByRole('region', { name }).getByRole('button', { name: 'Close' }).click() // the map keeps them chosen; their panel would cover the circles
   await page.waitForTimeout(1800) // everyone settles again

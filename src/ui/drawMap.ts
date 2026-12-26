@@ -13,10 +13,10 @@ export interface Circle { key: string; name: string; people: Person[]; type: Rel
 interface Dot { id: string; person?: Person; group?: Circle; me?: boolean; type: RelationshipType | 'me'; r: number; bridge: boolean; name: string; short: string
   x: number; y: number; vx?: number; vy?: number; fx?: number | null; fy?: number | null // where the forces put it
   px: number; py: number; sx: number; sy: number; sr: number; on: boolean // where it is shown now
-  el: SVGGElement; glow: SVGCircleElement; hit: SVGCircleElement; ball: SVGCircleElement; slices: SVGPathElement[]; ring?: SVGCircleElement; photo?: SVGImageElement; text: SVGTextElement; label: SVGTextElement; shows?: string; side?: number /* where its name sits: see SIDES */ }
+  el: SVGGElement; glow: SVGCircleElement; hit: SVGCircleElement; ball: SVGCircleElement; slices: SVGPathElement[]; ring?: SVGCircleElement; hole?: SVGCircleElement; more?: SVGTextElement; photo?: SVGImageElement; face?: Circle /* the circle they sit facing */; ghosts: { c: Circle; el: SVGCircleElement }[]; text: SVGTextElement; label: SVGTextElement; shows?: string; side?: number /* where its name sits: see SIDES */ }
 interface Line { source: Dot; target: Dot; kind: 'strong' | 'weak' | 'know' | 'bridge'; el: SVGPathElement }
-/** A bridge's gold line to the edge of the other circle it belongs to. `linked`: they also know someone there, so the People view draws those lines instead. */
-interface Edge { from: Dot; to: Circle; linked: boolean; el: SVGPathElement }
+/** One faint line between two circles that share people: `ids` are the people in both. */
+interface Shared { a: Circle; b: Circle; ids: number[]; label: string; el: SVGPathElement; hit: SVGPathElement }
 
 /** Circles by size, each with the relationship type most of its people have. People without a circle are not in one. */
 export function groupCircles(people: Person[]) {
@@ -41,7 +41,7 @@ const SPACE = 13.5 // how far apart people sit inside a circle
 const MIN_K = .5
 /** Where a name can sit: below, right, left or above its dot. */
 const SIDES = [{ dx: 0, dy: 1, anchor: 'middle' }, { dx: 1, dy: 0, anchor: 'start' }, { dx: -1, dy: 0, anchor: 'end' }, { dx: 0, dy: -1, anchor: 'middle' }] as const
-const spotsFor = (mine: { bridge: boolean }[]) => mine.length + 6 * mine.filter((d) => d.bridge).length // smaller than this and the map pans instead of shrinking further
+const spotsFor = (mine: { bridge: boolean; r: number }[]) => mine.length + 6 * mine.filter((d) => d.bridge).length + mine.filter((d) => !d.bridge && d.r >= 11).length // dots in two or three colours are bigger // smaller than this and the map pans instead of shrinking further
 
 export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selected) => void, first: Selected, covered: Covered, onView: (v: View) => void, onDrop: (person: Person, circle: Circle) => void) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -68,7 +68,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   const circleOf = (p: Person) => real.find((c) => c.key === nameKey(p.circle))
 
   let W = 0, H = 0, view = { k: 1, x: 0, y: 0 }, goal = view, fitK = 1
-  let dots: Dot[] = [], lines: Line[] = [], edges: Edge[] = [], hulls: { circle: Circle; el: SVGCircleElement; label: SVGTextElement; at: [number, number, number] }[] = []
+  let dots: Dot[] = [], lines: Line[] = [], shared: Shared[] = [], hulls: { circle: Circle; el: SVGCircleElement; label: SVGTextElement; at: [number, number, number] }[] = []
   let hover: Dot | null = null
   let sim: Simulation<Dot, undefined> | undefined, sel = first, room = covered, held: Dot | null = null, labelsAt = -1e9, frame = 0, drawn = false, lastAt = 0
 
@@ -76,11 +76,11 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   function build() {
     const old = new Map(dots.map((d) => [d.id, d])), focused = (document.activeElement as SVGElement | null)?.dataset?.id
     svg.innerHTML = gradients()
-    const under = make('g', '', svg), wires = make('g', '', svg), over = make('g', '', svg), names = make('g', '', svg)
+    const under = make('g', '', svg), hullsG = make('g', '', svg), wires = make('g', '', svg), shades = make('g', '', svg), over = make('g', '', svg), names = make('g', '', svg)
     const dotOf = new Map<number, Dot>()
-    dots = []; lines = []; edges = []; hulls = []
+    dots = []; lines = []; shared = []; hulls = []
     for (const c of real) {
-      const el = make('circle', 'hull', under), label = make('text', 'circlename', names)
+      const el = make('circle', 'hull', hullsG), label = make('text', 'circlename', names)
       el.style.fill = `url(#hull-${c.type})`; el.style.stroke = `var(--${c.type})`; el.dataset.circle = label.dataset.circle = c.key
       make('tspan', '', label).textContent = c.name
       make('tspan', 'count', label).textContent = ` ${membersOf(c)}`
@@ -88,6 +88,22 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       label.dataset.id = 'c' + c.key
       pressable(label, () => onSelect({ circle: c.key }))
       hulls.push({ circle: c, el, label, at: [0, 0, 0] })
+    }
+    real.forEach((a, i) => real.slice(i + 1).forEach((b) => {
+      const ids = data.people.filter((p) => circlesOf(p).includes(a.key) && circlesOf(p).includes(b.key)).map((p) => p.id)
+      if (!ids.length) return
+      const label = t.map.shared(a.name, b.name, ids.length), el = make('path', 'wire shared', under), hit = make('path', 'sharedhit', under)
+      set(hit, { tabindex: 0, role: 'button', 'aria-label': label }); hit.dataset.shared = String(shared.length)
+      pressable(hit, () => onSelect({ people: ids, label }))
+      shared.push({ a, b, ids, label, el, hit })
+    }))
+    /** The colours a dot shows: every circle the person is in (home first), then any other kind of relationship; at most three. `more`: circles the colours cannot show. */
+    const look = (p: Person) => {
+      const colours: RelationshipType[] = circlesOf(p).length ? [] : [p.relationshipType]
+      let more = 0
+      for (const k of circlesOf(p)) { const c = circles.get(k)?.type; if (c && !colours.includes(c) && colours.length < 3) colours.push(c); else more++ }
+      for (const k of typesOf(p).slice(1)) if (!colours.includes(k) && colours.length < 3) colours.push(k)
+      return { colours, more }
     }
     const dot = (d: Pick<Dot, 'id' | 'type' | 'r' | 'name' | 'short'> & Partial<Dot>, says: string, kinds: RelationshipType[], inside: string) => {
       const from = old.get(d.id)
@@ -102,7 +118,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       const text = make('text', 'initial', el), label = make('text', 'name', names)
       text.textContent = photo ? '' : inside
       label.setAttribute('text-anchor', 'middle')
-      const full: Dot = { bridge: false, x: from?.x ?? NaN, y: from?.y ?? NaN, px: from?.px ?? 0, py: from?.py ?? 0, sx: 0, sy: 0, sr: 0, on: true, el, glow, hit, ball, slices, ring, photo, text, label, ...d }
+      const full: Dot = { bridge: false, ghosts: [], x: from?.x ?? NaN, y: from?.y ?? NaN, px: from?.px ?? 0, py: from?.py ?? 0, sx: 0, sy: 0, sr: 0, on: true, el, glow, hit, ball, slices, ring, photo, text, label, ...d }
       pressable(el, () => d.me ? flash() : pick(full))
       if (!d.me) for (const [on, off] of [['pointerenter', 'pointerleave'], ['focus', 'blur']] as const) { // a name shows while pointed at
         el.addEventListener(on, () => { hover = full; again() })
@@ -119,11 +135,16 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     byInitials.forEach((ids) => { if (ids.length > 1) ids.forEach((id, i) => same.set(id, i + 1)) })
     const first = (p: Person) => p.name.trim().split(/\s+/)[0] ?? ''
     for (const p of data.people) {
-      const kinds = typesOf(p), also = circlesOf(p).slice(1).map((k) => circles.get(k)).filter((c) => !!c), bridge = bridges.has(p.id), sleep = isDormant(p), group = circleOf(p)
+      const kinds = typesOf(p), also = circlesOf(p).slice(1).map((k) => circles.get(k)?.name ?? p.otherCircles?.find((c) => nameKey(c) === k) ?? k), bridge = bridges.has(p.id), sleep = isDormant(p), group = circleOf(p)
+      const { colours, more } = look(p), others = circlesOf(p).slice(1).map((k) => real.find((c) => c.key === k)).filter((c) => !!c)
       const twin = data.people.some((o) => o !== p && nameKey(o.circle) === nameKey(p.circle) && first(o).toLocaleLowerCase() === first(p).toLocaleLowerCase())
       const words = p.name.trim().split(/\s+/), short = twin && words.length > 1 ? `${words[0]} ${[...words[words.length - 1]][0]}.` : words[0]
-      const d = dot({ id: `p${p.id}`, person: p, group, type: p.relationshipType, r: bridge ? 18 : sleep ? 6.5 : closenessOf(p) >= 3.5 ? 10 : 7.5, bridge, name: p.name, short },
-        t.map.person(p.name, kinds.map((k) => t.relationship[k]), also.map((c) => c.name)), sleep ? [] : kinds, bridge ? initials(p.name) : '')
+      const d = dot({ id: `p${p.id}`, person: p, group, type: colours[0], r: bridge ? 18 : colours.length > 2 ? 13 : colours.length > 1 ? 11 : sleep ? 6.5 : closenessOf(p) >= 3.5 ? 10 : 7.5, bridge, name: p.name, short,
+        face: bridge ? real.find((c) => c.key === bridges.get(p.id)![0]) : others[0] },
+        t.map.person(p.name, kinds.map((k) => t.relationship[k]), also), colours, bridge ? initials(p.name) : '')
+      if (sleep && d.slices.length) d.hole = d.el.insertBefore(make('circle', 'hole', d.el), d.ring ?? d.photo ?? d.text) // not in touch: the same colours as a ring
+      if (more) { d.more = make('text', 'plus', d.el); d.more.textContent = `+${more}` }
+      d.ghosts = others.map((c) => ({ c, el: make('circle', 'ghost', shades) })) // a faint outline of them in their other circles, while chosen
       if (same.get(p.id)) { const n = make('tspan', 'nth', d.text); n.textContent = String(same.get(p.id)) }
       d.el.classList.toggle('sleep', sleep); d.label.classList.toggle('sleep', sleep) // not in touch for a year: an outline, never faded
       dotOf.set(p.id, d)
@@ -143,12 +164,6 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       line(dotOf.get(a)!, dotOf.get(b)!, links(a, b) || links(b, a) ? 'bridge' : 'know')
     }
     lines = [...drawn.values()].sort((a, b) => rank[a.kind] - rank[b.kind]).map((l) => ({ ...l, el: make('path', `wire ${l.kind}${l.source.me ? ' mine' : ''}`, wires) }))
-    bridges.forEach((keys, id) => keys.forEach((key) => {
-      const to = real.find((c) => c.key === key)
-      if (!to) return
-      const linked = data.links.some(([a, b]) => (a === id || b === id) && nameKey(byId.get(a === id ? b : a)!.circle) === key)
-      edges.push({ from: dotOf.get(id)!, to, linked, el: make('path', `wire edge${linked ? ' linked' : ''}`, wires) })
-    }))
     paint()
     if (focused) (svg.querySelector(`[data-id="${CSS.escape(focused)}"]`) as SVGElement | null)?.focus()
     layout()
@@ -206,7 +221,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     if (fitK < 1) place(26 / Math.max(fitK, MIN_K)) // a smaller map: names take more room in map units
     for (const n of nodes) if (n.c) n.c.home = [n.x, n.y + lift]
 
-    // Inside a circle: closer ties on the side nearest you, people not in touch for a year on the far side, bridges facing the circle they link to.
+    // Inside a circle: closer ties on the side nearest you, people not in touch for a year on the far side, bridges and people in several circles facing the other circle.
     const home = new Map<Dot, [number, number]>()
     for (const n of nodes) if (n.d) home.set(n.d, [n.x, n.y])
     for (const c of real) {
@@ -219,12 +234,13 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
         if (!spots.length) spots = [[0, 0]] // shortcut: cannot happen with 6 spare spots per bridge; keeps the map drawing if it ever does
         home.set(d, [c.home[0] + best[0], c.home[1] + best[1]])
       }
-      for (const d of mine.filter((d) => d.bridge)) {
-        const other = real.find((o) => o.key === bridges.get(d.person!.id)?.[0]) ?? c
+      const facing = (d: Dot) => !!d.face && d.face !== c
+      for (const d of [...mine.filter((d) => d.bridge), ...mine.filter((d) => !d.bridge && facing(d))]) {
+        const other = facing(d) ? d.face! : c
         take(d, other === c ? toward(-c.home[0], -c.home[1]) : toward(other.home[0] - c.home[0], other.home[1] - c.home[1]))
       }
       const near = toward(-c.home[0], -c.home[1]), closeness = (d: Dot) => (isDormant(d.person!) ? -1 : closenessOf(d.person!))
-      for (const d of mine.filter((d) => !d.bridge).sort((a, b) => closeness(b) - closeness(a))) take(d, near)
+      for (const d of mine.filter((d) => !d.bridge && !facing(d)).sort((a, b) => closeness(b) - closeness(a))) take(d, near)
     }
     dots.forEach((d, i) => {
       const at = home.get(d) ?? [0, 0]
@@ -283,7 +299,8 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   /** Dims everything that has nothing to do with the chosen person or circle. */
   function marks() {
     const one = sel && 'person' in sel ? dots.find((d) => d.person?.id === (sel as { person: number }).person) : undefined
-    const near = one && new Set([...lines.filter((l) => l.source === one || l.target === one).flatMap((l) => [l.source, l.target]), ...edges.filter((e) => e.from === one).flatMap((e) => dots.filter((d) => d.group === e.to))])
+    const near = one && new Set(lines.filter((l) => l.source === one || l.target === one).flatMap((l) => [l.source, l.target]))
+    const theirs = one?.person ? [...circlesOf(one.person), ...[...near!].flatMap((d) => d.group && one.bridge ? [d.group.key] : [])] : [] // a chosen person lights up all their circles; a bridge also the circle they link to
     const key = sel && 'circle' in sel ? sel.circle : one?.group?.key
     const group = sel && 'people' in sel ? new Set(sel.people) : undefined
     dots.forEach((d) => { d.on = !sel || (group ? !!d.me || !!d.person && group.has(d.person.id) : one ? d === one || near!.has(d) : !!d.me || d.group?.key === key || !!d.person && circlesOf(d.person).includes(key!)); d.el.classList.toggle('faded', !d.on); d.label.classList.toggle('faded', !d.on); d.el.classList.toggle('chosen', d === one) })
@@ -293,10 +310,11 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       l.el.classList.toggle('lit', mine) // the chosen person's lines stand out, a quiet one to someone you have lost touch with
       l.el.classList.toggle('sleep', mine && (other.me ? isDormant(one!.person!) : !!other.person && isDormant(other.person)))
     })
-    edges.forEach((e) => e.el.classList.toggle('faded', !!sel && (group ? true : one ? e.from !== one : e.from.group?.key !== key && e.to.key !== key)))
+    shared.forEach((s) => { const off = !!sel && (group ? !(s.ids.length === group.size && s.ids.every((id) => group.has(id))) : one ? !s.ids.includes(one.person!.id) : s.a.key !== key && s.b.key !== key); s.el.classList.toggle('faded', off); s.el.classList.toggle('shown', !!sel && !off) })
+    dots.forEach((d) => d.ghosts.forEach((g) => g.el.classList.toggle('on', d === one)))
     // near: shown with full names; in a project, all its people
     dots.forEach((d) => { const on = group ? d.on && !d.me : !!near && d !== one && near.has(d); d.el.classList.toggle('near', on); d.label.classList.toggle('near', on) })
-    hulls.forEach((h) => { const off = !!sel && (group ? !dots.some((d) => d.on && d.group === h.circle) : h.circle.key !== key && !(one && edges.some((e) => e.from === one && e.to === h.circle))); h.el.classList.toggle('faded', off); h.label.classList.toggle('faded', off) })
+    hulls.forEach((h) => { const off = !!sel && (group ? !dots.some((d) => d.on && d.group === h.circle) : h.circle.key !== key && !theirs.includes(h.circle.key)); h.el.classList.toggle('faded', off); h.label.classList.toggle('faded', off) })
     again()
   }
 
@@ -315,10 +333,12 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       set(d.el, { transform: `translate(${d.sx},${d.sy})` })
       set(d.ball, { r: d.sr }); set(d.hit, { r: Math.max(d.sr, 22) }); set(d.glow, { r: d.sr * (d.me ? 2.6 : 2.2) })
       if (d.ring) set(d.ring, { r: d.sr + 1.5 })
+      if (d.hole) set(d.hole, { r: Math.max(0, d.sr - 3) })
+      if (d.more) set(d.more, { x: d.sr * .72 + 1, y: -d.sr * .72 - 1 })
       const n = d.slices.length
       d.slices.forEach((s, i) => {
-        const a = -Math.PI / 2 + i * 2 * Math.PI / n, b = a + 2 * Math.PI / n, r = d.sr
-        s.setAttribute('d', `M0,0L${r * Math.cos(a)},${r * Math.sin(a)}A${r},${r} 0 0 1 ${r * Math.cos(b)},${r * Math.sin(b)}Z`)
+        const a = -Math.PI / 2 - i * 2 * Math.PI / n, b = a - 2 * Math.PI / n, r = d.sr // from the top, the first (home) colour on the left
+        s.setAttribute('d', `M0,0L${r * Math.cos(a)},${r * Math.sin(a)}A${r},${r} 0 0 0 ${r * Math.cos(b)},${r * Math.sin(b)}Z`)
       })
       if (d.photo) {
         const r = d.sr * (d.ring ? .9 : 1), on = d.bridge || photos
@@ -338,10 +358,20 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       const half = (c.name.length + 4) * 3.9
       set(h.label, { x: Math.min(W - half - 8, Math.max(half + 8, cx)), y: cy - r - 8 })
     })
-    edges.forEach(({ from, to, el }) => {
-      const [cx, cy, r] = hulls.find((h) => h.circle === to)!.at, l = Math.hypot(from.sx - cx, from.sy - cy) || 1
-      set(el, { d: bend(from, { sx: cx + (from.sx - cx) / l * r, sy: cy + (from.sy - cy) / l * r }, .08) })
+    const at = (c: Circle) => hulls.find((h) => h.circle === c)!.at
+    shared.forEach(({ a, b, el, hit }) => { // from edge to edge, never through the two circles
+      const [ax, ay, ar] = at(a), [bx, by, br] = at(b), l = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / l, uy = (by - ay) / l
+      const from = { sx: ax + ux * ar, sy: ay + uy * ar }, to = { sx: bx - ux * br, sy: by - uy * br }
+      // curve away from you, so it never reads as a line from you
+      const away = (f: number) => Math.hypot((from.sx + to.sx) / 2 + (to.sy - from.sy) * f - dots[0].sx, (from.sy + to.sy) / 2 - (to.sx - from.sx) * f - dots[0].sy)
+      const d = bend(from, to, away(.2) > away(-.2) ? .2 : -.2)
+      set(el, { d }); set(hit, { d })
     })
+    dots.forEach((d) => d.ghosts.forEach(({ c, el }) => { // inside the other circle, at the edge facing them
+      if (!el.classList.contains('on')) return
+      const [cx, cy, r] = at(c), l = Math.hypot(d.sx - cx, d.sy - cy) || 1, out = Math.max(0, r - d.sr - 6)
+      set(el, { cx: cx + (d.sx - cx) / l * out, cy: cy + (d.sy - cy) / l * out, r: d.sr }); el.style.stroke = `var(--${d.type})`
+    }))
     // Keep drawing only while something moves: a drag, a pinch, the view gliding, people settling.
     const off = (a: number, b: number, e: number) => Math.abs(a - b) > e
     const moving = !!held || pts.size > 0 || (!!sim && sim.alpha() > .02) || off(view.k, goal.k, 1e-3) || off(view.x, goal.x, .3) || off(view.y, goal.y, .3) || dots.some((d) => off(d.x, d.px, .2) || off(d.y, d.py, .2))
@@ -378,7 +408,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   // --- touch, mouse and keyboard: drag a person or the background, pinch or scroll to zoom, tap to open ---
   const pick = (d: Dot) => onSelect({ person: d.person!.id })
   const pts = new Map<number, [number, number]>()
-  let start: { x: number; y: number; circle?: string; moved: boolean } | null = null
+  let start: { x: number; y: number; circle?: string; shared?: string; moved: boolean } | null = null
   const setMode = (next: View, tell: boolean) => {
     if (next === mode) return
     mode = next; svg.classList.toggle('people', mode === 'people'); again()
@@ -397,7 +427,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     if (pts.size > 1) { release(); start = null; return }
     const onMe = Math.hypot(e.clientX - dots[0].sx, e.clientY - dots[0].sy) < dots[0].sr + 6
     held = onMe ? null : under(e.clientX, e.clientY)
-    start = { x: e.clientX, y: e.clientY, circle: (e.target as SVGElement).closest<SVGElement>('[data-circle]')?.dataset.circle, moved: false }
+    start = { x: e.clientX, y: e.clientY, circle: (e.target as SVGElement).closest<SVGElement>('[data-circle]')?.dataset.circle, shared: (e.target as SVGElement).closest<SVGElement>('[data-shared]')?.dataset.shared, moved: false }
   }
   const release = () => { if (held) { held.fx = held.fy = null } held = null; target(null) }
   /** The other circle a dragged person is over. */
@@ -434,6 +464,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     if (!tapped) return
     if (d) pick(d)
     else if (Math.hypot(tapped.x - dots[0].sx, tapped.y - dots[0].sy) < dots[0].sr + 6) flash()
+    else if (tapped.shared) { const s = shared[+tapped.shared]; onSelect({ people: s.ids, label: s.label }) }
     else onSelect(tapped.circle ? { circle: tapped.circle } : null)
   }
   /** Your lines fade in, stay a moment and fade out again. */

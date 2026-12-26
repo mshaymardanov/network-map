@@ -11,12 +11,12 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const person = (page: Page, i: number) => map(page).getByRole('button', { name: new RegExp(`^Test${i} Person${i}, `) })
 const card = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 
-async function start(page: Page, n = 60, circles = 6, backedUp = true, more?: (i: number) => object) {
+async function start(page: Page, n = 60, circles = 6, backedUp = true, more?: (i: number) => object, links: number[][] = []) {
   await page.addInitScript((at) => { if (!localStorage.getItem('network-map-settings')) localStorage.setItem('network-map-settings', JSON.stringify({ lastBackup: at })) }, backedUp ? new Date().toISOString() : '2020-01-01T00:00:00.000Z')
   await page.goto('')
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   page.once('dialog', (d) => d.accept())
-  await page.getByLabel('Restore a backup').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'network-map', version: 1, data: { ...emptyData, people: many(n, circles, more) } })) })
+  await page.getByLabel('Restore a backup').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'network-map', version: 1, data: { ...emptyData, people: many(n, circles, more), connections: links.map(([personA, personB], i) => ({ id: i + 1, personA, personB })) } })) })
   await expect(page.getByText('Everything from the backup is back.')).toBeVisible()
   await button(page, 'Map').click()
   await page.waitForTimeout(1300)
@@ -209,8 +209,9 @@ for (const [w, h, size] of [[1280, 720, 'laptop'], [393, 659, 'phone']] as const
 })
 
 test('bridges are always named, in both views, with their full name', async ({ page }) => {
-  await start(page, 40, 4, true, (i) => (i % 10 === 1 ? { otherCircles: [`Group ${(i + 1) % 4}`] } : {}))
-  const bridges = ['Test1 Person1', 'Test11 Person11', 'Test21 Person21', 'Test31 Person31']
+  // Test0 and Test1 (Group 0 and 1) are the only ones who know people in Group 2 and Group 3: bridges
+  await start(page, 40, 4, true, undefined, [[1, 3], [1, 7], [2, 4], [2, 8]])
+  const bridges = ['Test0 Person0', 'Test1 Person1']
   const named = () => page.evaluate(() => [...document.querySelectorAll('svg.map text.name:not(.gone)')].map((t) => t.textContent).filter((t) => t)) // your own dot has no name label
   for (const v of ['Circles', 'People'] as const) {
     await view(page, v).click(); await page.waitForTimeout(1200)

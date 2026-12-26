@@ -36,12 +36,12 @@ const pick = (page: Page, buffer: Buffer, mimeType = 'image/png', name = 'pic.pn
 /** A JPEG data URL made in the browser, like the app makes them. */
 const jpeg = (page: Page, colour: string) => page.evaluate((colour) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; g.fillStyle = colour; g.fillRect(0, 0, 256, 256); return c.toDataURL('image/jpeg', .8) }, colour)
 const someone = (id: number, photo?: string) => ({ id, name: `Test${id} Person${id}`, circle: `Group ${id % 6}`, relationshipType: 'work', contactFrequency: 'rarely', lastContact: '', tie: 'weak', contacts: [], supportTypes: [], careerResources: [], notes: '', visibility: 'private', ...(photo ? { photo } : {}) })
-async function restore(page: Page, people: unknown[]) {
+async function restore(page: Page, people: unknown[], links: number[][] = []) {
   await page.addInitScript(() => { if (!localStorage.getItem('network-map-settings')) localStorage.setItem('network-map-settings', JSON.stringify({ lastBackup: new Date().toISOString() })) })
   await page.goto('')
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   page.once('dialog', (d) => d.accept())
-  await page.getByLabel('Restore a backup').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'network-map', version: 1, data: { ...emptyData, people } })) })
+  await page.getByLabel('Restore a backup').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'network-map', version: 1, data: { ...emptyData, people, connections: links.map(([personA, personB], i) => ({ id: i + 1, personA, personB })) } })) })
   await expect(page.getByText('Everything from the backup is back.')).toBeVisible()
 }
 
@@ -149,8 +149,8 @@ test('dark mode at 320 px: the photo row fits and the tap areas stay 44 px', asy
 test('a restored backup with photos: 60 people; photos on bridges always, on others once zoomed in, always inside the dot', async ({ page }, info) => {
   await page.goto('')
   const colours = await Promise.all(['#c33', '#3a6', '#36c'].map((c) => jpeg(page, c)))
-  // Test1..Test4 are also in the next circle: bridges. Every second person has a photo, so two bridges with and two without.
-  await restore(page, Array.from({ length: 60 }, (_, i) => ({ ...someone(i + 1, i % 2 ? colours[i % 3] : undefined), ...(i < 4 ? { otherCircles: [`Group ${(i + 2) % 6}`] } : {}) })))
+  // Test1..Test4 are each the only one who knows people in another circle: bridges. Every second person has a photo, so two bridges with and two without.
+  await restore(page, Array.from({ length: 60 }, (_, i) => someone(i + 1, i % 2 ? colours[i % 3] : undefined)), [[1, 3], [1, 9], [2, 4], [2, 10], [3, 5], [3, 11], [4, 6], [4, 12]])
   await button(page, 'Map').click()
   await expect(map(page).getByRole('button', { name: /^Test\d+ Person/ })).toHaveCount(60)
   await page.waitForTimeout(1500)
