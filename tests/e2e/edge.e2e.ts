@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { preview } from 'vite'
 import { emptyData } from '../data/fixtures'
+import { makeReal } from './real'
 
 const openSettings = async (page: Page) => {
   await page.getByRole('button', { name: 'Menu' }).click()
@@ -50,6 +51,7 @@ test('cancelled restore changes nothing', async ({ page }) => {
   await loadSample(page)
   await page.getByLabel('Restore a backup').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'network-map', version: 1, data: emptyData })) })
   await page.getByRole('button', { name: 'Delete all people and projects' }).click()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(page.getByText('60 people, 5 projects')).toBeVisible()
 })
 
@@ -137,6 +139,7 @@ for (const [width, height] of [[320, 568], [844, 390]]) test(`fits ${width}x${he
   await page.getByRole('button', { name: 'Settings' }).click()
   expect(await check()).toEqual([])
   await loadSample(page)
+  await makeReal(page) // the backup reminder is only for real data
   expect(await check()).toEqual([])
   await page.screenshot({ path: info.outputPath('settings.png'), fullPage: true })
   await page.getByRole('button', { name: 'Map', exact: true }).click()

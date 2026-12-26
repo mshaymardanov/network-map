@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 test.use({ serviceWorkers: 'block' })
 
@@ -8,6 +9,7 @@ const sample = async (page: Page) => {
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
 }
 /** Where everyone sits, measured from you and scaled by the distance from you to Lena: the same in both views even when the phone zooms in. */

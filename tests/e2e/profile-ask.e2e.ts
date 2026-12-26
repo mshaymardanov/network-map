@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 // "Ask Lena" on a profile starts a task for her. Made-up sample people only; no key, so Claude is never contacted.
 test.use({ serviceWorkers: 'block' })
@@ -19,6 +20,7 @@ test('Ask Lena: a task she can help with goes straight to the ask; one she canno
   await menu(page, 'Settings')
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
 
   // From the map panel: Lena is good at Photography in the sample.

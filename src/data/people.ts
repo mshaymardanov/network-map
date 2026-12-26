@@ -1,5 +1,5 @@
 import { localDay } from './day'
-import { db } from './db'
+import { db, keepStorage, removeSample } from './db'
 import { key, removeUnusedSkills, skillTables, type SkillDraft } from './projects'
 import { closenessOf, tieFrom } from './tie'
 import type { ContactDetail, Person } from './types'
@@ -86,7 +86,8 @@ export interface PersonEdit extends Omit<Person, 'id' | 'supportTypes' | 'career
 
 /** Adds a person (id null) or changes one, with their skills and the people they know. All or nothing. Returns the id. */
 export async function savePerson(id: number | null, { skills, knowsByHand, ...edit }: PersonEdit) {
-  return db.transaction('rw', [db.people, db.connections, ...skillTables], async () => {
+  const result = await db.transaction('rw', db.tables, async () => {
+    if (id === null) await removeSample() // a new person is real data: the made-up ones go first
     const circle = edit.circle.trim()
     const rated = edit.tieSides && Object.keys(edit.tieSides).length ? { closeness: closenessOf(edit), tie: tieFrom(closenessOf(edit)) } : {}
     const was = id === null ? undefined : await db.people.get(id)
@@ -120,6 +121,8 @@ export async function savePerson(id: number | null, { skills, knowsByHand, ...ed
     await removeUnusedSkills()
     return personId
   })
+  if (id === null) void keepStorage() // a new real person: ask the browser to keep the data
+  return result
 }
 
 /** Deletes a person, everything that points to them, and the original text of their projects, which no screen shows. Projects stay. */

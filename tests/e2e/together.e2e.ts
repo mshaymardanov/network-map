@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 test.use({ serviceWorkers: 'block' })
 
@@ -10,6 +11,7 @@ test('projects together: newest first with dates, role and skills; a project ope
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
   await button(page, 'Menu').click(); await button(page, 'People').click()
   await button(page, /^Lena Berg/).click()

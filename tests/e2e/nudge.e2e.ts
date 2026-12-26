@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 // Milestone 17: one reconnect nudge a week, not in the first week. Made-up sample people only.
 test.use({ serviceWorkers: 'block' })
@@ -13,6 +14,7 @@ test('no nudge in the first week; then one card with a reason; Later, Not this w
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
   await expect(button(page, 'Add a project')).toBeVisible()
   await page.waitForTimeout(1000) // let the nudge load, so 'none' is real
@@ -30,7 +32,7 @@ test('no nudge in the first week; then one card with a reason; Later, Not this w
   await button(page, 'Later').click() // until the app is opened again
   await expect(card(page)).toHaveCount(0)
   await expect(button(page, 'Add a project')).toBeVisible()
-  await page.reload(); await button(page, 'Later').click()
+  await page.reload() // "Later" on the backup reminder is remembered
   await expect(card(page).getByRole('heading')).toHaveText(`Get back in touch with ${name}?`) // the same person all week
 
   await button(page, 'Open their page').click()
@@ -40,7 +42,7 @@ test('no nudge in the first week; then one card with a reason; Later, Not this w
 
   await button(page, 'I got in touch').click()
   await expect(card(page)).toHaveCount(0)
-  await page.reload(); await button(page, 'Later').click()
+  await page.reload() // "Later" on the backup reminder is remembered
   await page.waitForTimeout(1000)
   await expect(card(page)).toHaveCount(0) // one a week
   await button(page, 'Menu').click(); await button(page, 'People').click()
@@ -56,7 +58,7 @@ test('no nudge in the first week; then one card with a reason; Later, Not this w
   await expect(button(page, 'Open their page')).toHaveCount(0)
   await button(page, 'I introduced them').click()
   await expect(intro).toHaveCount(0)
-  await page.reload(); await button(page, 'Later').click()
+  await page.reload() // "Later" on the backup reminder is remembered
   await expect(intro).toHaveCount(0)
   await page.getByRole('group', { name: 'Map of your people' }).getByRole('button', { name: /^Lena Berg, / }).first().focus()
   await page.keyboard.press('Enter')
@@ -68,7 +70,7 @@ test('no nudge in the first week; then one card with a reason; Later, Not this w
   await expect(card(page).getByRole('heading')).not.toHaveText(`Get back in touch with ${name}?`) // somebody else
   await button(page, 'Not this week').click()
   await expect(card(page)).toHaveCount(0)
-  await page.reload(); await button(page, 'Later').click()
+  await page.reload() // "Later" on the backup reminder is remembered
   await page.waitForTimeout(1000)
   await expect(card(page)).toHaveCount(0)
 })

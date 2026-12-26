@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 // Someone who skipped the guide cards but has seen no explanation yet.
 const fresh = (state: object) => ({ cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'network-map-guide', value: JSON.stringify(state) }] }] })
@@ -11,6 +12,7 @@ const sample = async (page: Page) => {
   await menu(page, 'Settings')
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click()
   await button(page, 'Later').click()
 }

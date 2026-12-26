@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 import { emptyData } from '../data/fixtures'
 
 // Milestone 16 edge cases: a chosen person's lines and the people they know. Made-up sample people only.
@@ -31,6 +32,7 @@ async function sample(page: Page, settings?: Record<string, unknown>) {
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
   await page.waitForTimeout(1500)
 }

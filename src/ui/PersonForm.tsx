@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { AiError, suggestSkills } from '../ai'
-import { getSettings, listPeople, listUsedSkills, localDay, relationshipTypes, sameName, savePerson, tieRatings, tieSides, type ContactDetail, type Person, type PersonDetails, type Rating, type RelationshipType } from '../data'
+import { getSettings, listPeople, sampleOpen, listUsedSkills, localDay, relationshipTypes, sameName, savePerson, tieRatings, tieSides, type ContactDetail, type Person, type PersonDetails, type Rating, type RelationshipType } from '../data'
 import { Face } from './face'
 import { Info } from './Info'
 import { shrinkPhoto } from './photo'
@@ -30,7 +30,8 @@ export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDi
   const setDirty = (d: boolean) => { dirty.current = d; tellDirty(d) }
   const cancel = () => { if (dirty.current && !confirm(t.add.confirmLeave)) return; setDirty(false); onCancel() }
 
-  useEffect(() => { listPeople().then(setPeople, () => setProblem(t.loadFailed)); return () => { reading.current?.abort(); setDirty(false) } }, [])
+  const [sample, setSample] = useState(false)
+  useEffect(() => { listPeople().then(setPeople, () => setProblem(t.loadFailed)); if (!details) sampleOpen().then(setSample, () => {}); return () => { reading.current?.abort(); setDirty(false) } }, [])
   const change = (part: Partial<typeof p>) => { setDirty(true); setProblem(''); setP((was) => ({ ...was, ...part })) }
   const changeSkills = (next: typeof skills) => { setDirty(true); setSkills(next) }
   const setContact = (i: number, part: Partial<ContactDetail>) => change({ contacts: replace(p.contacts, i, part) })
@@ -63,6 +64,7 @@ export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDi
   const others = people.filter((o) => o.id !== details?.person.id)
   return (
     <>
+      {sample && <p class="soft">{t.first.note}</p>}
       <section class="leaf">
         <datalist id="circles">{[...new Set(people.map((k) => k.circle).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist>
         <label class="field">{t.add.name}<input value={p.name} autocomplete="off" onInput={(e) => change({ name: e.currentTarget.value })} /></label>

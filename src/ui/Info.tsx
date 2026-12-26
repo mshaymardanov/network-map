@@ -13,7 +13,8 @@ export function Info({ terms, top, quiet }: { terms: Term[]; top?: boolean; quie
   const button = useRef<HTMLButtonElement>(null), close = useRef<HTMLButtonElement>(null)
   const seen = () => { const g = getGuide(); saveGuide({ terms: [...new Set([...g.terms, ...terms])] }) }
   useEffect(() => {
-    if (quiet || showing || terms.every((x) => getGuide().terms.includes(x))) return
+    // Never two explanations at once: with a guide card on screen it waits for another visit.
+    if (quiet || showing || document.querySelector('.guide') || terms.every((x) => getGuide().terms.includes(x))) return
     showing = true; seen(); show()
     return () => { showing = false }
   }, [])

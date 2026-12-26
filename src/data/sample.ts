@@ -57,7 +57,7 @@ export function sampleData(now = new Date()): AllData {
   who('Sana Pohl').reach = ['Event venues', 'Harbour businesses'] // she could help Lena find a venue, and they do not know each other
   Object.assign(who('Ben Okafor'), { reach: ['Health care', 'Sports clubs'], influence: 2, need: 'Training for a half marathon; would love a running partner.', needDate: daysAgo(220) })
   projects.forEach(([name, start, end, c, description], p) => {
-    d.projects.push({ id: p + 1, name, description, start, end, source: 'typed', rawText: '', visibility: 'private' })
+    d.projects.push({ id: p + 1, name, description, start, end, source: 'sample', rawText: '', visibility: 'private' })
     members[c].slice(0, 5).forEach((personId, i) => {
       const skillId = d.personSkills[personId - 1].skillId
       d.projectMembers.push({ id: d.projectMembers.length + 1, projectId: p + 1, personId, role: i ? 'Team member' : 'Lead', skillIds: [skillId], example: `${skills[skillId - 1]} for ${name}`, confirmedByUser: true })

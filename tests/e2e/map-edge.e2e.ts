@@ -43,7 +43,7 @@ const layoutProblems = (page: Page) => page.evaluate(() => {
     if (e.closest('label.box')) continue // has its own test below
     if (!e.getClientRects().length) continue // not shown at all (display:none), so not a tap target
     if (e.closest('details:not([open]) > :not(summary)')) continue // folded away in a closed "More about", so not a tap target
-    const r = e.getBoundingClientRect(), what = `${e.getAttribute('aria-label') || e.textContent || e.tagName}`.slice(0, 40)
+    const r = (e.closest('label.tick') ?? e).getBoundingClientRect(), what = `${e.getAttribute('aria-label') || e.textContent || e.tagName}`.slice(0, 40) // a tick box is tapped anywhere on its label row
     if (r.width < 43.9 || r.height < 43.9) bad.push(`small: ${what} ${r.width}x${r.height}`)
     if (r.left < 0 || r.right > innerWidth + .5) bad.push(`off screen: ${what}`)
     const scrolls = e.closest<HTMLElement>('.sheet'), reachable = !!scrolls && scrolls.scrollHeight > scrolls.clientHeight // the long profile panel scrolls inside
@@ -317,7 +317,7 @@ test('opening someone deleted in another tab does not blame the storage', async 
   await other.goto('')
   await other.getByRole('button', { name: 'Menu' }).click()
   await other.getByRole('button', { name: 'Settings' }).click()
-  await other.getByRole('button', { name: 'Delete all people and projects' }).click()
+  await other.getByRole('button', { name: 'Delete all people and projects' }).click(); await other.getByRole('button', { name: 'Delete everything' }).click()
   await expect(other.getByText('are deleted')).toBeVisible()
   await page.getByRole('button', { name: /Ana Test/ }).click()
   await expect(page.getByRole('alert')).toBeVisible()

@@ -4,7 +4,7 @@ import { initials, inkOn } from './face'
 import { t } from './strings'
 import { device } from './theme'
 
-export type Selected = { person: number } | { circle: string } | null
+export type Selected = { person: number } | { circle: string } | { people: number[]; label: string } | null // people: a project's members
 export type View = 'circles' | 'people'
 export interface Covered { bottom: number; right: number; top?: number } // part of the screen behind a card or buttons
 
@@ -256,7 +256,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   function aim() {
     const key = sel && 'circle' in sel ? sel.circle : undefined
     const list = sel ? dots.filter((d) => d.on && !(key && d.me)) : dots // a chosen circle fills the screen, without you
-    const k = aimAt([...list.map((d) => [d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r + 16]), ...real.filter((c) => !sel || c.key === key).map((c) => [c.home[0] - c.r, c.home[1] - c.r - 22 / Math.max(fitK, MIN_K), c.home[0] + c.r, c.home[1] + c.r])], key ? 3 : 2.2, sel && 'person' in sel ? dots.find((d) => d.person?.id === (sel as { person: number }).person) : undefined)
+    const k = aimAt([...list.map((d) => [d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r + 16]), ...real.filter((c) => !sel || c.key === key || ('people' in sel && list.some((d) => d.group === c))).map((c) => [c.home[0] - c.r, c.home[1] - c.r - 22 / Math.max(fitK, MIN_K), c.home[0] + c.r, c.home[1] + c.r])], key ? 3 : 2.2, sel && 'person' in sel ? dots.find((d) => d.person?.id === (sel as { person: number }).person) : undefined)
     if (!sel) fitK = k
   }
 
@@ -285,16 +285,18 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     const one = sel && 'person' in sel ? dots.find((d) => d.person?.id === (sel as { person: number }).person) : undefined
     const near = one && new Set([...lines.filter((l) => l.source === one || l.target === one).flatMap((l) => [l.source, l.target]), ...edges.filter((e) => e.from === one).flatMap((e) => dots.filter((d) => d.group === e.to))])
     const key = sel && 'circle' in sel ? sel.circle : one?.group?.key
-    dots.forEach((d) => { d.on = !sel || (one ? d === one || near!.has(d) : !!d.me || d.group?.key === key || !!d.person && circlesOf(d.person).includes(key!)); d.el.classList.toggle('faded', !d.on); d.label.classList.toggle('faded', !d.on); d.el.classList.toggle('chosen', d === one) })
+    const group = sel && 'people' in sel ? new Set(sel.people) : undefined
+    dots.forEach((d) => { d.on = !sel || (group ? !!d.me || !!d.person && group.has(d.person.id) : one ? d === one || near!.has(d) : !!d.me || d.group?.key === key || !!d.person && circlesOf(d.person).includes(key!)); d.el.classList.toggle('faded', !d.on); d.label.classList.toggle('faded', !d.on); d.el.classList.toggle('chosen', d === one) })
     lines.forEach((l) => {
       const mine = !!one && (l.source === one || l.target === one), other = l.source === one ? l.target : l.source
       l.el.classList.toggle('faded', !!sel && (one ? !mine : !(l.source.on && l.target.on)))
       l.el.classList.toggle('lit', mine) // the chosen person's lines stand out, a quiet one to someone you have lost touch with
       l.el.classList.toggle('sleep', mine && (other.me ? isDormant(one!.person!) : !!other.person && isDormant(other.person)))
     })
-    edges.forEach((e) => e.el.classList.toggle('faded', !!sel && (one ? e.from !== one : e.from.group?.key !== key && e.to.key !== key)))
-    dots.forEach((d) => { const on = !!near && d !== one && near.has(d); d.el.classList.toggle('near', on); d.label.classList.toggle('near', on) })
-    hulls.forEach((h) => { const off = !!sel && h.circle.key !== key && !(one && edges.some((e) => e.from === one && e.to === h.circle)); h.el.classList.toggle('faded', off); h.label.classList.toggle('faded', off) })
+    edges.forEach((e) => e.el.classList.toggle('faded', !!sel && (group ? true : one ? e.from !== one : e.from.group?.key !== key && e.to.key !== key)))
+    // near: shown with full names; in a project, all its people
+    dots.forEach((d) => { const on = group ? d.on && !d.me : !!near && d !== one && near.has(d); d.el.classList.toggle('near', on); d.label.classList.toggle('near', on) })
+    hulls.forEach((h) => { const off = !!sel && (group ? !dots.some((d) => d.on && d.group === h.circle) : h.circle.key !== key && !(one && edges.some((e) => e.from === one && e.to === h.circle))); h.el.classList.toggle('faded', off); h.label.classList.toggle('faded', off) })
     again()
   }
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 // Milestone 16: a chosen person's lines and the people they know stand out. Made-up sample people only.
 test.use({ serviceWorkers: 'block' })
@@ -13,6 +14,7 @@ test('tap Lena Berg: her lines light up, the people she knows stand out across c
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
   await page.waitForTimeout(1500)
 
@@ -45,6 +47,7 @@ test('someone you have lost touch with: their line to you is quiet', async ({ pa
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
   await page.waitForTimeout(1500)
   await ball(page, 'Anna Lund').focus(); await page.keyboard.press('Enter')

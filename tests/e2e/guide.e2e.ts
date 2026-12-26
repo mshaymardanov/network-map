@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 test.use({ serviceWorkers: 'block', storageState: { cookies: [], origins: [] } }) // a first-time user
 
@@ -8,7 +9,7 @@ const fits = (page: Page) => page.evaluate(() => document.documentElement.scroll
 
 test('guide cards: once each, no skip for a first-time user, back on from Settings', async ({ page }, info) => {
   await page.goto('')
-  await button(page, 'Add a project').click()
+  await button(page, 'Add my first project').click()
   const card = page.getByRole('region', { name: 'Step 1 of 4' })
   await expect(card).toContainText('Start with one project')
   await expect(card).toContainText('Why:')
@@ -16,13 +17,14 @@ test('guide cards: once each, no skip for a first-time user, back on from Settin
   await page.screenshot({ path: info.outputPath('guide.png'), fullPage: true })
   await button(page, 'Got it').click()
   await expect(card).toHaveCount(0)
-  await page.reload(); await button(page, 'Add a project').click()
+  await page.reload(); await button(page, 'Add my first project').click()
   await expect(page.getByLabel(/Tell it like you would/)).toBeVisible()
   await expect(card).toHaveCount(0)
 
   await button(page, 'Map').click(); await menu(page, 'Settings')
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click()
   await button(page, 'Later').click() // the backup reminder comes first for someone new with people in the app
   await button(page, 'Get help with a task').click()

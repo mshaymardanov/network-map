@@ -21,7 +21,7 @@ const menu = async (page: Page, name: string) => { await button(page, 'Menu').cl
 async function start(page: Page, data: Record<string, unknown[]> | null, apiKey = '', url = '') {
   await page.addInitScript((apiKey) => localStorage.setItem('network-map-settings', JSON.stringify({ apiKey, lastBackup: new Date().toISOString() })), apiKey)
   await page.goto(url)
-  if (!data) return
+  if (!data) return menu(page, 'Tasks') // an empty map offers only the first-launch choices, so a first task starts from Tasks
   await menu(page, 'Settings')
   page.once('dialog', (d) => d.accept())
   await page.getByLabel('Restore a backup').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'network-map', version: 1, data })) })
@@ -133,7 +133,7 @@ test.describe('without the service worker', () => {
     await byHand(page, 'A cake', ['Baking', 'Icing'])
     const asked: string[] = []
     page.on('dialog', (d) => { asked.push(d.message()); d.dismiss() })
-    await button(page, 'Map').click()
+    await button(page, 'Tasks').click()
     await button(page, 'Back to the text').click()
     expect(asked).toHaveLength(2)
     await page.evaluate(() => { const real = IDBObjectStore.prototype.add; IDBObjectStore.prototype.add = function (...a) { if (this.name === 'tasks') throw new DOMException('full', 'QuotaExceededError'); return real.apply(this, a) }; (window as any).fix = () => { IDBObjectStore.prototype.add = real } })
@@ -198,7 +198,7 @@ test.describe('without the service worker', () => {
     await button(page, 'Find who can help').click()
     await expect.poll(() => waiting.length).toBe(1)
     page.once('dialog', (d) => d.accept())
-    await button(page, 'Map').click()
+    await button(page, 'Tasks').click()
     await waiting[0]('Baking')
     await page.waitForTimeout(300)
     await expect(button(page, 'Get help with a task')).toBeVisible()
@@ -246,8 +246,7 @@ test.describe('without the service worker', () => {
   })
 
   test('a new task opened from Tasks goes back to Tasks', async ({ page }) => {
-    await start(page, null)
-    await menu(page, 'Tasks')
+    await start(page, null) // opens Tasks
     await button(page, 'Get help with a task').click()
     await expect(question(page)).toBeVisible()
     await expect(button(page, 'Tasks')).toBeVisible({ timeout: 1000 })

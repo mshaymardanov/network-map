@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 test.use({ serviceWorkers: 'block' })
 
@@ -8,6 +9,7 @@ const sample = async (page: Page) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Load sample people' }).click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await page.getByRole('button', { name: 'Map', exact: true }).click()
   await page.getByRole('button', { name: 'Later' }).click()
 }
@@ -116,7 +118,7 @@ test('renaming a circle moves everyone in it', async ({ page }) => {
 test('a small map shows everyone, also in dark mode', async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('')
-  await page.getByRole('button', { name: 'Add a project' }).click()
+  await page.getByRole('button', { name: 'Add my first project' }).click()
   await page.getByRole('button', { name: 'Fill it in myself' }).click()
   await page.getByLabel('Project name').fill('Choir trip')
   for (const [i, name] of ['Olga Test', 'Milo Test', 'Vera Test', 'Stan Test'].entries()) {
@@ -125,9 +127,7 @@ test('a small map shows everyone, also in dark mode', async ({ page }, info) => 
     await page.getByLabel('Where you know them from').nth(i).fill(i < 3 ? 'Choir' : '')
   }
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Project saved')).toBeVisible()
-  await page.getByRole('button', { name: 'Map', exact: true }).click()
-  await page.getByRole('button', { name: 'Later' }).click()
+  await expect(page.getByText('4 people added from Choir trip')).toBeVisible() // saving goes back to the map
   await expect(page.getByRole('button', { name: /Test, Work/ })).toHaveCount(4)
   await page.waitForTimeout(1500)
   await page.screenshot({ path: info.outputPath('dark.png') })

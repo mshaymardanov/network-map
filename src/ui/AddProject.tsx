@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { AiError, MAX_TEXT, PdfError, projectPrompt, readPdf, readProject, readProjectAnswer, removeContacts } from '../ai'
-import { getSettings, listPeople, listUsedSkills, relationshipTypes, sameName, saveProjects, type PersonDraft, type ProjectDraft, type RelationshipType, type SkillDraft } from '../data'
+import { getSettings, listPeople, sampleOpen, listUsedSkills, relationshipTypes, sameName, saveProjects, type PersonDraft, type ProjectDraft, type RelationshipType, type SkillDraft } from '../data'
 import { newSkill, replace, SkillRow, type Ticked } from './SkillRow'
 import { ChatRoute } from './ChatRoute'
 import { clearDraft, listOf, loadDraft, saveDraft } from './chatDraft'
@@ -20,8 +20,9 @@ const savedLevel = (s: Ticked<SkillDraft>, person?: People[number]) => {
   return i < 0 ? s : { ...s, level: person!.levels[i] }
 }
 
-export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people: number) => void; onSettings: () => void; setDirty: (dirty: boolean) => void }) {
+export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people: number, projects: string[], after: number) => void; onSettings: () => void; setDirty: (dirty: boolean) => void }) {
   const [draft] = useState(() => loadDraft('add'))
+  const [sample, setSample] = useState(false)
   const [text, setText] = useState(typeof draft.text === 'string' ? draft.text : '')
   const [pasted, setPasted] = useState(typeof draft.pasted === 'string' ? draft.pasted : '')
   const [source, setSource] = useState<ProjectDraft['source']>(draft.source === 'uploaded' ? 'uploaded' : 'pasted')
@@ -34,7 +35,7 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
   const reading = useRef<AbortController | null>(null)
   const { apiKey, model } = getSettings()
 
-  useEffect(() => { listPeople().then(setKnown, () => setProblem(t.loadFailed)); return () => reading.current?.abort() }, [])
+  useEffect(() => { Promise.all([listPeople(), sampleOpen()]).then(([k, s]) => { setSample(s); setKnown(s ? [] : k) }, () => setProblem(t.loadFailed)); return () => reading.current?.abort() }, [])
   useEffect(() => { setDirty(!!rows || !!text.trim()); return () => setDirty(false) }, [rows, text])
   // Kept over a reload, such as when an iPhone reloads the page while the person is in their AI chat.
   useLayoutEffect(() => { if (rows || text.trim() || pasted.trim()) saveDraft('add', { text, pasted, source, rows }); else clearDraft() }, [rows, text, pasted, source])
@@ -79,15 +80,18 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
     if (!chosen.length || chosen.some((p) => !p.name.trim())) return setProblem(t.add.needsName)
     if (chosen.some((p) => p.start && p.end && p.end < p.start)) return setProblem(t.add.datesSwapped)
     setBusy('save'); setProblem('')
-    try { onSaved(await saveProjects(chosen)) } catch { setProblem(t.data.failed); setBusy('') }
+    const after = Math.max(0, ...known.map((k) => k.id)) // people with a higher id are new on the map
+    try { onSaved(await saveProjects(chosen), chosen.map((p) => p.name.trim()), after) } catch { setProblem(t.data.failed); setBusy('') }
   }
 
   if (rows) {
     const setProject = (i: number, part: Partial<ProjectRow>) => setRows(replace(rows, i, part))
+    const typed = rows.every((r) => r.source === 'typed') // filled in by hand: nothing was found to check
     return (
       <>
-        <Guide step={2} />
-        <p class="soft">{t.add.checkHint}</p>
+        {!typed && <Guide step={2} />}
+        {sample && <p class="soft">{t.first.note}</p>}
+        <p class="soft">{typed ? t.add.fillHint : t.add.checkHint}</p>
         <datalist id="circles">{[...new Set(known.map((k) => k.circle).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist>
         {rows.map((p, i) => (
           <section class={p.on ? 'leaf' : 'leaf off'} key={i}>
@@ -121,6 +125,7 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
   return (
     <>
     <Guide step={1} />
+    {sample && <p class="soft">{t.first.note}</p>}
     <section class="leaf">
       <label class="field">{t.add.textLabel}
         <textarea rows={9} value={text} disabled={busy !== ''} placeholder={t.add.example} onInput={(e) => { setText(e.currentTarget.value); if (!e.currentTarget.value) { setSource('pasted'); setSendContacts(false) } }} />

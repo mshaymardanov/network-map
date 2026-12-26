@@ -31,7 +31,7 @@ test('a locked backup needs its password to come back', async ({ page }, info) =
   await download.saveAs(file)
   expect(readFileSync(file, 'utf8')).not.toContain('Lena')
 
-  await page.getByRole('button', { name: 'Delete all people and projects' }).click()
+  await page.getByRole('button', { name: 'Delete all people and projects' }).click(); await page.getByRole('button', { name: 'Delete everything' }).click()
   await expect(page.getByText('0 people, 0 projects, 0 skills')).toBeVisible()
   await page.getByLabel('Restore a backup').setInputFiles(file)
   await expect(page.getByText('This backup is locked with a password.')).toBeVisible()

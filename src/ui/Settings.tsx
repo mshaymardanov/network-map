@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { BackupError, saveGuide, emptyData, fillIfEmpty, getSettings, isLocked, localDay, parseBackup, unlockBackup, relationshipTypes, replaceAll, sampleData, saveSettings, type RelationshipType, type Settings as SettingsData } from '../data'
+import { BackupError, saveGuide, emptyData, fillIfEmpty, getSettings, isLocked, localDay, parseBackup, unlockBackup, relationshipTypes, replaceAll, sampleData, saveSettings, type RelationshipType, storageKept, type Settings as SettingsData } from '../data'
 import type { Counts } from './App'
 import { clearDraft } from './chatDraft'
 import { saveBackup } from './saveBackup'
@@ -18,6 +18,11 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
   const [locked, setLocked] = useState('') // the text of a locked backup waiting for its password
   const [unlock, setUnlock] = useState('')
   const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState(false) // asking before everything is deleted
+  const [kept, setKept] = useState<boolean | null>(null) // has the browser agreed to keep the data?
+  useEffect(() => { storageKept().then(setKept) }, [counts.people])
+  const first = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (deleting) first.current?.focus() }, [deleting])
   const unlocking = useRef(false) // a ref too, so two taps before the next render can't both start
   const canLock = !!globalThis.crypto?.subtle // missing on plain http, such as the phone preview over Wi-Fi
   useEffect(() => {
@@ -75,10 +80,10 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
     }).finally(() => { unlocking.current = false; setBusy(false) })
   }
   const clear = () => run(async () => {
-    if (!confirm(t.data.confirmClear)) return
+    setDeleting(false)
     await replaceAll(emptyData())
     clearDraft() // unfinished text from the AI steps goes too
-    saveSettings({ lastBackup: '' }) // so the reminder starts fresh
+    saveSettings({ lastBackup: '', backupLater: { at: '', people: 0 } }) // so the reminder starts fresh
     return t.data.cleared
   })
   const sample = () => run(async () => { return (await fillIfEmpty(sampleData())) ? t.data.sampleLoaded : t.data.notEmpty })
@@ -90,6 +95,7 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
       <section class="leaf">
         <h2>{t.data.title}</h2>
         <p>{t.data.counts(counts.people, counts.projects, counts.skills)}</p>
+        {!empty && kept !== null && <p class="soft">{kept ? t.data.kept : t.data.notKept}</p>}
         <p class="soft">{settings.lastBackup ? t.data.lastBackup(t.date(localDay(new Date(settings.lastBackup)))) : t.data.never}</p>
         {canLock && !empty && <>
           <label class="field">{t.data.password}
@@ -111,8 +117,18 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
           </label>
           {empty
             ? <button type="button" class="pill" onClick={sample}>{t.data.sample}</button>
-            : <button type="button" class="pill danger" onClick={clear}>{t.data.clear}</button>}
+            : <button type="button" class="pill danger" aria-expanded={deleting} onClick={() => { setMessage(''); setDeleting(true) }}>{t.data.clear}</button>}
         </div>
+        {deleting && !empty && (
+          <div class="confirm" role="group" aria-label={t.data.clear}>
+            <p>{t.data.confirmClear}</p>
+            <div class="buttons">
+              <button type="button" class="pill main" ref={first} onClick={backup}>{t.data.backupFirst}</button>
+              <button type="button" class="pill danger" onClick={clear}>{t.data.deleteAll}</button>
+              <button type="button" class="pill" onClick={() => setDeleting(false)}>{t.cancel}</button>
+            </div>
+          </div>
+        )}
         {locked && <form onSubmit={(e) => { e.preventDefault(); open() }}>
           <p>{t.data.lockedFile}</p>
           <label class="field">{t.data.unlockPassword}

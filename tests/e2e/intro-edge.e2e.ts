@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 // Milestone 18 edge cases for the introduction card. Made-up sample people only.
 test.use({ serviceWorkers: 'block' })
@@ -32,6 +33,7 @@ async function sample(page: Page, o: Parameters<typeof idb>[1] = {}) {
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
   await page.evaluate(() => {
     const k = 'network-map-settings'

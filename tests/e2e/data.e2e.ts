@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { makeReal } from './real'
 
 test('load sample, back up, delete, restore', async ({ page }, info) => {
   const outside: string[] = []
@@ -22,7 +23,7 @@ test('load sample, back up, delete, restore', async ({ page }, info) => {
   await download.saveAs(file)
   expect(readFileSync(file, 'utf8')).not.toContain('sk-test-secret')
 
-  await page.getByRole('button', { name: 'Delete all people and projects' }).click()
+  await page.getByRole('button', { name: 'Delete all people and projects' }).click(); await page.getByRole('button', { name: 'Delete everything' }).click()
   await expect(page.getByText('0 people, 0 projects, 0 skills')).toBeVisible()
   await page.getByLabel('Restore a backup').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('nope') })
   await expect(page.getByText('not a Network Map backup')).toBeVisible()
@@ -47,6 +48,7 @@ test('backup reminder shows until later, theme and colours are kept', async ({ p
   await page.getByLabel('Work').fill('#ff00aa')
   await page.getByRole('button', { name: 'Load sample people' }).click()
   await expect(page.getByText('60 people')).toBeVisible()
+  await makeReal(page) // real people need a backup; the sample alone does not
   await page.screenshot({ path: info.outputPath('settings-dark.png'), fullPage: true })
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark')

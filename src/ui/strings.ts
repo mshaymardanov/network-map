@@ -8,7 +8,7 @@ const list = (items: string[]) => items.length < 2 ? items.join('') : `${items.s
 
 export const t = {
   appName: 'Network Map',
-  screens: { map: 'Map', add: 'Add a project', addPerson: 'Add a person', person: 'Person', newTask: 'Get help with a task', task: 'Task', ask: 'Ask for help', together: 'Projects together', project: 'Project', tasks: 'Tasks', people: 'People', settings: 'Settings' },
+  screens: { map: 'Map', add: 'Add a project', addPerson: 'Add a person', person: 'Person', newTask: 'Get help with a task', task: 'Task', ask: 'Ask for help', together: 'Projects together', project: 'Project', projects: 'Projects', tasks: 'Tasks', people: 'People', settings: 'Settings' },
   menu: 'Menu',
   close: 'Close',
   cancel: 'Cancel',
@@ -18,7 +18,15 @@ export const t = {
   placeholder: {
     map: 'Your map will grow here as you add projects.',
     tasks: 'Tasks you ask for help with will be listed here.',
+    projects: 'Your projects will be listed here, newest first.',
     people: 'The people from your projects will be listed here.',
+  },
+  first: {
+    add: 'Add my first project',
+    sample: 'Look around a sample network',
+    banner: 'Sample network: everyone here is made up.',
+    remove: 'Remove sample',
+    note: 'Saving removes the sample network first, with any tasks you tried on it, so your own people are never mixed with made-up ones.',
   },
   loadFailed: 'The app cannot open its storage on this device, so your people cannot be shown. Close other tabs with this app and reload. Private browsing can also cause this.',
   settingsNotSaved: 'This setting could not be saved. Your browser may be blocking storage or be out of space.',
@@ -48,6 +56,15 @@ export const t = {
     undo: 'Undo',
     renameTo: 'New name for this circle',
     confirmMerge: (name: string) => `There is already a circle called ${name}. Put these people in it too?`,
+  },
+  projects: { show: 'Show on map', edit: 'Edit' },
+  people: {
+    search: 'Search by name, skill, circle or project',
+    circle: 'Circle',
+    any: 'Any',
+    shown: (n: number, total: number) => `${n} of ${total} people`,
+    none: 'Nobody matches. Try fewer words or another filter.',
+    clear: 'Clear search',
   },
   together: {
     title: (name: string) => `Projects with ${name}`,
@@ -353,6 +370,7 @@ export const t = {
       'too-long': 'This text is too long to read in one go. Try one project at a time.',
       failed: 'Something went wrong while reading. Your text is still here, so you can try again.',
     },
+    fillHint: 'Fill in your project: its name, who took part and what they are good at. Only ticked people are saved, and you can add more later.',
     checkHint: 'Check what was found. Untick what is wrong and fix the rest. Only ticked things are saved, and you can add more later.',
     confirmReplace: 'Replace the text you have now with the text from this PDF?',
     confirmBack: 'Go back to the text? Your changes on this page will be lost.',
@@ -382,7 +400,7 @@ export const t = {
     needsName: 'Give each project you want to save a name.',
     needsPersonName: 'One person has no name yet. Add a name, or untick them.',
     datesSwapped: 'A project ends before it starts. Check the dates.',
-    saved: (n: number) => (n === 1 ? 'Project saved, with 1 person.' : `Project saved, with ${n} people.`),
+    added: (n: number, projects: string[]) => `${n === 1 ? '1 person' : `${n} people`} added from ${list(projects)}`,
   },
   look: { title: 'Look', simpleMap: 'Simple map: no glow or pulses (lighter for older phones)', theme: 'Light or dark', auto: 'Same as device', light: 'Light', dark: 'Dark', colours: 'Relationship colours', coloursNote: 'Light and dark mode each keep their own colours.', reset: 'Original colours' },
   ai: {
@@ -417,6 +435,10 @@ export const t = {
     needsHttps: 'A locked backup can only be opened in the installed app or on its web address. Nothing was changed.',
     confirmRestore: (people: number, projects: number) => `This backup has ${people} people and ${projects} projects. It replaces everything in the app now. Continue?`,
     confirmClear: 'Delete all people, projects and tasks from this device? Only a backup can bring them back. Your Claude key and settings stay.',
+    kept: 'This browser has agreed to keep your data and will not clear it by itself. A backup is still your safety net.',
+    notKept: 'This browser may still clear your data by itself, for example when space runs low, or on iPhone and iPad after 7 days without use unless the app is on the home screen. Save a backup often.',
+    backupFirst: 'Save a backup first',
+    deleteAll: 'Delete everything',
     saved: 'Backup file created. Check that it is where you want to keep it.',
     restored: 'Everything from the backup is back.',
     cleared: 'All people, projects and tasks are deleted. Your Claude key and settings are still here.',

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 test.use({ serviceWorkers: 'block' })
 test.slow() // full maps, settling and several trips to the profile: about 11 s alone, much longer next to other map tests
@@ -21,6 +22,7 @@ async function sample(page: Page) {
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
 }
 /** Reads someone's circle from their profile, then goes back to the map. */
