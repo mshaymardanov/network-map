@@ -20,12 +20,18 @@ async function claude(page: Page, answer: (n: number, route: Route) => unknown) 
   await page.addInitScript(() => localStorage.setItem('network-map-settings', JSON.stringify({ apiKey: 'test-key' })))
   await page.route('https://api.anthropic.com/**', (route) => route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors }) : answer(++n, route))
 }
-const add = (page: Page) => page.getByRole('button', { name: 'Add a project' }).click()
+const add = (page: Page) => page.getByRole('button', { name: /^Add (a|my first) project$/ }).click()
 const read = async (page: Page, text = 'Ana Test sorted the budget') => {
   await page.getByLabel(/Tell it like you would tell a friend/).fill(text)
   await page.getByRole('button', { name: 'Read this project' }).click()
 }
 const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true })
+const added = (page: Page) => expect(page.getByText(/ added from /)).toBeVisible() // saving goes back to the map with a note
+/** After saving: the note on the map, then the People list. */
+const people = async (page: Page) => {
+  await added(page)
+  await page.getByRole('button', { name: 'Menu' }).click(); await page.getByRole('navigation').getByRole('button', { name: 'People', exact: true }).click()
+}
 const count = (page: Page, table: string) => page.evaluate(async (table) => {
   const name = (await indexedDB.databases())[0].name!
   const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open(name); r.onsuccess = () => ok(r.result) })
@@ -87,6 +93,7 @@ test.describe('without the service worker', () => {
     await expect(page.getByLabel('What they did in this project').first()).toHaveValue('Typed by hand')
     await page.evaluate(() => { IDBObjectStore.prototype.add = (window as unknown as { real: typeof IDBObjectStore.prototype.add }).real })
     await save(page).click()
+    await people(page)
     await expect(page.getByRole('listitem')).toHaveCount(2)
   })
 
@@ -96,6 +103,7 @@ test.describe('without the service worker', () => {
     await read(page)
     await page.getByLabel('Save this project').nth(2).uncheck()
     await save(page).dblclick()
+    await people(page)
     await expect(page.getByRole('listitem')).toHaveCount(2)
     await expect(page.getByText('Cy Test')).toBeHidden()
     expect([await count(page, 'projects'), await count(page, 'projectMembers')]).toEqual([2, 3])
@@ -123,8 +131,7 @@ test.describe('without the service worker', () => {
       if (circle === 'Choir') await same.uncheck()
       await page.getByLabel('Where you know them from').fill(circle)
       await save(page).click()
-      await expect(page.getByText('Project saved')).toBeVisible()
-      await page.getByRole('button', { name: 'Map', exact: true }).click()
+      await added(page)
       const later = page.getByRole('button', { name: 'Later' })
       if (await later.isVisible()) await later.click()
     }
@@ -138,8 +145,7 @@ test.describe('without the service worker', () => {
     await claude(page, (_, route) => reply(route, { projects: [project('Fair', [person('Ana Test')])] }))
     await page.goto(''); await add(page)
     await read(page); await save(page).click()
-    await page.getByRole('button', { name: 'Map', exact: true }).click()
-    await page.getByRole('button', { name: 'Later' }).click()
+    await added(page)
     await add(page); await read(page)
     await page.getByLabel(/Same person as/).uncheck()
     await page.getByLabel('Name', { exact: true }).fill('Ana Test ')
@@ -150,8 +156,7 @@ test.describe('without the service worker', () => {
     await claude(page, (n, route) => reply(route, { projects: [project('Fair', [person('Ana Test', { skills: [{ label: 'Budgeting', level: n === 1 ? 4 : 1, example: '' }] })])] }))
     await page.goto(''); await add(page)
     await read(page); await save(page).click()
-    await page.getByRole('button', { name: 'Map', exact: true }).click()
-    await page.getByRole('button', { name: 'Later' }).click()
+    await added(page)
     await add(page); await read(page)
     await expect(page.getByLabel('How good at Budgeting')).toHaveValue('4')
   })
@@ -163,7 +168,7 @@ test.describe('without the service worker', () => {
     await page.goto(''); await add(page)
     await read(page)
     await expect(page.getByLabel('Project name')).toBeVisible()
-    if (screen === 'people') { await save(page).click(); await expect(page.getByRole('listitem')).toBeVisible() }
+    if (screen === 'people') { await save(page).click(); await people(page); await expect(page.getByRole('listitem')).toBeVisible() }
     await page.screenshot({ path: info.outputPath(`${screen}.png`), fullPage: true })
     expect(await page.evaluate(() => {
       const card = document.querySelector('.leaf')!.getBoundingClientRect().right

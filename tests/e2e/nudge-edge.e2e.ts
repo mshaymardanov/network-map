@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 // Milestone 17 edge cases for the reconnect nudge card. Made-up sample people only.
 test.use({ serviceWorkers: 'block' })
@@ -23,7 +24,7 @@ const idb = (page: Page, o: { suffix?: string; need?: string; ask?: boolean }) =
     tx.oncomplete = () => { db.close(); ok() }; tx.onerror = () => fail(tx.error)
   }
 }), o)
-const settings = (page: Page, s: Record<string, string>) => page.evaluate((s) => {
+const settings = (page: Page, s: Record<string, unknown>) => page.evaluate((s) => {
   const k = 'network-map-settings'
   localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) ?? '{}'), ...s }))
 }, s)
@@ -33,8 +34,9 @@ async function sample(page: Page, { backedUp = true } = {}) {
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
-  await settings(page, { nudgeFrom: '2000-01-01', ...backedUp ? { lastBackup: new Date().toISOString() } : {} })
+  await settings(page, { nudgeFrom: '2000-01-01', ...backedUp ? { lastBackup: new Date().toISOString() } : { backupLater: { at: '', people: 0 } } }) // not backed up: as if "Later" was never pressed
 }
 
 test('order: backup reminder, then "did you hear from", then the nudge; never two at once', async ({ page }) => {
@@ -141,7 +143,7 @@ test('the nudged person is deleted mid-week: the card goes and nobody else is su
   await button(page, 'Open their page').click()
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
   page.on('dialog', (d) => d.accept())
-  await button(page, 'Edit').click()
+  await page.getByText(/^More about /).click(); await button(page, 'Edit').click()
   await button(page, 'Delete this person').click()
   await expect(page.getByRole('heading', { name, level: 1 })).toHaveCount(0)
   await page.goto('')

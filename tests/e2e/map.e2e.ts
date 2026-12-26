@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 test.use({ serviceWorkers: 'block' })
 
@@ -8,6 +9,7 @@ const sample = async (page: Page) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Load sample people' }).click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await page.getByRole('button', { name: 'Map', exact: true }).click()
   await page.getByRole('button', { name: 'Later' }).click()
 }
@@ -35,17 +37,23 @@ test('sample map: circles are grouped, the bridge stands out, circle and person 
   await page.screenshot({ path: info.outputPath('circle.png') })
 
   await tap(page, 'Lena Berg, Work')
-  await expect(page.getByText('Lena Berg links Old office and Harbour project.')).toBeVisible()
+  const lena = page.getByRole('region', { name: 'Lena Berg' })
+  await expect(lena.locator('.goldline')).toHaveText(/^Your only recorded link between Old office and Harbour project\./)
   await page.waitForTimeout(1200)
   await page.screenshot({ path: info.outputPath('person.png') })
+  await lena.getByText('More about Lena').click()
   await page.getByLabel('Relationship').selectOption('friends')
   await expect(map.getByRole('button', { name: 'Lena Berg, Friends' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Open full page' }).click()
   await expect(page.getByRole('heading', { name: 'Lena Berg' })).toBeVisible()
-  await expect(page.getByText('2 projects. The latest: Spring open day.')).toBeVisible()
-  await expect(page.getByRole('link', { name: /Phone/ })).toHaveAttribute('href', 'tel:+358000000000')
-  await expect(page.getByRole('link', { name: /Email/ })).toHaveAttribute('href', 'mailto:lena@example.com')
+  await expect(page.locator('.entry').filter({ hasText: 'Spring open day' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'See all projects together' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Call', exact: true })).toHaveAttribute('href', 'tel:+358000000000')
+  await expect(page.getByRole('link', { name: 'Email', exact: true })).toHaveAttribute('href', 'mailto:lena@example.com')
+  await page.getByText('More about Lena').click()
+  await expect(page.getByRole('link', { name: /^Phone:/ })).toHaveAttribute('href', 'tel:+358000000000')
+  await expect(page.getByRole('link', { name: /^Email:/ })).toHaveAttribute('href', 'mailto:lena@example.com')
   await expect(page.getByRole('link', { name: /LinkedIn/ })).toHaveAttribute('href', 'https://example.com/')
   await page.screenshot({ path: info.outputPath('profile.png'), fullPage: true })
   await page.getByRole('button', { name: 'Anna Lund' }).click()
@@ -54,13 +62,14 @@ test('sample map: circles are grouped, the bridge stands out, circle and person 
   await expect(page.getByRole('region', { name: 'Anna Lund' })).toBeVisible()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Add a project' })).toBeVisible()
-  await expect(map.getByRole('button', { name: 'Ben Okafor, Work' })).toBeVisible() // Old office stays open until it is closed
-  await page.getByRole('button', { name: 'Close all' }).click()
-  await expect(map.getByRole('button', { name: 'Ben Okafor, Work' })).toHaveCount(0)
+  await expect(map.getByRole('button', { name: 'Ben Okafor, Work' })).toBeVisible() // everyone stays drawn
+  await expect(page.getByRole('group', { name: 'Show on the map' }).getByRole('button', { name: 'Circles' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(map.locator('.dot3d.faded')).toHaveCount(0)
 })
 
-test('legend, dragging and zooming', async ({ page }, info) => {
+test('legend, dragging and zooming; zooming in switches to People', async ({ page }, info) => {
   await sample(page)
+  if (!await page.getByRole('button', { name: 'What you see' }).isVisible()) await page.getByRole('button', { name: 'Menu' }).click() // a narrow screen keeps it in the menu
   await page.getByRole('button', { name: 'What you see' }).click()
   await expect(page.getByRole('listitem').filter({ hasText: 'Links two circles' })).toBeVisible()
   await page.waitForTimeout(600)
@@ -75,10 +84,15 @@ test('legend, dragging and zooming', async ({ page }, info) => {
   expect(Math.abs(held.x + held.width / 2 - x - 60)).toBeLessThan(12)
   await page.mouse.up()
   await expect(page.getByRole('region', { name: 'Lena Berg' })).toBeHidden() // a drag is not a tap
-  const wide = (await lena.boundingBox())!.width
+  const wide = (await lena.locator('circle.ball').boundingBox())!.width
+  const people = page.getByRole('group', { name: 'Show on the map' }).getByRole('button', { name: 'People' })
+  await expect(people).toHaveAttribute('aria-pressed', 'false')
   if (info.project.name === 'mac') {
     await page.mouse.wheel(0, -300)
-    await expect.poll(async () => (await lena.boundingBox())!.width).toBeGreaterThan(wide * 1.1)
+    await expect.poll(async () => (await lena.locator('circle.ball').boundingBox())!.width).toBeGreaterThan(wide * 1.1)
+    await expect(people).toHaveAttribute('aria-pressed', 'true') // the switch follows the zoom
+    await page.mouse.wheel(0, 300)
+    await expect(people).toHaveAttribute('aria-pressed', 'false')
   }
 })
 
@@ -104,7 +118,7 @@ test('renaming a circle moves everyone in it', async ({ page }) => {
 test('a small map shows everyone, also in dark mode', async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('')
-  await page.getByRole('button', { name: 'Add a project' }).click()
+  await page.getByRole('button', { name: 'Add my first project' }).click()
   await page.getByRole('button', { name: 'Fill it in myself' }).click()
   await page.getByLabel('Project name').fill('Choir trip')
   for (const [i, name] of ['Olga Test', 'Milo Test', 'Vera Test', 'Stan Test'].entries()) {
@@ -113,9 +127,7 @@ test('a small map shows everyone, also in dark mode', async ({ page }, info) => 
     await page.getByLabel('Where you know them from').nth(i).fill(i < 3 ? 'Choir' : '')
   }
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Project saved')).toBeVisible()
-  await page.getByRole('button', { name: 'Map', exact: true }).click()
-  await page.getByRole('button', { name: 'Later' }).click()
+  await expect(page.getByText('4 people added from Choir trip')).toBeVisible() // saving goes back to the map
   await expect(page.getByRole('button', { name: /Test, Work/ })).toHaveCount(4)
   await page.waitForTimeout(1500)
   await page.screenshot({ path: info.outputPath('dark.png') })
@@ -152,6 +164,7 @@ test('add, edit and delete a person by hand', async ({ page }, info) => {
 
   await expect(page.getByRole('heading', { name: 'Olga Test' })).toBeVisible()
   await expect(page.getByText('Winter concert')).toBeVisible()
+  await page.getByText('More about Olga').click()
   await expect(page.getByText('Link: javascript:alert(1)')).toBeVisible()
   await expect(page.getByRole('link')).toHaveCount(0) // shown, but never opened
 
@@ -161,6 +174,7 @@ test('add, edit and delete a person by hand', async ({ page }, info) => {
   await page.getByRole('button', { name: 'People', exact: true }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Olga Tester' })).toBeVisible()
+  await page.getByText('More about Olga').click()
   await page.getByRole('button', { name: 'Edit' }).click()
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Delete this person' }).click()

@@ -52,7 +52,7 @@ export interface Project {
   description: string
   start: string
   end: string
-  source: 'spoken' | 'pasted' | 'uploaded' | 'linkedin' | 'typed'
+  source: 'spoken' | 'pasted' | 'uploaded' | 'linkedin' | 'typed' | 'sample'
   rawText: string
   visibility: Visibility
 }

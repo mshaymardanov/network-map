@@ -66,6 +66,12 @@ test('backup reminder', () => {
   expect(backupIsDue('', 1, now)).toBe(true)
   expect(backupIsDue('2026-12-18', 1, now)).toBe(false)
   expect(backupIsDue('2026-12-10', 1, now)).toBe(true)
+  // "Later" waits 7 days or 10 new people, whichever comes first.
+  const later = { at: new Date(now - 6 * 864e5).toISOString(), people: 5 }
+  expect(backupIsDue('', 14, now, later)).toBe(false)
+  expect(backupIsDue('', 15, now, later)).toBe(true)
+  expect(backupIsDue('', 5, now + 2 * 864e5, later)).toBe(true)
+  expect(backupIsDue('', 5, now, { at: '', people: 0 })).toBe(true)
 })
 
 test('a locked backup opens only with its password and hides everything', async () => {

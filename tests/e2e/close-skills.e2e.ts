@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name })
 async function sample(page: Page) {
@@ -7,6 +8,7 @@ async function sample(page: Page) {
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('60 people, 5 projects, 12 skills')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click()
   await button(page, 'Later').click() // the backup reminder
 }
@@ -37,7 +39,7 @@ test('grant writing finds the five grant writers as a close match, and the answe
   await expect(region.getByText(/Similar skill: Writing grant applications/).first()).toBeVisible()
 
   // A new task with other wording: still remembered as a close match, then "No" hides it.
-  await page.goto(''); await button(page, 'Later').click()
+  await page.goto('') // "Later" on the backup reminder is remembered
   await byHand(page, 'writing grants')
   await button(page, 'See who can help').click()
   const again = page.getByRole('region', { name: 'writing grants' })

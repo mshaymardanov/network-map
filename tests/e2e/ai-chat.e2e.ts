@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 // No Claude key anywhere in this file: the free route through the person's own AI chat.
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
@@ -16,7 +17,7 @@ test('project: copy, a bad answer keeps the text, a good answer opens the check 
   const outside: string[] = []
   page.on('request', (r) => { if (!/^(http:\/\/localhost:4173|blob:|data:)/.test(r.url())) outside.push(r.url()) })
   await page.goto('')
-  await button(page, 'Add a project').click()
+  await button(page, 'Add my first project').click()
   await expect(page.getByRole('heading', { name: 'Use my own AI chat (free)' })).toBeVisible()
   await expect(page.getByText('This text goes to the AI chat you choose. Leave out anything private.')).toBeVisible()
   await expect(button(page, 'Copy for my AI chat')).toBeDisabled()
@@ -54,8 +55,8 @@ test('project: copy, a bad answer keeps the text, a good answer opens the check 
   await expect(page.getByLabel('Project name')).toHaveValue('Autumn workshop')
   expect(await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('network-map'); r.onsuccess = () => { const tx = r.result.transaction('people'); const c = tx.objectStore('people').count(); c.onsuccess = () => ok(c.result) } }))).toBe(0)
   await button(page, 'Save').click()
-  await expect(page.getByRole('heading', { name: 'People' })).toBeVisible()
-  await expect(page.getByText(/Ada Test/).first()).toBeVisible()
+  await expect(page.getByText('1 person added from Autumn workshop')).toBeVisible() // back on the map
+  await expect(page.getByRole('group', { name: 'Map of your people' }).getByRole('button', { name: /^Ada Test, / })).toBeVisible()
   await page.reload()
   await expect(page.getByLabel('Project name')).toHaveCount(0) // the finished draft is gone
   await page.screenshot({ path: info.outputPath('after.png') })
@@ -68,6 +69,7 @@ test('task and tone through the AI chat', async ({ page }) => {
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('60 people, 5 projects, 12 skills')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
   await button(page, 'Get help with a task').click()
   await page.getByLabel('What do you need help with?').fill('Plan the money for the spring festival')

@@ -26,7 +26,7 @@ const shape: { [K in keyof AllData]: { [F in Exclude<keyof AllData[K][number], '
     closeness: (v) => v === undefined || typeof v === 'number' && v >= 1 && v <= 5, reach: (v) => v === undefined || list(str)(v), influence: (v) => v === undefined || rating(v),
     introduce: (v) => v === undefined || list(str)(v), need: (v) => v === undefined || str(v), needDate: (v) => v === undefined || v === '' || day(v), photo: (v) => v === undefined || v === '' || isPhoto(v),
   },
-  projects: { name: str, description: str, start: str, end: str, source: oneOf('spoken', 'pasted', 'uploaded', 'linkedin', 'typed'), rawText: str, visibility },
+  projects: { name: str, description: str, start: str, end: str, source: oneOf('spoken', 'pasted', 'uploaded', 'linkedin', 'typed', 'sample'), rawText: str, visibility },
   projectMembers: { projectId: id, personId: id, role: str, skillIds: list(id), example: str, confirmedByUser: bool },
   skills: { label: str, taxonomyRef: str, parentId: orNull(id) },
   personSkills: { personId: id, skillId: id, level: oneOf(1, 2, 3, 4), example: str, confirmedByUser: bool },

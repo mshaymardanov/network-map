@@ -18,7 +18,7 @@ const button = (page: Page, name: string | RegExp) => page.getByRole('button', {
 const map = (page: Page) => page.getByRole('group', { name: 'Map of your people' })
 const note = (page: Page) => page.locator('.toast[role=status]')
 const ball = async (page: Page, name: string) => {
-  const b = (await map(page).getByRole('button', { name: new RegExp(`^${name}, `) }).first().locator('circle').last().boundingBox())!
+  const b = (await map(page).getByRole('button', { name: new RegExp(`^${name}, `) }).first().locator('circle.ball').boundingBox())!
   return [b.x + b.width / 2, b.y + b.height / 2] as const
 }
 const cloud = async (page: Page, key: string) => {
@@ -79,7 +79,7 @@ test('a bridge can be moved into the circle they link to', async ({ page }) => {
 test('letting go inside your own circle or on You changes nothing', async ({ page }) => {
   await start(page)
   await drag(page, await ball(page, 'Ava Test'), await cloud(page, 'alpha'))
-  const me = (await page.locator('svg.map [data-id="me"] > circle:last-of-type').boundingBox())!
+  const me = (await page.locator('svg.map [data-id="me"] > circle.ball').boundingBox())!
   await drag(page, await ball(page, 'Ava Test'), [me.x + me.width / 2, me.y + me.height / 2])
   await page.waitForTimeout(400)
   await expect(note(page)).toHaveCount(0)
@@ -88,6 +88,7 @@ test('letting go inside your own circle or on You changes nothing', async ({ pag
 
 test('dropping with the legend open closes it and shows the note', async ({ page }) => {
   await start(page)
+  if (!await button(page, 'What you see').isVisible()) await button(page, 'Menu').click() // a narrow screen keeps it in the menu
   await button(page, 'What you see').click()
   await expect(page.getByRole('region', { name: 'What you see' })).toBeVisible()
   await page.waitForTimeout(1500) // the map moves out from under the card

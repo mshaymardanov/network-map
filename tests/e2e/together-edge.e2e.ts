@@ -57,7 +57,8 @@ test('many projects with long names fit at 320 px; undated ones last', async ({ 
   await page.setViewportSize({ width: 320, height: 568 })
   await start(page, data)
   await toPerson(page, 'Ana Test')
-  await expect(page.getByText(`16 projects. The latest: ${LONG}.`)).toBeVisible()
+  await expect(page.locator('.profilecard .entry').filter({ hasText: LONG })).toBeVisible() // the newest of 16, first of the three shown
+  await expect(page.locator('.profilecard .entry').filter({ hasText: /^Project 1(?!\d)/ })).toHaveCount(0) // an old one waits behind See all
   const bad: Record<string, string[]> = { profile: await layoutProblems(page) }
   await button(page, 'See all projects together').click()
   const rows = page.getByRole('listitem')

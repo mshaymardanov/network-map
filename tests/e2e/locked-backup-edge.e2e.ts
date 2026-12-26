@@ -26,7 +26,7 @@ async function saveLocked(page: Page, password: string, path: string) {
 }
 
 const clear = async (page: Page) => {
-  await page.getByRole('button', { name: 'Delete all people and projects' }).click()
+  await page.getByRole('button', { name: 'Delete all people and projects' }).click(); await page.getByRole('button', { name: 'Delete everything' }).click()
   await expect(page.getByText('0 people, 0 projects, 0 skills')).toBeVisible()
 }
 const unlockField = (page: Page) => page.getByLabel('Password of the backup')
@@ -75,7 +75,7 @@ test('Cancel, a plain file while the form is open, the same locked file twice, a
   answer = false
   await unlockField(page).fill('river stone 3')
   await openButton(page).click()
-  await expect.poll(() => dialogs.length).toBe(2) // delete-all + this one
+  await expect.poll(() => dialogs.length).toBe(1) // only this one: delete-all now asks inside the app
   await expect(page.getByText('0 people, 0 projects, 0 skills')).toBeVisible()
   await expect(page.getByText('Everything from the backup is back.')).toHaveCount(0)
   answer = true

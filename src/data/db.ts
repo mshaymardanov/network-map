@@ -44,6 +44,21 @@ export async function fillIfEmpty(data: AllData) {
   })
 }
 
+/** The sample network is open while every project in the app is a sample one. */
+export async function sampleOpen() {
+  const all = await db.projects.toArray()
+  return all.length > 0 && all.every((p) => p.source === 'sample')
+}
+
+/** Removes the sample network, and only that: returns false and changes nothing once real projects exist. Skill answers stay, as in isEmpty. */
+export async function removeSample() {
+  return db.transaction('rw', db.tables, async () => {
+    if (!(await sampleOpen())) return false
+    for (const table of db.tables) if (table.name !== 'skillPairs') await table.clear()
+    return true
+  })
+}
+
 /** Swaps everything for `data`. One transaction: if any part fails, the old data stays. */
 export async function replaceAll(data: AllData) {
   await db.transaction('rw', db.tables, async () => {
@@ -59,3 +74,8 @@ export const emptyData = () => Object.fromEntries(tableNames.map((n) => [n, []])
 export async function countData() {
   return { people: await db.people.count(), projects: await db.projects.count(), skills: await db.skills.count(), empty: await isEmpty() }
 }
+
+/** Asks the browser to keep the data rather than clear it by itself when space runs low. True if it will. */
+export async function keepStorage() { try { return (await navigator.storage?.persist?.()) ?? false } catch { return false } }
+/** Whether the browser has agreed to keep the data. */
+export async function storageKept() { try { return (await navigator.storage?.persisted?.()) ?? false } catch { return false } }

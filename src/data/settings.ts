@@ -8,10 +8,11 @@ export interface Settings {
   colours: Record<Mode, Partial<Record<RelationshipType, string>>> // only the ones the user changed
   lastBackup: string // ISO time, or '' if never
   simpleMap: boolean // no glow or pulses on the map
+  backupLater: { at: string; people: number } // "Later" on the backup reminder: when, and how many people there were then; at '' if never
   nudgeFrom: string // YYYY-MM-DD: no reconnect nudge before this day (a week after first use), '' until the app first looks
 }
 const KEY = 'network-map-settings'
-const defaults: Settings = { apiKey: '', model: 'claude-sonnet-5-5', theme: 'auto', colours: { light: {}, dark: {} }, lastBackup: '', simpleMap: false, nudgeFrom: '' }
+const defaults: Settings = { apiKey: '', model: 'claude-sonnet-5-5', theme: 'dark', colours: { light: {}, dark: {} }, lastBackup: '', simpleMap: false, backupLater: { at: '', people: 0 }, nudgeFrom: '' }
 
 export function getSettings(): Settings {
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return defaults }
@@ -23,5 +24,6 @@ export function saveSettings(change: Partial<Settings>): Settings {
 }
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
-export const backupIsDue = (lastBackup: string, people: number, now = Date.now()) =>
-  people > 0 && (!lastBackup || now - Date.parse(lastBackup) > WEEK)
+/** A week since the last backup, unless "Later" was pressed less than a week ago and fewer than 10 people have been added since. */
+export const backupIsDue = (lastBackup: string, people: number, now = Date.now(), later = { at: '', people: 0 }) =>
+  people > 0 && (!lastBackup || now - Date.parse(lastBackup) > WEEK) && !(later.at && now - Date.parse(later.at) < WEEK && people - later.people < 10)

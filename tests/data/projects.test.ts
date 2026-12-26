@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, expect, test } from 'vitest'
-import { createBackup, db, emptyData, getPerson, getProject, listPeople, parseBackup, replaceAll, saveProjects, type PersonDraft, type ProjectDraft } from '../../src/data'
+import { createBackup, db, emptyData, getPerson, getProject, listPeople, listProjects, updateProject, parseBackup, replaceAll, saveProjects, type PersonDraft, type ProjectDraft } from '../../src/data'
 
 beforeEach(() => replaceAll(emptyData()))
 const person = (p: Partial<PersonDraft> = {}): PersonDraft => ({ existingId: null, name: 'Ana Test', circle: 'HQ', relationshipType: 'work', role: 'Lead', example: '', skills: [{ label: 'Budgeting', level: 3, example: '' }], contacts: [], ...p })
@@ -41,4 +41,20 @@ test('projects together: newest first, with role and skills used; a project page
   expect(old.project.name).toBe('Old trip')
   expect(old.members.map((m) => [m.name, m.role, m.used])).toEqual([['Ana Test', 'Planner', ['Budgeting']], ['Bo Test', 'Driver', ['Driving']]])
   expect(await getProject(9999)).toBeUndefined()
+})
+
+test('projects list: newest first by end, else start, else when added; with who took part; edits are saved and trimmed', async () => {
+  await saveProjects([
+    project([person()], { name: 'Old', end: '2020-01-01' }),
+    project([person(), person({ name: 'Bo Test' })], { name: 'New', end: '2026-01-01' }),
+    project([], { name: 'Undated A', end: '' }),
+    project([], { name: 'Started', start: '2024-05-01', end: '' }),
+    project([], { name: 'Undated B', end: '' }),
+  ], '2026-12-21')
+  const list = await listProjects()
+  expect(list.map((p) => p.name)).toEqual(['New', 'Started', 'Old', 'Undated B', 'Undated A'])
+  expect(list[0].people).toHaveLength(2)
+  await updateProject(list[0].id, { name: '  Newer ', description: ' A trip ', start: '2025-12-01', end: '2026-01-01' })
+  expect((await getProject(list[0].id))!.project).toMatchObject({ name: 'Newer', description: 'A trip', start: '2025-12-01' })
+  await expect(updateProject(999, { name: 'x', description: '', start: '', end: '' })).rejects.toThrow()
 })

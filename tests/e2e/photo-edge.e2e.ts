@@ -36,12 +36,12 @@ const pick = (page: Page, buffer: Buffer, mimeType = 'image/png', name = 'pic.pn
 /** A JPEG data URL made in the browser, like the app makes them. */
 const jpeg = (page: Page, colour: string) => page.evaluate((colour) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; g.fillStyle = colour; g.fillRect(0, 0, 256, 256); return c.toDataURL('image/jpeg', .8) }, colour)
 const someone = (id: number, photo?: string) => ({ id, name: `Test${id} Person${id}`, circle: `Group ${id % 6}`, relationshipType: 'work', contactFrequency: 'rarely', lastContact: '', tie: 'weak', contacts: [], supportTypes: [], careerResources: [], notes: '', visibility: 'private', ...(photo ? { photo } : {}) })
-async function restore(page: Page, people: unknown[]) {
+async function restore(page: Page, people: unknown[], links: number[][] = []) {
   await page.addInitScript(() => { if (!localStorage.getItem('network-map-settings')) localStorage.setItem('network-map-settings', JSON.stringify({ lastBackup: new Date().toISOString() })) })
   await page.goto('')
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   page.once('dialog', (d) => d.accept())
-  await page.getByLabel('Restore a backup').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'network-map', version: 1, data: { ...emptyData, people } })) })
+  await page.getByLabel('Restore a backup').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'network-map', version: 1, data: { ...emptyData, people, connections: links.map(([personA, personB], i) => ({ id: i + 1, personA, personB })) } })) })
   await expect(page.getByText('Everything from the backup is back.')).toBeVisible()
 }
 
@@ -90,14 +90,14 @@ test('editing a person keeps their photo; deleting them takes it away', async ({
   await pick(page, await draw(page, 400, 300, 'band'))
   const src = (await formPhoto(page).getAttribute('src'))!
   await button(page, 'Save').click()
-  await button(page, 'Edit').click()
+  await page.getByText(/^More about /).click(); await button(page, 'Edit').click()
   await expect(formPhoto(page)).toHaveAttribute('src', src)
   await page.getByLabel('Name', { exact: true }).fill('Olga Testova')
   await button(page, 'Save').click()
   await expect(page.getByRole('heading', { name: 'Olga Testova' })).toBeVisible()
   await expect(page.locator('.profile .face img')).toHaveAttribute('src', src)
   page.on('dialog', (d) => d.accept())
-  await button(page, 'Edit').click()
+  await page.getByText(/^More about /).click(); await button(page, 'Edit').click()
   await button(page, 'Delete this person').click()
   await expect(page.getByRole('heading', { name: 'Olga Testova' })).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => new Promise<number>((ok) => { const r = indexedDB.open('network-map'); r.onsuccess = () => { const q = r.result.transaction('people').objectStore('people').count(); q.onsuccess = () => ok(q.result) } }))).toBe(0)
@@ -146,24 +146,35 @@ test('dark mode at 320 px: the photo row fits and the tap areas stay 44 px', asy
   await page.screenshot({ path: info.outputPath('dark320.png'), fullPage: true })
 })
 
-test('a restored backup with photos: 60 people, Open all, every photo sits inside its ball', async ({ page }, info) => {
+test('a restored backup with photos: 60 people; photos on bridges always, on others once zoomed in, always inside the dot', async ({ page }, info) => {
   await page.goto('')
   const colours = await Promise.all(['#c33', '#3a6', '#36c'].map((c) => jpeg(page, c)))
-  await restore(page, Array.from({ length: 60 }, (_, i) => someone(i + 1, i % 2 ? colours[i % 3] : undefined)))
+  // Test1..Test4 are each the only one who knows people in another circle: bridges. Every second person has a photo, so two bridges with and two without.
+  await restore(page, Array.from({ length: 60 }, (_, i) => someone(i + 1, i % 2 ? colours[i % 3] : undefined)), [[1, 3], [1, 9], [2, 4], [2, 10], [3, 5], [3, 11], [4, 6], [4, 12]])
   await button(page, 'Map').click()
-  await page.waitForTimeout(1300)
-  await button(page, 'Open all').click()
   await expect(map(page).getByRole('button', { name: /^Test\d+ Person/ })).toHaveCount(60)
   await page.waitForTimeout(1500)
-  const balls = await page.evaluate(() => [...document.querySelectorAll('svg.map .dot3d[role=button]')].filter((g) => /^Test/.test(g.getAttribute('aria-label')!)).map((g) => {
-    const ball = g.querySelector(':scope > circle:last-of-type')!.getBoundingClientRect(), img = g.querySelector('image.photo')?.getBoundingClientRect()
-    return { photo: !!img, inside: !img || (img.width <= ball.width + .5 && Math.abs(img.x + img.width / 2 - (ball.x + ball.width / 2)) < 1), clipped: !img || getComputedStyle(g.querySelector('image.photo')!).clipPath !== 'none', text: g.querySelector('text.initial')!.textContent }
+  const balls = () => page.evaluate(() => [...document.querySelectorAll('svg.map .dot3d[role=button]')].filter((g) => /^Test/.test(g.getAttribute('aria-label')!)).map((g) => {
+    const ball = g.querySelector(':scope > circle.ball')!.getBoundingClientRect(), photo = g.querySelector('image.photo'), img = photo?.getBoundingClientRect()
+    return { bridge: g.classList.contains('bridge'), photo: !!img, shown: photo?.getAttribute('visibility') === 'visible', inside: !img || (img.width <= ball.width + .5 && Math.abs(img.x + img.width / 2 - (ball.x + ball.width / 2)) < 1), clipped: !img || getComputedStyle(photo!).clipPath !== 'none', text: g.querySelector('text.initial')!.textContent }
   }))
-  expect(balls.filter((b) => b.photo)).toHaveLength(30)
-  expect(balls.every((b) => b.inside && b.clipped)).toBe(true)
-  expect(balls.filter((b) => b.photo).every((b) => b.text === '')).toBe(true)
-  expect(balls.filter((b) => !b.photo).every((b) => b.text !== '')).toBe(true)
+  const fitted = await balls()
+  expect(fitted.filter((b) => b.photo)).toHaveLength(30)
+  expect(fitted.filter((b) => b.bridge)).toHaveLength(4)
+  expect(fitted.every((b) => b.inside && b.clipped)).toBe(true)
+  expect(fitted.filter((b) => b.photo).every((b) => b.text === '')).toBe(true)
+  expect(fitted.filter((b) => b.photo && b.bridge).every((b) => b.shown)).toBe(true)
+  expect(fitted.filter((b) => b.photo && !b.bridge).some((b) => b.shown)).toBe(false) // too small to show at first
+  expect(fitted.filter((b) => !b.photo && b.bridge).every((b) => b.text !== '')).toBe(true) // initials instead
+  expect(fitted.filter((b) => !b.bridge).every((b) => b.text === '')).toBe(true) // ordinary people: no initials
   await page.screenshot({ path: info.outputPath('crowded.png') })
+  // Zoom in far (past 2.4 times the fitted size): photos show on everyone who has one.
+  for (let i = 0; i < 3; i++) await page.evaluate(() => document.querySelector('svg.map')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -300, clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true, cancelable: true })))
+  await page.waitForTimeout(800)
+  const zoomed = await balls()
+  expect(zoomed.filter((b) => b.photo).every((b) => b.shown)).toBe(true)
+  expect(zoomed.every((b) => b.inside && b.clipped)).toBe(true)
+  await page.screenshot({ path: info.outputPath('zoomed.png') })
 })
 
 test('a backup with a photo that is not a JPEG is refused and nothing is replaced', async ({ page }) => {

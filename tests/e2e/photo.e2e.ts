@@ -57,7 +57,7 @@ test('add a photo: made small on the device, shown on the form, profile and map,
   expect(text).toContain(src)
 
   await button(page, 'Map').click(); await button(page, 'Menu').click(); await button(page, 'People').click()
-  await button(page, /^Olga Test/).click(); await button(page, 'Edit').click()
+  await button(page, /^Olga Test/).click(); await page.getByText(/^More about /).click(); await button(page, 'Edit').click()
   await button(page, 'Remove photo').click()
   await button(page, 'Save').click()
   await expect(page.locator('.profile .face img')).toHaveCount(0)

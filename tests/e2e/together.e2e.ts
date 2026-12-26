@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 test.use({ serviceWorkers: 'block' })
 
@@ -10,11 +11,15 @@ test('projects together: newest first with dates, role and skills; a project ope
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
   await button(page, 'Menu').click(); await button(page, 'People').click()
   await button(page, /^Lena Berg/).click()
 
-  await expect(page.getByText('2 projects. The latest: Spring open day.')).toBeVisible()
+  const together = page.locator('.profilecard .entry').filter({ hasText: /Spring open day|Office move/ })
+  await expect(together).toHaveCount(2) // both projects, newest first, each with its dates
+  await expect(together.nth(0)).toContainText('Spring open day')
+  await expect(together.nth(1)).toContainText('Feb 2025')
   await button(page, 'See all projects together').click()
   await expect(page.getByRole('heading', { name: 'Projects with Lena Berg' })).toBeVisible()
   const rows = page.getByRole('listitem')

@@ -1,5 +1,5 @@
 import { localDay } from './day'
-import { db } from './db'
+import { db, keepStorage, removeSample } from './db'
 import { key, removeUnusedSkills, skillTables, type SkillDraft } from './projects'
 import { closenessOf, tieFrom } from './tie'
 import type { ContactDetail, Person } from './types'
@@ -33,8 +33,8 @@ export const circlesOf = (p: Pick<Person, 'circle' | 'otherCircles'>) => [...new
 /** Every kind of relationship: the main one first, no repeats (a restored backup may hold some). */
 export const typesOf = (p: Pick<Person, 'relationshipType' | 'otherTypes'>) => [...new Set([p.relationshipType, ...p.otherTypes ?? []])]
 
-/** People who link circles, with the keys of the circles they link their home circle to:
- * someone who belongs to several circles, or the only one who knows people in another circle. */
+/** People who link circles, with the keys of the circles they link their home circle to: the only one who knows people in another circle.
+ * Being in several circles does not make someone a bridge (owner's decision, 26 Dec 2026): the map shows that with colours. */
 export function findBridges({ people, links }: MapData) {
   const circle = new Map(people.map((p) => [p.id, key(p.circle)]))
   const size = new Map<string, number>() // how many have it as home circle: only circles with 2 or more are drawn
@@ -53,10 +53,6 @@ export function findBridges({ people, links }: MapData) {
       bridges.set(id, [...(bridges.get(id) ?? []), other])
     }
   })
-  for (const p of people) {
-    const [home, ...more] = circlesOf(p)
-    for (const c of more) if (home && size.get(home)! > 1 && (size.get(c) ?? 0) > 1 && !bridges.get(p.id)?.includes(c)) bridges.set(p.id, [...(bridges.get(p.id) ?? []), c])
-  }
   return bridges
 }
 
@@ -86,7 +82,8 @@ export interface PersonEdit extends Omit<Person, 'id' | 'supportTypes' | 'career
 
 /** Adds a person (id null) or changes one, with their skills and the people they know. All or nothing. Returns the id. */
 export async function savePerson(id: number | null, { skills, knowsByHand, ...edit }: PersonEdit) {
-  return db.transaction('rw', [db.people, db.connections, ...skillTables], async () => {
+  const result = await db.transaction('rw', db.tables, async () => {
+    if (id === null) await removeSample() // a new person is real data: the made-up ones go first
     const circle = edit.circle.trim()
     const rated = edit.tieSides && Object.keys(edit.tieSides).length ? { closeness: closenessOf(edit), tie: tieFrom(closenessOf(edit)) } : {}
     const was = id === null ? undefined : await db.people.get(id)
@@ -120,6 +117,8 @@ export async function savePerson(id: number | null, { skills, knowsByHand, ...ed
     await removeUnusedSkills()
     return personId
   })
+  if (id === null) void keepStorage() // a new real person: ask the browser to keep the data
+  return result
 }
 
 /** Deletes a person, everything that points to them, and the original text of their projects, which no screen shows. Projects stay. */

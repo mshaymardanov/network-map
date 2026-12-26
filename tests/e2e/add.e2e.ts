@@ -33,7 +33,7 @@ async function pretendClaude(page: Page, reply: { status?: number; body?: string
   return sent
 }
 const withKey = (page: Page) => page.addInitScript(() => localStorage.setItem('network-map-settings', JSON.stringify({ apiKey: 'test-key' })))
-const open = async (page: Page) => { await page.goto(''); await page.getByRole('button', { name: 'Add a project' }).click() }
+const open = async (page: Page) => { await page.goto(''); await page.getByRole('button', { name: 'Add my first project' }).click() }
 const story = 'Last spring I ran the open day. Ana Test (ana@example.com, +358 40 123 4567) sorted the budget, Marco Test built the booking page.'
 
 test('paste, read, check, save, see the people; the same person is not added twice', async ({ page }, info) => {
@@ -58,7 +58,9 @@ test('paste, read, check, save, see the people; the same person is not added twi
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
 
-  await expect(page.getByText('Project saved, with 2 people.')).toBeVisible()
+  await expect(page.getByText('2 people added from Spring open day')).toBeVisible() // back on the map
+  await expect(page.getByRole('group', { name: 'Map of your people' }).getByRole('button', { name: /^Ana Test, / })).toBeVisible()
+  await page.getByRole('button', { name: 'Menu' }).click(); await page.getByRole('navigation').getByRole('button', { name: 'People', exact: true }).click()
   await expect(page.getByText('Ana Test')).toBeVisible()
   await expect(page.getByText('Budgeting', { exact: true })).toBeVisible()
   await expect(page.getByText('Wrong Person')).toBeHidden()
@@ -66,13 +68,15 @@ test('paste, read, check, save, see the people; the same person is not added twi
   await page.screenshot({ path: info.outputPath('people.png'), fullPage: true })
 
   await page.getByRole('button', { name: 'Map', exact: true }).click()
-  await page.getByRole('button', { name: 'Later' }).click()
+  await page.getByRole('button', { name: 'Later' }).click() // the backup reminder
   await page.getByRole('button', { name: 'Add a project' }).click()
   await page.getByLabel(/Tell it like you would tell a friend/).fill(story)
   await page.getByRole('button', { name: 'Read this project' }).click()
   await expect(page.getByLabel(/Same person as Ana Test/)).toBeChecked()
   await page.getByLabel('Wrong Person', { exact: true }).uncheck()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText(/added from Spring open day/)).toBeVisible()
+  await page.getByRole('button', { name: 'Menu' }).click(); await page.getByRole('navigation').getByRole('button', { name: 'People', exact: true }).click()
   await expect(page.getByRole('listitem')).toHaveCount(2)
   expect(sent[1]).toContain('Budgeting') // known skills are offered for reuse
 })
@@ -114,7 +118,8 @@ test('works without a key, and asks before losing what was typed', async ({ page
   expect(asked).toHaveLength(1)
   await expect(page.getByLabel('Project name')).toHaveValue('Choir trip')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Project saved, with 1 person.')).toBeVisible()
+  await expect(page.getByText('1 person added from Choir trip')).toBeVisible()
+  await page.getByRole('button', { name: 'Menu' }).click(); await page.getByRole('navigation').getByRole('button', { name: 'People', exact: true }).click()
   await expect(page.getByText('Singing')).toBeVisible()
   expect(sent).toEqual([])
 })

@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 import { emptyData } from '../data/fixtures'
 
 // Milestone 16 edge cases: a chosen person's lines and the people they know. Made-up sample people only.
@@ -19,7 +20,7 @@ async function drag(page: Page, from: readonly [number, number], to: readonly [n
   for (let i = 1; i <= 12; i++) await page.mouse.move(from[0] + (to[0] - from[0]) * i / 12, from[1] + (to[1] - from[1]) * i / 12)
   await page.mouse.up()
 }
-async function sample(page: Page, open = true, settings?: Record<string, unknown>) {
+async function sample(page: Page, settings?: Record<string, unknown>) {
   await page.addInitScript((s) => {
     const w = window as unknown as { rafs: number }
     w.rafs = 0
@@ -31,26 +32,40 @@ async function sample(page: Page, open = true, settings?: Record<string, unknown
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('Sample people loaded')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
   await page.waitForTimeout(1500)
-  if (open) { await button(page, 'Open all').click(); await page.waitForTimeout(1500) }
 }
+/** A spot of empty sky: no circle, nobody within a tap's reach, no button or card on top. */
+const emptySpot = (page: Page) => page.evaluate(() => {
+  const svg = document.querySelector('svg.map')!, dots = [...svg.querySelectorAll('.dot3d circle.ball')].map((b) => { const q = b.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2] })
+  for (let y = 70; y < innerHeight - 90; y += 10) for (let x = 6; x < innerWidth; x += 10) if (document.elementFromPoint(x, y) === svg && dots.every((d) => Math.hypot(d[0] - x, d[1] - y) > 30)) return [x, y] as const
+  throw new Error('no empty sky')
+})
 const rafsDuring = async (page: Page, ms: number) => {
   const a = await page.evaluate(() => (window as unknown as { rafs: number }).rafs)
   await page.waitForTimeout(ms)
   return await page.evaluate(() => (window as unknown as { rafs: number }).rafs) - a
 }
 
-test('circles closed: Lena\'s line to the closed Harbour ball lights up and the ball stands out', async ({ page }) => {
-  await sample(page, false)
-  await choose(page, 'Lena Berg') // opens Old office; Dina, Emil and Farah stay inside the closed Harbour ball
-  const harbour = map(page).locator('.dot3d[aria-label^="Harbour project, circle"]')
-  await expect(harbour).toHaveCount(1)
-  await expect(harbour).toHaveClass(/near/)
+test('Circles view: Lena\'s gold lines to the people she knows in Harbour project show, and Harbour stands out', async ({ page }) => {
+  await sample(page)
+  await choose(page, 'Lena Berg') // a bridge between Old office and Harbour project, who knows people there
+  const harbour = page.locator('svg.map circle.hull[data-circle="harbour project"]')
   await expect(harbour).not.toHaveClass(/faded/)
+  await expect(page.locator('svg.map text.circlename[data-circle="harbour project"]')).not.toHaveClass(/faded/)
   await expect(page.locator('svg.map .wire.lit.faded')).toHaveCount(0)
   await expect(page.locator('svg.map .dot3d.near.faded')).toHaveCount(0)
-  expect(await lit(page).count()).toBe(await near(page).count()) // one line to each one that stands out, you included
+  // A line to each one she knows, you included.
+  expect(await near(page).count()).toBeGreaterThanOrEqual(await lit(page).count())
+  // Her gold lines show in both views; there is no gold line to a circle's edge any more (owner, 26 Dec).
+  const shown = (sel: string) => page.locator(sel).evaluateAll((ls) => ls.filter((l) => getComputedStyle(l).display !== 'none').length)
+  expect(await page.locator('svg.map .wire.bridge.lit').count()).toBeGreaterThan(0)
+  await expect(page.locator('svg.map .wire.edge')).toHaveCount(0)
+  for (const v of ['People', 'Circles']) {
+    await page.getByRole('group', { name: 'Show on the map' }).getByRole('button', { name: v }).click()
+    expect(await shown('svg.map .wire.bridge')).toBe(await page.locator('svg.map .wire.bridge').count())
+  }
 })
 
 test('switching straight from Lena to Ben leaves nothing of Lena lit', async ({ page }) => {
@@ -70,10 +85,10 @@ test('switching straight from Lena to Ben leaves nothing of Lena lit', async ({ 
 })
 
 test('choosing a circle lights no person\'s lines, also right after a person', async ({ page }) => {
-  await sample(page, false)
+  await sample(page)
   await choose(page, 'Lena Berg')
   await button(page, 'Close').click()
-  const choir = map(page).getByRole('button', { name: /^Choir/ }).first()
+  const choir = map(page).getByRole('button', { name: /^Choir, circle/ })
   await choir.focus(); await page.keyboard.press('Enter')
   await expect(page.locator('.sheet')).toContainText('Choir')
   await expect(lit(page)).toHaveCount(0)
@@ -92,12 +107,13 @@ test('a person with no links: only the line to you lights up; tap the empty map 
   await expect(page.getByText('Everything from the backup is back.')).toBeVisible()
   await button(page, 'Map').click(); await page.waitForTimeout(1500)
   await choose(page, 'Gus Loner')
-  await expect(page.locator('.sheet')).toContainText('knows 0 of your people')
+  await expect(page.locator('.sheet')).toBeVisible()
+  await expect(page.locator('.sheet')).not.toContainText('Knows (') // nobody to list
   await expect(lit(page)).toHaveCount(1)
   expect(await nearIds(page)).toEqual(['me'])
   await page.waitForTimeout(1000)
   expect(await lit(page).evaluateAll((ls) => ls.every((l) => +getComputedStyle(l).opacity > .4))).toBe(true) // your line shows though the map is not lit
-  await page.mouse.click(8, page.viewportSize()!.height / 2) // empty map
+  await page.mouse.click(...await emptySpot(page)) // empty map: tapping inside a circle would choose the circle
   await expect(page.locator('.sheet')).toHaveCount(0)
   await expect(lit(page)).toHaveCount(0)
   await expect(near(page)).toHaveCount(0)
@@ -109,7 +125,7 @@ test('drag and Undo while Lena is chosen: her lines are lit again, no stale mark
   await page.waitForTimeout(1200)
   const before = { ids: await nearIds(page), lines: await lit(page).count() }
   // Dina is one Lena knows, so she is in view; drop her into Lena's own circle.
-  await drag(page, await middle(ball(page, 'Dina Marsh').locator('circle').last().boundingBox()), await middle(page.locator('svg.map circle.hull[data-circle="old office"]').boundingBox()))
+  await drag(page, await middle(ball(page, 'Dina Marsh').locator('circle.ball').boundingBox()), await middle(page.locator('svg.map circle.hull[data-circle="old office"]').boundingBox()))
   const note = page.getByRole('status').filter({ hasText: 'Moved Dina Marsh to Old office' })
   await expect(note).toBeVisible()
   await note.getByRole('button', { name: 'Undo' }).click()
@@ -126,12 +142,12 @@ test('drag and Undo while Lena is chosen: her lines are lit again, no stale mark
 })
 
 test('Simple map: lit lines and highlighted people still show', async ({ page }) => {
-  await sample(page, true, { simpleMap: true })
+  await sample(page, { simpleMap: true })
   await expect(map(page)).toHaveClass(/simple/)
   await choose(page, 'Lena Berg')
   await expect(lit(page).first()).toBeVisible()
   expect(await lit(page).count()).toBeGreaterThan(1)
-  expect(await near(page).count()).toBe(await lit(page).count())
+  expect(await near(page).count()).toBeGreaterThanOrEqual(await lit(page).count())
 })
 
 test('reduce motion: lines light at once and the map rests after choosing someone', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { makeReal } from './real'
 
 // Edge cases for "Use my own AI chat" and the kept draft. All names and texts are made up.
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
@@ -17,6 +18,7 @@ async function sample(page: Page) {
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()
   await expect(page.getByText('60 people, 5 projects, 12 skills')).toBeVisible()
+  await makeReal(page) // real people, so the backup reminder shows as before
   await button(page, 'Map').click(); await button(page, 'Later').click()
 }
 async function copyFor(page: Page) {
@@ -66,6 +68,7 @@ test('a draft belongs to one screen, an old draft is ignored, and the screen it 
 
   page.on('dialog', (d) => d.accept())
   await button(page, 'Map').click()
+  await button(page, 'Menu').click(); await button(page, 'Tasks').click() // the empty map offers only the first-launch choices
   await button(page, 'Get help with a task').click()
   await expect(taskBox(page)).toHaveValue('')
   await page.reload()
@@ -74,9 +77,9 @@ test('a draft belongs to one screen, an old draft is ignored, and the screen it 
 
   await setDraft(page, { screen: 'add', saved: Date.now() - 25 * 60 * 60 * 1000, data: { text: 'Yesterday' } })
   await page.reload()
-  await expect(button(page, 'Add a project')).toBeVisible()
+  await expect(button(page, 'Add my first project')).toBeVisible()
   await expect(story).toHaveCount(0)
-  await button(page, 'Add a project').click()
+  await button(page, 'Add my first project').click()
   await expect(story).toHaveValue('')
 
   await setDraft(page, { screen: 'nowhere', saved: Date.now(), data: {} })
@@ -141,7 +144,7 @@ test.describe('with a Claude key set', () => {
     await page.route('https://api.anthropic.com/**', (r) => r.abort())
     await page.addInitScript(() => { if (!localStorage.getItem('network-map-settings')) localStorage.setItem('network-map-settings', JSON.stringify({ apiKey: 'made-up-test-key' })) })
     await page.goto('')
-    await button(page, 'Add a project').click()
+    await button(page, 'Add my first project').click()
     await expect(button(page, 'Read this project')).toBeVisible()
     await expect(button(page, 'Copy for my AI chat')).toBeHidden() // folded away
     await page.getByLabel(/Tell it like you would tell a friend/).fill('Bo Test (bo@example.com) baked for the made-up fair.')
@@ -183,7 +186,7 @@ test('close-match buttons are big enough to tap and the paste box can be reached
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
-  await page.goto(''); await button(page, 'Later').click()
+  await page.goto('') // "Later" on the backup reminder is remembered
   await button(page, 'Get help with a task').click()
   await taskBox(page).fill('Something made up')
   const paste = page.getByLabel('Paste the answer')

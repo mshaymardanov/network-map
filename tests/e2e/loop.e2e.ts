@@ -35,13 +35,11 @@ test('core loop from an empty app: add a project, the map builds itself, describ
   const sent = await pretendClaude(page)
   await page.goto('')
 
-  await button(page, 'Add a project').click()
+  await button(page, 'Add my first project').click()
   await page.getByLabel(/Tell it like you would tell a friend/).fill('Last spring I ran the open day. Ana Test (ana@example.com, +358 40 123 4567) sorted the budget, Marco Test built the booking page.')
   await button(page, 'Read this project').click()
   await button(page, 'Save').click()
-  await expect(page.getByText('Project saved, with 2 people.')).toBeVisible()
-
-  await button(page, 'Map').click()
+  await expect(page.getByText(/^2 people added from /)).toBeVisible() // back on the map, not the People list
   const map = page.getByRole('group', { name: 'Map of your people' })
   await expect(map.getByRole('button', { name: 'Ana Test, Work' })).toBeVisible()
   await expect(map.getByRole('button', { name: 'Marco Test, Friends' })).toBeVisible()

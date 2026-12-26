@@ -25,3 +25,4 @@ The data model keeps room for these; no UI in version 1.
 - Introduction suggestions: moved to the build plan as milestone 18.
 - Password-protected backup file: moved to the build plan as milestone 19.
 - World map: not now. When it is built it must use the Constellation style of the map (see `design-notes.md`); what it shows is still to be described.
+- A circle can be "part of" a bigger circle, one level deep (owner, 26 Dec): not now.

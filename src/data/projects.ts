@@ -1,5 +1,5 @@
 import { localDay } from './day'
-import { db } from './db'
+import { db, keepStorage, removeSample } from './db'
 import { closenessOf, tieFrom } from './tie'
 import type { ContactDetail, Person, PersonSkill, Project, RelationshipType } from './types'
 
@@ -28,7 +28,8 @@ export const key = (s: string) => s.trim().replace(/\s+/g, ' ').toLocaleLowerCas
  * becomes one person; twice in one project means two people.
  */
 export async function saveProjects(drafts: ProjectDraft[], today = localDay()) {
-  return db.transaction('rw', [db.projects, db.people, db.projectMembers, db.skills, db.personSkills], async () => {
+  const count = await db.transaction('rw', db.tables, async () => {
+    const fresh = await removeSample() // real people are never mixed with the made-up ones
     const skillIds = new Map((await db.skills.toArray()).map((s) => [key(s.label), s.id]))
     const created: { id: number; name: string; circle: string }[] = []
     const saved = new Set<number>()
@@ -39,7 +40,7 @@ export async function saveProjects(drafts: ProjectDraft[], today = localDay()) {
       const inProject = new Set<number>()
       for (const p of people) {
         const same = created.filter((c) => c.name === key(p.name) && !inProject.has(c.id))
-        let personId = p.existingId ?? (same.find((c) => c.circle === key(p.circle)) ?? same[0])?.id
+        let personId = (fresh ? null : p.existingId) ?? (same.find((c) => c.circle === key(p.circle)) ?? same[0])?.id
         const old = personId === undefined ? undefined : await db.people.get(personId)
         if (old) {
           const isNew = (c: ContactDetail) => !old.contacts.some((o) => o.kind === c.kind && key(o.value) === key(c.value))
@@ -80,6 +81,8 @@ export async function saveProjects(drafts: ProjectDraft[], today = localDay()) {
     }
     return saved.size
   })
+  void keepStorage() // real data now: ask the browser to keep it (it may decide quietly)
+  return count
 }
 
 /** Everyone, by name, with the names of their skills and the level of each. */
@@ -107,6 +110,20 @@ export async function getProject(id: number) {
   })
 }
 export type ProjectDetails = NonNullable<Awaited<ReturnType<typeof getProject>>>
+
+/** Every project, newest first (by end date, else start date, else when it was added), with who took part. */
+export async function listProjects() {
+  const [projects, members] = await Promise.all([db.projects.toArray(), db.projectMembers.toArray()])
+  const when = (p: Project) => p.end || p.start
+  return projects
+    .map((p) => ({ ...p, people: [...new Set(members.filter((m) => m.projectId === p.id).map((m) => m.personId))] }))
+    .sort((a, b) => when(b).localeCompare(when(a)) || b.id - a.id)
+}
+
+/** Changes a project's name, description and dates. */
+export async function updateProject(id: number, change: Pick<Project, 'name' | 'description' | 'start' | 'end'>) {
+  if (!(await db.projects.update(id, { ...change, name: change.name.trim(), description: change.description.trim() }))) throw new Error('This project is no longer in the app')
+}
 
 /** Names of the skills at least one person has. */
 export async function listUsedSkills() {
