@@ -1,9 +1,10 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { backupIsDue, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
+import { backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
 import type { Screen } from './App'
 import { currentView, drawMap, groupCircles, type Circle, type Selected, type View } from './drawMap'
 import { Face } from './face'
+import { Hint } from './Hint'
 import { Info } from './Info'
 import { bridgeLines, ProfileCard } from './ProfileCard'
 import { saveBackup } from './saveBackup'
@@ -19,6 +20,10 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const [asked, setAsked] = useState<Awaited<ReturnType<typeof listDueAsks>>>([])
   const [failed, setFailed] = useState(false)
   const [sample, setSample] = useState(false) // the made-up network is open
+  const [tried, setTried] = useState(() => getGuide().tried) // the sample's three things to try
+  const [listClosed, setListClosed] = useState(() => getGuide().checklistClosed)
+  const [listOpen, setListOpen] = useState(false) // folded at first: open, it would cover part of the map
+  const tryOut = (id: TryId) => { triedOut(id); setTried(getGuide().tried) }
   const [nudge, setNudge] = useState<Awaited<ReturnType<typeof getNudge>>>(null)
   const [open, setOpen] = useState<'menu' | 'legend' | null>(null)
   const [, redraw] = useState(0)
@@ -43,14 +48,20 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const [details, setDetails] = useState<PersonDetails>()
   const names = useMemo(() => new Map((data?.people ?? []).map((p) => [p.id, p.name])), [data])
   useEffect(() => { if (person) getPerson(person.id).then(setDetails, () => setFailed(true)) }, [person?.id, data])
+  useEffect(() => {
+    if (!person) return
+    tryOut('profile')
+    if (bridges.has(person.id)) { tryOut('bridge'); hintDone('bridge') } // a gold ring was tapped: no hint needed
+  }, [person?.id])
   const members = circle ? data!.people.filter((p) => circlesOf(p).includes(circle.key)) : [] // also those whose home is another circle
 
   // Cards cover the bottom of a narrow screen and the right side of a wide one (see .sheet in styles.css).
-  const covered = () => ({ top: Math.max(56, ...[...document.querySelectorAll('.home .corner, .home .panel, .home .samplebar')].map((e) => e.getBoundingClientRect().bottom)) + 8, ...!sheet.current ? { bottom: (noted.current ? 66 : 0) + Math.max(84, innerHeight - (document.querySelector('.home .actions')?.getBoundingClientRect().top ?? innerHeight) + 8), right: 0 } : innerWidth < 700 ? { bottom: sheet.current.offsetHeight + 24, right: 0 } : { bottom: 24, right: sheet.current.offsetWidth + 24 } })
+  const covered = () => ({ top: Math.max(56, ...[...document.querySelectorAll('.home .corner, .home .panel, .home .samplebar')].map((e) => e.getBoundingClientRect().bottom)) + 8, ...!sheet.current ? { bottom: (noted.current ? 66 : 0) + Math.max(84, innerHeight - Math.min(...[...document.querySelectorAll('.home .actions, .home .tip')].map((e) => e.getBoundingClientRect().top), innerHeight) + 8), right: 0 } : innerWidth < 700 ? { bottom: sheet.current.offsetHeight + 24, right: 0 } : { bottom: 24, right: sheet.current.offsetWidth + 24 } })
   const drop = useRef((_p: Person, _c: Circle) => {})
   drop.current = async (p, c) => {
     const from = p.circle, fromOthers = p.otherCircles ?? []
     tap.current(null) // an open card would cover the note with Undo
+    hintDone('drag')
     if (!await change(() => setCircle(p.id, c.name))) return
     setMoved({ text: t.map.moved(p.name, c.name), undo: async () => { if (await change(() => setCircle(p.id, from, fromOthers))) { back.current = p.id; setMoved(null); setHold(false) } } }) // the note goes once the map shows them back
   }
@@ -86,6 +97,11 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const remind = !open && !chosen && !moved && !later && !sample && backupIsDue(getSettings().lastBackup, saved, Date.now(), getSettings().backupLater)
   const checkBack = !open && !chosen && !moved && !remind && !askLater ? asked[0] : undefined
   const reconnect = !open && !chosen && !moved && !remind && !checkBack && !nudgeLater ? nudge : null
+  // One map hint at a time, the first that fits and is not done, only when nothing else is on the map. None in the sample: it has its own checklist.
+  const drawn = [...circles.values()].filter((c) => c.people.length > 1).length
+  const hint = !data?.people.length || open || chosen || remind || checkBack || reconnect || moved || sample ? undefined
+    : ([['bridge', bridges.size > 0], ['drag', drawn >= 2], ['knows', data.people.length >= 10 && !data.links.length], ['backup', !getSettings().lastBackup]] as [HintId, boolean][])
+      .find(([id, fits]) => fits && !getGuide().hints.includes(id))?.[0]
   const handled = async (gotInTouch: boolean) => { if (await change(() => handleNudge(reconnect!.nudge.id, gotInTouch))) setNudge(null) }
   const shown = useRef(chosen); shown.current = chosen
   useEffect(() => { // a turned phone moves the cards (bottom ↔ right): measure again once they have moved
@@ -94,7 +110,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
     addEventListener('resize', again)
     return () => { removeEventListener('resize', again); cancelAnimationFrame(f) }
   }, [])
-  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, group, open, remind, checkBack, !!moved, !!reconnect])
+  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, group, open, remind, checkBack, !!moved, !!reconnect, hint])
 
   const card = (title: string, content: ComponentChildren, face?: ComponentChildren) => (
     <section class="sheet" ref={sheet} aria-label={title}>
@@ -130,16 +146,26 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
         <p class="panel">
           <span><b>{data.people.length}</b> {t.map.count.people(data.people.length)}</span>
           <span><b>{[...circles.values()].filter((c) => c.people.length > 1).length}</b> {t.map.count.circles}</span>
-          <span class="gold"><b>{bridges.size}</b> {t.map.count.bridges(bridges.size)}<Info top quiet terms={['bridge']} /></span>
+          <span class="gold"><b>{bridges.size}</b> {t.map.count.bridges(bridges.size)}<Info top terms={['bridge']} /></span>
         </p>
         {!open && !chosen && <div class="keycorner">{key}</div>}
       </>}
       {sample && !open && (
         <div class="samplebar" role="status">
-          <span>{t.first.banner}</span>
+          <span class="long">{t.first.banner}</span><span class="short">{t.first.bannerShort}</span>
           <button type="button" class="pill" onClick={() => { tap.current(null); setFailed(false); removeSample().then(load).then(refresh).catch(() => setFailed(true)) }}>{t.first.remove}</button>
+          {!listClosed && (
+          <div class="checklist">
+            <button type="button" class="round" aria-label={t.tryOut.close} onClick={() => { saveGuide({ checklistClosed: true }); setListClosed(true) }}>✕</button>
+            <details open={listOpen} onToggle={(e) => setListOpen(e.currentTarget.open)}>
+              <summary>{t.tryOut.title(tried.length)}</summary>
+              <ul>{(['bridge', 'task', 'profile'] as const).map((id) => <li key={id} class={tried.includes(id) ? 'done' : ''}>{t.tryOut[id]}{tried.includes(id) && <span class="hidden">: {t.tryOut.done}</span>}</li>)}</ul>
+            </details>
+          </div>
+          )}
         </div>
       )}
+      {hint && <Hint key={hint} id={hint} float />}
       {(data || failed) && <p class={failed || !data?.people.length ? 'soft hint' : 'hidden'} role="status">{failed ? t.loadFailed : data!.people.length ? t.map.saved(data!.people.length) : t.placeholder.map}</p>}
       <button type="button" class="pill round corner" aria-label={t.menu} aria-expanded={open === 'menu'} onClick={() => { select(null); setOpen(open === 'menu' ? null : 'menu') }}>
         <svg width="20" height="20" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
@@ -150,7 +176,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
       </div>
       {open === 'menu' && (
         <nav class="sheet menu" aria-label={t.menu} ref={sheet}>
-          {(['projects', 'people', 'tasks', 'settings'] as const).map((id) => <button type="button" key={id} onClick={() => go(id)}>{t.screens[id]}</button>)}
+          {(['projects', 'people', 'tasks', 'settings', 'help'] as const).map((id) => <button type="button" key={id} onClick={() => go(id)}>{t.screens[id]}</button>)}
           <div class="menukey">{key}</div>
           <button type="button" class="soft" onClick={() => setOpen(null)}>{t.close}</button>
         </nav>

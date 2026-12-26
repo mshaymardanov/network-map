@@ -11,8 +11,8 @@ export function Projects({ message, openProject, onAdd }: { message: string; ope
     <>
       {message && <p role="status" class="message">{message}</p>}
       {failed && <p role="alert">{t.loadFailed}</p>}
-      <button type="button" class="pill" onClick={onAdd}>{t.actions.addProject}</button>
       {projects && !projects.length && <p class="soft">{t.placeholder.projects}</p>}
+      <button type="button" class="pill" onClick={onAdd}>{t.actions.addProject}</button>
       {!!projects?.length && (
         <ul class="leaf people">
           {projects.map((x) => (

@@ -32,8 +32,8 @@ export function People({ message, openPerson, onAdd }: { message: string; openPe
     <>
       {message && <p role="status" class="message">{message}</p>}
       {failed && <p role="alert">{t.loadFailed}</p>}
-      <button type="button" class="pill" onClick={onAdd}>{t.screens.addPerson}</button>
       {people && !people.length && <p class="soft">{t.placeholder.people}</p>}
+      <button type="button" class="pill" onClick={onAdd}>{t.screens.addPerson}</button>
       {!!people?.length && <>
         <div class="leaf find">
           <label class="field">{t.people.search}<input type="search" value={find.text} onInput={(e) => change({ text: e.currentTarget.value })} /></label>

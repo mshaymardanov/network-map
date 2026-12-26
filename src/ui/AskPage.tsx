@@ -4,7 +4,7 @@ import { askSizes, countHelped, getSettings, getTask, isDormant, saveAsk, type A
 import { ChatRoute } from './ChatRoute'
 import { clearDraft, loadDraft, saveDraft } from './chatDraft'
 import { Face } from './face'
-import { Guide } from './Guide'
+import { Hint } from './Hint'
 import { Info } from './Info'
 import { t } from './strings'
 
@@ -99,7 +99,7 @@ export function AskPage({ ask, onSettings, setDirty }: { ask: AskFor; onSettings
 
   return (
     <>
-      <Guide step={4} />
+      <Hint key="ask" id="ask" />
       <section class="leaf">
         <div class="head"><Face name={p.name} type={p.relationshipType} photo={p.photo} /><h2>{p.name}</h2></div>
         <ul class="chips">{[need, t.ask.time[size], p.lastContact ? t.person.last(p.lastContact) : t.person.lastUnknown].map((c) => <li key={c}>{c}</li>)}</ul>

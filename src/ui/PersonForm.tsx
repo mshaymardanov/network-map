@@ -199,7 +199,7 @@ export function PersonForm({ details, skill, onSaved, onCancel, setDirty: tellDi
 function Scale({ label, info, value, set }: { label: string; info: 'time' | 'emotion' | 'trust' | 'help' | 'influence'; value?: Rating; set: (n: Rating) => void }) {
   return (
     <div class="scale">
-      <span class="named">{label}<Info quiet terms={[info]} /></span>
+      <span class="named">{label}<Info terms={[info]} /></span>
       {/* Radio pattern: one Tab stop per row, arrow keys move and choose. */}
       <div role="radiogroup" aria-label={label} onKeyDown={(e) => {
         const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number>)[e.key]

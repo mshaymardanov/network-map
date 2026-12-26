@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { BackupError, saveGuide, emptyData, fillIfEmpty, getSettings, isLocked, localDay, parseBackup, unlockBackup, relationshipTypes, replaceAll, sampleData, saveSettings, type RelationshipType, storageKept, type Settings as SettingsData } from '../data'
+import { BackupError, getGuide, resetGuide, saveGuide, emptyData, fillIfEmpty, getSettings, isLocked, localDay, parseBackup, unlockBackup, relationshipTypes, replaceAll, sampleData, saveSettings, type RelationshipType, storageKept, type Settings as SettingsData } from '../data'
 import type { Counts } from './App'
 import { clearDraft } from './chatDraft'
 import { saveBackup } from './saveBackup'
@@ -19,6 +19,7 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
   const [unlock, setUnlock] = useState('')
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState(false) // asking before everything is deleted
+  const [hintsOn, setHintsOn] = useState(() => !getGuide().hintsOff)
   const [kept, setKept] = useState<boolean | null>(null) // has the browser agreed to keep the data?
   useEffect(() => { storageKept().then(setKept) }, [counts.people])
   const first = useRef<HTMLButtonElement>(null)
@@ -145,7 +146,8 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
 
       <section class="leaf">
         <h2>{t.guide.settings}</h2>
-        <button type="button" class="pill" onClick={() => { saveGuide({ skipped: false, steps: [], terms: [] }); setMessage(t.guide.shown) }}>{t.guide.show}</button>
+        <label class="tick"><input type="checkbox" checked={hintsOn} onChange={(e) => { const on = e.currentTarget.checked; saveGuide({ hintsOff: !on }); setHintsOn(on) }} />{t.guide.hintsOn}</label>
+        <button type="button" class="pill" onClick={() => { resetGuide(); setMessage(t.guide.shown) }}>{t.guide.again}</button>
       </section>
 
       <section class="leaf">

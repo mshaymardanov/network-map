@@ -6,14 +6,14 @@ test.use({ serviceWorkers: 'block' })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 test.describe('the manual project form', () => {
-  // The guide is on: step 1 seen, step 2 not yet.
-  test.use({ storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'network-map-guide', value: JSON.stringify({ skipped: false, steps: [1], terms: ['strong', 'weak', 'dormant', 'secondDegree', 'bridge', 'referral'] }) }] }] } })
+  // Hints on, the first one already seen: the next would be the one about checking what was found.
+  test.use({ storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'network-map-guide', value: JSON.stringify({ hints: ['addProject'] }) }] }] } })
   test('says "Fill in your project", not "Check what was found"', async ({ page }) => {
     await page.goto('')
     await button(page, 'Add my first project').click()
     await button(page, 'Fill it in myself').click()
     await expect(page.getByText(/^Fill in your project/)).toBeVisible()
-    await expect(page.getByText(/Check what was found/)).toHaveCount(0) // neither the hint nor the guide card for step 2
+    await expect(page.getByText(/Check what was found|Concrete skills let the app/)).toHaveCount(0) // neither the old wording nor the hint for checking
     await expect(page.getByLabel('Project name')).toBeVisible()
   })
 })

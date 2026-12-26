@@ -49,6 +49,7 @@ const layoutProblems = (page: Page) => page.evaluate(() => {
   const bad: string[] = []
   if (document.documentElement.scrollWidth > innerWidth) bad.push(`page is ${document.documentElement.scrollWidth} wide`)
   for (const e of document.querySelectorAll<HTMLElement>('button, select, textarea, label.tick, .sheet, .sheet h2, .chips li')) {
+    if (!e.getClientRects().length) continue // not shown at all (display:none), so not a tap target
     const r = e.getBoundingClientRect(), what = `${e.getAttribute('aria-label') || e.textContent || e.tagName}`.slice(0, 40)
     if (e.matches('button, select, textarea, label') && (r.width < 43.9 || r.height < 43.9)) bad.push(`small: ${what} ${r.width}x${r.height}`)
     if (r.left < 0 || r.right > innerWidth + .5) bad.push(`off screen: ${what}`)
@@ -263,8 +264,8 @@ test.describe('without the service worker', () => {
 })
 
 test('offline after the first load: ask and copy work, Claude says it cannot be reached', async ({ page }) => {
-  // Its own server has another address, so the "guide already seen" from playwright.config.ts does not reach it.
-  await page.addInitScript(() => { if (!localStorage.getItem('network-map-guide')) localStorage.setItem('network-map-guide', JSON.stringify({ skipped: true, steps: [], terms: ['strong', 'weak', 'dormant', 'secondDegree', 'bridge', 'referral'] })) })
+  // Its own server has another address, so the "hints off" from playwright.config.ts does not reach it.
+  await page.addInitScript(() => { if (!localStorage.getItem('network-map-guide')) localStorage.setItem('network-map-guide', JSON.stringify({ hintsOff: true, checklistClosed: true })) })
   // A blocked fetch, so nothing can reach the real Claude.
   await page.addInitScript(() => { const real = window.fetch; window.fetch = (input, init) => String(input instanceof Request ? input.url : input).includes('anthropic') ? Promise.reject(new TypeError('offline')) : real(input, init) })
   const server = await preview({ preview: { port: 0, host: 'localhost' }, logLevel: 'silent' })

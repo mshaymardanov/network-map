@@ -16,7 +16,7 @@ for (const answer of [true, false]) test(`asks after the first real project, not
   expect(await asked(page)).toBe(0) // not at start
 
   await button(page, 'Look around a sample network').click()
-  await expect(page.getByText(/Sample network/)).toBeVisible()
+  await expect(button(page, 'Remove sample')).toBeVisible()
   expect(await asked(page)).toBe(0) // made-up people are not worth keeping
 
   await button(page, 'Add a project').click()

@@ -3,7 +3,7 @@ import { AiError, MAX_TEXT, readTaskAnswer, removeContacts, splitTask, taskPromp
 import { getSettings, listUsedSkills, saveTask, taskKinds, type TaskKind } from '../data'
 import { ChatRoute } from './ChatRoute'
 import { clearDraft, listOf, loadDraft, saveDraft } from './chatDraft'
-import { Guide } from './Guide'
+import { Hint } from './Hint'
 import { DidYouMean, replace } from './SkillRow'
 import { t } from './strings'
 
@@ -83,7 +83,7 @@ export function NewTask({ onSaved, onSettings, setDirty }: { onSaved: (id: numbe
     prompt={() => taskPrompt(text, known)} read={(answer) => { const found = readTaskAnswer(answer, known); setProblem(''); setKind(found.kind); setNeeds(found.needs.map((n) => ({ ...n, on: true }))) }} />
   return (
     <>
-    <Guide step={3} />
+    <Hint key="task" id="task" />
     <section class="leaf">
       <label class="field">{t.task.question}<textarea rows={5} value={text} disabled={busy !== ''} placeholder={t.task.example} onInput={(e) => setText(e.currentTarget.value)} /></label>
       <p role="alert" class="message">{tooLong ? t.add.ai['too-long'] : problem}</p>

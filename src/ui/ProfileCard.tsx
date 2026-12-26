@@ -79,7 +79,7 @@ export function ProfileCard({ details, names, bridge, heading: Heading = 'h2', h
         })}</ul>}
         {p.notes && <><h3>{t.person.notes}</h3><p class="notes">{p.notes}</p></>}
         {!!p.reach?.length && <><h3>{t.person.reach}</h3><ul class="tagline">{p.reach.map((x) => <li key={x}>{x}</li>)}</ul></>}
-        {!!p.influence && <p>{t.person.rate(t.person.influence, p.influence)}<Info quiet terms={['influence']} /></p>}
+        {!!p.influence && <p>{t.person.rate(t.person.influence, p.influence)}<Info terms={['influence']} /></p>}
         {!!p.introduce?.length && <><h3>{t.person.introduce}</h3><ul class="tagline">{p.introduce.map((x) => <li key={x}>{x}</li>)}</ul></>}
         {p.need && <>
           <h3>{t.person.need}</h3>

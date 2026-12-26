@@ -42,6 +42,11 @@ body { background:var(--bg2); color:var(--ink); font:16px/1.5 Inter, system-ui, 
 .home { position:fixed; inset:0; overflow:hidden; }
 .home > :not(.sky,.map,.hidden) { z-index:1; }
 @media (max-width:639px) { .home::before { content:""; position:fixed; z-index:1; inset:0 0 auto; height:calc(92px + env(safe-area-inset-top)); background:linear-gradient(var(--sky) 55%, transparent); opacity:.85; pointer-events:none; } } /* a zoomed map passes softly under the top bar */
+.tip { display:flex; align-items:center; gap:6px; margin:0 0 12px; padding:2px 2px 2px 14px; border:1px solid var(--line); border-radius:16px; background:var(--card); font-size:14px; } .tip span { flex:1 1 auto; }
+.tip.float { position:fixed; left:50%; translate:-50% 0; bottom:calc(84px + env(safe-area-inset-bottom)); width:min(46ch, calc(100vw - 28px)); margin:0; box-shadow:var(--shadow); z-index:2; }
+.samplebar:has(.checklist) { flex-wrap:wrap; row-gap:0; border-radius:22px; padding-bottom:0; } .checklist { position:relative; flex:1 0 100%; font-size:13.5px; }
+.checklist .round { position:absolute; top:0; right:0; min-height:44px; } .checklist summary { min-height:44px; display:flex; align-items:center; cursor:pointer; font-weight:650; padding-right:44px; } .checklist ul { margin:0 0 10px; padding-left:20px; } .checklist li.done { color:var(--soft); text-decoration:line-through; }
+.samplebar .short { display:none; } @media (max-width:639px) { .samplebar .long { display:none; } .samplebar .short { display:inline; } }
 .hint { position:fixed; left:50%; bottom:calc(92px + env(safe-area-inset-bottom)); translate:-50% 0; width:min(34ch, calc(100vw - 48px)); margin:0; text-align:center; pointer-events:none; }
 @media (max-height:560px) { .home:has(.sheet) > .hint { visibility:hidden; } }
 
@@ -110,7 +115,7 @@ button:disabled { opacity:.45; cursor:default; }
 .more { margin:16px 0 4px; } .more summary { font-size:15px; }
 .small { font-size:14px; line-height:1.45; } .key.wide { font-size:14px; }
 .menu { display:grid; }
-.menu button { text-align:left; font-weight:600; min-height:50px; }
+.menu button { text-align:left; font-weight:600; min-height:50px; } @media (max-height:600px) { .menu button { min-height:44px; } } /* the whole menu, Close too, fits a short screen */
 
 /* pages: clean type on panels in the map's colours */
 .page { overflow-wrap:anywhere; max-width:600px; margin:auto; padding:calc(14px + env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom)); }
@@ -175,3 +180,4 @@ input[type=color] { width:52px; height:44px; border:0; background:none; padding:
 .tied { position:relative; } .tied > .info { position:absolute; top:-12px; left:calc(var(--w, 5.4em)); margin:0; } .explain h2 { font-size:18px; } .explain div + div { margin-top:12px; }
 .guide { border-left:4px solid var(--work); } .guide h2 { margin-top:2px; }
 @media (prefers-reduced-motion:reduce) { *, *::after { animation:none !important; transition:none !important; } }
+details.leaf { padding-top:6px; padding-bottom:6px; } details.leaf[open] { padding-bottom:16px; } details.leaf > summary h2 { margin:0; font-size:17px; } details.leaf ol { margin:4px 0 0; padding-left:22px; } details.leaf li { margin:6px 0; }

@@ -125,7 +125,7 @@ test.describe('without the service worker', () => {
     await button(page, 'Mark as done').click()
     await expect(page.getByText('This task is no longer in the app')).toBeVisible()
     await button(page, 'Tasks').click()
-    await expect(page.getByText('Tasks you ask for help with will be listed here.')).toBeVisible()
+    await expect(page.getByText('Here you keep the things you asked for help with')).toBeVisible()
   })
 
   test('leaving and going back ask first; a failed save keeps everything; a double tap saves once', async ({ page }) => {

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { countData, getTask } from '../data'
+import { countData, getTask, triedOut } from '../data'
 import { AddProject } from './AddProject'
 import { AskPage, type AskFor } from './AskPage'
 import type { Selected } from './drawMap'
+import { Help } from './Help'
 import { Home } from './Home'
 import { NewTask } from './NewTask'
 import { People } from './People'
@@ -58,7 +59,7 @@ export function App() {
   const openTask = (id: number) => { setTask(id); go('task') }
   const askPerson = (id: number) => { setAskWho(id); setHelpFrom(screen === 'map' ? 'map' : 'tasks'); go('newTask') }
   const taskSaved = async (id: number) => {
-    dirty.current = false; refresh().catch(() => {})
+    dirty.current = false; refresh().catch(() => {}); triedOut('task')
     const who = askWho; setAskWho(0)
     const need = who ? (await getTask(id).catch(() => undefined))?.needs.find((n) => [...n.matches, ...n.dormant].some((m) => m.person.id === who)) : undefined
     setTask(id)
@@ -83,6 +84,7 @@ export function App() {
       {screen === 'tasks' && <Tasks message={message} openTask={openTask} onNew={() => { setHelpFrom('tasks'); go('newTask') }} />}
       {screen === 'newTask' && <NewTask setDirty={setDirty} onSettings={() => go('settings')} onSaved={taskSaved} />}
       {screen === 'task' && <TaskPage id={task} message={message} openPerson={(id) => openPerson(id, 'task')} addPerson={(s) => { setSkill(s); go('addPerson') }} askPerson={(personId, skillId) => { setAsk({ taskId: task, skillId, personId }); go('ask') }} onDeleted={() => go('tasks', t.task.deleted)} />}
+      {screen === 'help' && <Help />}
       {screen === 'ask' && <AskPage ask={ask} setDirty={setDirty} onSettings={() => go('settings')} />}
       {screen === 'add' && <AddProject setDirty={setDirty} onSettings={() => go('settings')}
         onSaved={(n, projects, after) => { dirty.current = false; refresh().catch(() => {}); setArrived({ text: t.add.added(n, projects), after }); go('map') }} />}

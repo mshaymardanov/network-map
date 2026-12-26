@@ -10,8 +10,8 @@ export function Tasks({ message, openTask, onNew }: { message: string; openTask:
     <>
       {message && <p role="status" class="message">{message}</p>}
       {failed && <p role="alert">{t.loadFailed}</p>}
-      <button type="button" class="pill" onClick={onNew}>{t.actions.getHelp}</button>
       {tasks && !tasks.length && <p class="soft">{t.placeholder.tasks}</p>}
+      <button type="button" class="pill" onClick={onNew}>{t.actions.getHelp}</button>
       {!!tasks?.length && (
         <ul class="leaf people">
           {tasks.map((x) => (

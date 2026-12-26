@@ -244,15 +244,16 @@ Each problem reproduced before it is fixed, with an automatic test.
 - [x] Stop: preview → OK from the owner on 26 Dec.
 
 ### Step 4 · Help and hints (after the design and the rest of stage 1; do not start before then)
-- [ ] Replace the four guide cards with short hints that appear when useful, reusing the guide texts where they fit.
-- [ ] Sample network: a small checklist of three things to try (tap a bridge, find someone for a task, open a profile), closable at any time.
-- [ ] Hints: one short sentence each, at most one per visit, never two on screen, never over a text box or the main buttons; each shows once, only if that feature has not been used yet.
-- [ ] First hints: tap a gold ring to see what it connects (first bridge); drag a person to another circle (two or more circles); add who knows whom to find more bridges (after 10 people); save a backup (after the first real project).
-- [ ] Empty pages explain what belongs there and offer one button to start.
-- [ ] Help page in the menu: add a project, use my own AI chat, find help for a task, read the map, back up and restore, install on iPhone, what happens to my data. At most five short steps each, with a search box.
-- [ ] Settings: "Show hints" on or off, and "Show all hints again".
-- [ ] "i" buttons stay, but open only when tapped (no longer shown once by themselves).
-- [ ] Works offline; nothing about how the app is used is sent anywhere.
+- [x] Replace the four guide cards with short hints that appear when useful, reusing the guide texts where they fit.
+- [x] Sample network: a small checklist of three things to try (tap a bridge, find someone for a task, open a profile), closable at any time.
+- [x] Hints: one short sentence each, at most one per visit, never two on screen, never over a text box or the main buttons; each shows once, only if that feature has not been used yet.
+- [x] First hints: tap a gold ring to see what it connects (first bridge); drag a person to another circle (two or more circles); add who knows whom to find more bridges (after 10 people); save a backup (after the first real project).
+- [x] Empty pages explain what belongs there and offer one button to start.
+- [x] Help page in the menu: add a project, use my own AI chat, find help for a task, read the map, back up and restore, install on iPhone, what happens to my data. At most five short steps each, with a search box.
+- [x] Settings: "Show hints" on or off, and "Show all hints again".
+- [x] "i" buttons stay, but open only when tapped (no longer shown once by themselves).
+- [x] Works offline; nothing about how the app is used is sent anywhere.
+- Built 26 Dec: hints count as seen after 1.5 s on screen or when closed; on a phone a map hint goes by itself after 8 s, as the map may be at its smallest; the sample checklist sits inside the sample bar, folded at first. Tester and privacy reviewer checked it; their findings are fixed.
 
 ### Stage 2 · Make the map answer questions: later, do not start without the owner's OK
 - [ ] 2.1 Ask the map: the task stays on the map (side panel on a laptop, bottom sheet on a phone); the map dims and helpers light up by match; tap a skill to see its people; skills nobody has shown as gaps with the best route; every suggestion gives its reason; "may know someone" only from recorded reach, circle or project.

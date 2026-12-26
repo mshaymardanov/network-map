@@ -4,7 +4,7 @@ import { getSettings, listPeople, sampleOpen, listUsedSkills, relationshipTypes,
 import { newSkill, replace, SkillRow, type Ticked } from './SkillRow'
 import { ChatRoute } from './ChatRoute'
 import { clearDraft, listOf, loadDraft, saveDraft } from './chatDraft'
-import { Guide } from './Guide'
+import { Hint } from './Hint'
 import { t } from './strings'
 
 // Drafts on the confirm step: every item has a tick, and only ticked items are saved.
@@ -89,7 +89,7 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
     const typed = rows.every((r) => r.source === 'typed') // filled in by hand: nothing was found to check
     return (
       <>
-        {!typed && <Guide step={2} />}
+        {!typed && <Hint key="check" id="check" />}
         {sample && <p class="soft">{t.first.note}</p>}
         <p class="soft">{typed ? t.add.fillHint : t.add.checkHint}</p>
         <datalist id="circles">{[...new Set(known.map((k) => k.circle).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist>
@@ -124,7 +124,7 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
     prompt={() => projectPrompt(text, [...new Set(known.flatMap((k) => k.skills))])} read={(answer) => { show(readProjectAnswer(answer)); setProblem('') }} />
   return (
     <>
-    <Guide step={1} />
+    <Hint key="addProject" id="addProject" />
     {sample && <p class="soft">{t.first.note}</p>}
     <section class="leaf">
       <label class="field">{t.add.textLabel}
