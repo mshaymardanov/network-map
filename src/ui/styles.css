@@ -197,7 +197,6 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance:none; appe
 .insight .line { flex:1; min-height:44px; padding:8px 4px 8px 14px; text-align:left; font-size:13.5px; line-height:1.35; color:var(--ink); }
 .insight .round { flex:none; width:44px; height:44px; box-shadow:none; background:none; border:0; }
 @media (max-width:639px) { .insight { top:calc(92px + env(safe-area-inset-top)); } }
-.home:has(.samplebar) .insight { top:calc(126px + env(safe-area-inset-top)); } @media (max-width:639px) { .home:has(.samplebar) .insight { top:calc(150px + env(safe-area-inset-top)); } }
 @media (max-height:500px) { .insight { display:none; } }
 .taskmap .chip[aria-pressed=true] { background:var(--line); outline:2px solid var(--work); outline-offset:-2px; }
 .taskmap .head h2 { font-size:18px; } .taskmap h3 { margin:14px 0 2px; } .taskmap .gap p { margin:6px 0 2px; }

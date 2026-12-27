@@ -172,7 +172,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   // --- where everything goes: circles around you, then each circle's people inside it ---
   function layout() {
     W = svg.clientWidth; H = svg.clientHeight
-    MIN_K = W < 360 ? .32 : W < 500 ? .44 : .5
+    MIN_K = W < 360 ? .32 : .5
     const big = new Map<Circle, number>()
     for (const c of real) {
       const mine = dots.filter((d) => d.group === c)

@@ -12,7 +12,7 @@ const person = (page: Page, i: number) => map(page).getByRole('button', { name: 
 const card = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 
 async function start(page: Page, n = 60, circles = 6, backedUp = true, more?: (i: number) => object, links: number[][] = []) {
-  await page.addInitScript((at) => { if (!localStorage.getItem('network-map-settings')) localStorage.setItem('network-map-settings', JSON.stringify({ lastBackup: at })) }, backedUp ? new Date().toISOString() : '2020-01-01T00:00:00.000Z')
+  await page.addInitScript((at) => { if (!localStorage.getItem('network-map-settings')) localStorage.setItem('network-map-settings', JSON.stringify({ lastBackup: at, insightsOff: true })) }, backedUp ? new Date().toISOString() : '2020-01-01T00:00:00.000Z')
   await page.goto('')
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   page.once('dialog', (d) => d.accept())

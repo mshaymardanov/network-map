@@ -70,6 +70,14 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const members = circle ? data!.people.filter((p) => circlesOf(p).includes(circle.key)) : [] // also those whose home is another circle
 
   // Cards cover the bottom of a narrow screen and the right side of a wide one (see .sheet in styles.css).
+  useLayoutEffect(() => { // the line goes under the counts and the sample bar, whatever their height (the checklist opens and closes)
+    const place = () => { const el = document.querySelector<HTMLElement>('.home .insight'); if (el) el.style.top = `${Math.max(0, ...[...document.querySelectorAll('.home .panel, .home .samplebar')].map((e) => e.getBoundingClientRect().bottom)) + 8}px` }
+    place()
+    const seen = new ResizeObserver(place), bar = document.querySelector('.home .samplebar')
+    if (bar) seen.observe(bar)
+    addEventListener('resize', place)
+    return () => { seen.disconnect(); removeEventListener('resize', place) }
+  })
   const covered = () => ({ top: Math.max(56, ...[...document.querySelectorAll('.home .corner, .home .panel, .home .samplebar, .home .insight')].map((e) => e.getBoundingClientRect().bottom)) + 8, ...!sheet.current ? { bottom: (noted.current ? 66 : 0) + Math.max(84, innerHeight - Math.min(...[...document.querySelectorAll('.home .actions, .home .tip')].map((e) => e.getBoundingClientRect().top), innerHeight) + 8), right: 0 } : innerWidth < 700 ? { bottom: sheet.current.offsetHeight + 24, right: 0 } : { bottom: 24, right: sheet.current.offsetWidth + 24 } })
   const drop = useRef((_p: Person, _c: Circle) => {})
   drop.current = async (p, c) => {
@@ -108,7 +116,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   }
   const switchTo = (v: View) => { setMapView(v); map.current?.setView(v) }
   const backup = async () => { try { if (await saveBackup()) { later = true; redraw((n) => n + 1) } } catch { alert(t.data.failed) } }
-  const remind = !open && !base && !moved && !later && !sample && backupIsDue(getSettings().lastBackup, saved, Date.now(), getSettings().backupLater)
+  const remind = !!data && !open && !base && !moved && !later && !sample && backupIsDue(getSettings().lastBackup, saved, Date.now(), getSettings().backupLater)
   const checkBack = !open && !base && !moved && !remind && !askLater ? asked[0] : undefined
   const reconnect = !open && !base && !moved && !remind && !checkBack && !nudgeLater ? nudge : null
   // One map hint at a time, the first that fits and is not done, only when nothing else is on the map. None in the sample: it has its own checklist.
@@ -163,6 +171,18 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
           {(['circles', 'people'] as const).map((v) => <button type="button" key={v} aria-pressed={mapView === v} onClick={() => switchTo(v)}>{t.map.views[v]}</button>)}
         </div>
       )}
+      {insight && data && !open && !chosen && !remind && !checkBack && !reconnect && !moved && !(hint && !getGuide().hintsOff) && (() => { // one thing at a time, hints first; before the map so Tab reaches it early
+        const i = insight, text = i.kind === 'link' ? t.insight.link(i.person.name, i.from, i.to) : i.kind === 'quiet' ? t.insight.quiet(i.circle, i.quiet, i.of) : i.kind === 'introduce' ? t.insight.introduce(i.a.name, i.b.name, i.skill) : t.insight.ask(i.unlinked, i.of)
+        const show = () => {
+          if (i.kind === 'ask') askPairs()
+          else if (i.kind === 'introduce') setPairs({ list: [{ a: i.a, b: i.b, circles: [i.a.circle, i.b.circle] }], at: 0, yes: 0 })
+          else tap.current({ people: i.people, label: text })
+        }
+        return <div class="insight" role="region" aria-label={t.insight.label}>
+          <button type="button" class="line" onClick={show}>{text}</button>
+          <button type="button" class="round" aria-label={t.insight.close} onClick={() => { closeInsight(); setInsight(null) }}>✕</button>
+        </div>
+      })()}
       <svg ref={svg} class="map" role="group" aria-label={t.map.label} />
       {!!data?.people.length && <>
         <p class="panel">
@@ -187,18 +207,6 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
           )}
         </div>
       )}
-      {insight && data && !open && !chosen && !remind && !checkBack && !reconnect && !moved && (() => { // one thing at a time
-        const i = insight, text = i.kind === 'link' ? t.insight.link(i.person.name, i.from, i.to) : i.kind === 'quiet' ? t.insight.quiet(i.circle, i.quiet, i.of) : i.kind === 'introduce' ? t.insight.introduce(i.a.name, i.b.name, i.skill) : t.insight.ask(i.unlinked, i.of)
-        const show = () => {
-          if (i.kind === 'ask') askPairs()
-          else if (i.kind === 'introduce') setPairs({ list: [{ a: i.a, b: i.b, circles: [i.a.circle, i.b.circle] }], at: 0, yes: 0 })
-          else tap.current({ people: i.people, label: text })
-        }
-        return <div class="insight" role="region" aria-label={t.insight.label}>
-          <button type="button" class="line" onClick={show}>{text}</button>
-          <button type="button" class="round" aria-label={t.insight.close} onClick={() => { closeInsight(); setInsight(null) }}>✕</button>
-        </div>
-      })()}
       {hint && <Hint key={hint} id={hint} float />}
       {(data || failed) && <p class={failed || (!data?.people.length && !taskSel) ? 'soft hint' : 'hidden'} role="status">{failed ? t.loadFailed : data!.people.length ? t.map.saved(data!.people.length) : t.placeholder.map}</p>}
       <button type="button" class="pill round corner" aria-label={t.menu} aria-expanded={open === 'menu'} onClick={() => { select(null); setOpen(open === 'menu' ? null : 'menu') }}>

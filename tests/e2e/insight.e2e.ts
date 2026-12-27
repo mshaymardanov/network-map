@@ -4,6 +4,7 @@ import { emptyData } from '../data/fixtures'
 
 // Stage 2.3: one insight a day. Made-up people only.
 test.use({ serviceWorkers: 'block' })
+test.beforeEach(({ page }) => page.addInitScript(() => { localStorage.setItem('network-map-guide', JSON.stringify({ ...JSON.parse(localStorage.getItem('network-map-guide') ?? '{}'), hintsOff: true })) })) // hints come before the line
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name })
 const someone = (id: number, name: string, circle: string) => ({ id, name, circle, relationshipType: 'work', contactFrequency: 'rarely', lastContact: '', tie: 'weak', contacts: [], supportTypes: [], careerResources: [], notes: '', visibility: 'private' })
 const people = [someone(1, 'Ada Test', 'Alpha'), someone(2, 'Bo Test', 'Alpha'), someone(3, 'Cy Test', 'Beta'), someone(4, 'Di Test', 'Beta'), someone(5, 'Ed Test', 'Gamma'), someone(6, 'Fay Test', 'Gamma'), someone(7, 'Gil Test', 'Delta'), someone(8, 'Hal Test', 'Delta')]
@@ -68,4 +69,15 @@ test('the line does not cover people or buttons, and the sample shows it under i
   await page.waitForTimeout(1500)
   const under = await page.locator('svg.map g[data-id^="p"]').evaluateAll((els, b) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.right > b.x && r.left < b.x + b.width && r.bottom > b.y && r.top < b.y + b.height }).length, box)
   expect(under).toBe(0)
+})
+
+test('with the sample checklist open, the line sits under the whole sample bar', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('network-map-guide', JSON.stringify({ hintsOff: true, checklistClosed: false })))
+  await page.goto('')
+  await button(page, 'Look around a sample network').click()
+  await expect(page.locator('.samplebar .checklist')).toBeVisible()
+  await page.reload()
+  await expect(line(page)).toBeVisible()
+  const box = (await line(page).boundingBox())!, bar = (await page.locator('.samplebar').boundingBox())!
+  expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1)
 })
