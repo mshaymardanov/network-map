@@ -541,6 +541,18 @@ export const t = {
       'wrong-password': 'That password does not open this backup. Nothing was changed.',
     },
   },
+  pairs: {
+    menu: 'Do they know each other?',
+    title: (a: string, b: string) => `Do ${a} and ${b} know each other?`,
+    why: (a: string, ca: string, b: string, cb: string) => `${a} is in ${ca} and ${b} in ${cb}. Nothing you have recorded links these two circles yet.`,
+    yes: 'Yes, they do',
+    no: 'No',
+    unsure: 'Not sure',
+    stop: 'Stop for now',
+    count: (i: number, n: number) => `Question ${i} of ${n}`,
+    none: 'Nothing to ask right now: every pair of circles is linked, or you have answered.',
+    thanks: (yes: number) => (yes ? `Thank you. ${yes === 1 ? '1 new link is' : `${yes} new links are`} on the map.` : 'Thank you. Your answers are kept.'),
+  },
   nudge: {
     title: (name: string) => `Get back in touch with ${name}?`,
     reason: {

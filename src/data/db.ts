@@ -18,6 +18,7 @@ db.version(1).stores({
   nudges: '++id',
 })
 db.version(2).stores({ skillPairs: '++id' })
+db.version(3).stores({ pairAnswers: '++id' }) // a new table only: nothing already stored changes
 
 export const tableNames = db.tables.map((t) => t.name) as (keyof AllData)[]
 

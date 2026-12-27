@@ -12,4 +12,5 @@ export { saveAsk, updateAsk, deleteAsk, listDueAsks, countHelped, setSkillLevel,
 export { isDormant, loadMap, findBridges, circlesOf, typesOf, getPerson, savePerson, deletePerson, setRelationship, setCircle, renameCircle, contactHref, type MapData, type PersonDetails, type PersonEdit } from './people'
 export { tieRatings, closenessOf, tieFrom } from './tie'
 export { reaches } from './tasks'
+export { pickPairs, listPairQuestions, answerPair, type PairQuestion } from './pairs'
 export { getNudge, handleNudge, pickReconnect, pickIntroduction, type NudgeReason } from './nudges'

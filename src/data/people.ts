@@ -123,13 +123,14 @@ export async function savePerson(id: number | null, { skills, knowsByHand, ...ed
 
 /** Deletes a person, everything that points to them, and the original text of their projects, which no screen shows. Projects stay. */
 export async function deletePerson(id: number) {
-  await db.transaction('rw', [db.people, db.projects, db.connections, db.asks, db.nudges, ...skillTables], async () => {
+  await db.transaction('rw', [db.people, db.projects, db.connections, db.asks, db.nudges, db.pairAnswers, ...skillTables], async () => {
     await db.people.delete(id)
     const projectIds = (await db.projectMembers.where({ personId: id }).toArray()).map((m) => m.projectId)
     await db.projects.where('id').anyOf(projectIds).modify({ rawText: '' })
     await db.projectMembers.where({ personId: id }).delete()
     await db.personSkills.where({ personId: id }).delete()
     await db.connections.filter((c) => c.personA === id || c.personB === id).delete()
+    await db.pairAnswers.filter((x) => x.a === id || x.b === id).delete()
     await db.taskMatches.filter((m) => m.personId === id).modify({ personId: null })
     await db.asks.where({ personId: id }).delete()
     await db.asks.filter((a) => a.referralPersonId === id).modify({ referralPersonId: null })
