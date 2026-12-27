@@ -9,7 +9,7 @@ export function Help() {
   const topics = t.help.topics.filter((x) => { const all = nameKey([x.title, ...x.steps].join(' ')); return words.every((w) => all.includes(w)) })
   return (
     <>
-      <label class="field">{t.help.search}<input type="search" value={text} onInput={(e) => setText(e.currentTarget.value)} /></label>
+      <div class="searchbox"><label class="field">{t.help.search}<input type="search" value={text} onInput={(e) => setText(e.currentTarget.value)} /></label>{text && <button type="button" class="round clear" aria-label={t.clearSearch} onClick={() => setText('')}>✕</button>}</div>
       {!topics.length && <p class="soft" role="status">{t.help.none}</p>}
       {topics.map((x) => (
         <details class="leaf" key={x.title} open={!!words.length}>

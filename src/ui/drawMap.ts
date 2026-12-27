@@ -38,7 +38,7 @@ let opened = false // people float out from you only the first time
 let mode: View = 'circles' // stays when the map is drawn again
 export const currentView = () => mode
 const SPACE = 13.5 // how far apart people sit inside a circle
-const MIN_K = .5
+let MIN_K = .5 // set for each layout: smaller on the narrowest phones
 /** Where a name can sit: below, right, left or above its dot. */
 const SIDES = [{ dx: 0, dy: 1, anchor: 'middle' }, { dx: 1, dy: 0, anchor: 'start' }, { dx: -1, dy: 0, anchor: 'end' }, { dx: 0, dy: -1, anchor: 'middle' }] as const
 const spotsFor = (mine: { bridge: boolean; r: number }[]) => mine.length + 6 * mine.filter((d) => d.bridge).length + mine.filter((d) => !d.bridge && d.r >= 11).length // dots in two or three colours are bigger // smaller than this and the map pans instead of shrinking further
@@ -172,6 +172,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   // --- where everything goes: circles around you, then each circle's people inside it ---
   function layout() {
     W = svg.clientWidth; H = svg.clientHeight
+    MIN_K = W < 360 ? .32 : .5
     const big = new Map<Circle, number>()
     for (const c of real) {
       const mine = dots.filter((d) => d.group === c)
@@ -395,7 +396,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       const w = text.length * 3.4 + 1, { sx: x, sy: y, sr: r } = d
       const boxes: Box[] = [[x - w, y + r + 2, x + w, y + r + 16], [x + r + 3, y - 7, x + r + 3 + 2 * w, y + 7], [x - r - 3 - 2 * w, y - 7, x - r - 3, y + 7], [x - w, y - r - 16, x + w, y - r - 2]]
       const free = (box: Box) => !taken.some((b) => hit(box, b)) && !dots.some((o) => o !== d && hit(box, [o.sx - o.sr, o.sy - o.sr, o.sx + o.sr, o.sy + o.sr]))
-      const wanted = d.bridge || near(d) || mode === 'people' || (!!key && d.group?.key === key)
+      const wanted = d.bridge || near(d) || mode === 'people' || (!!key && d.group?.key === key) || dots.length <= 13 // a dozen people or fewer: every name fits
       const at = boxes.findIndex(free), must = chosen(d) || d === hover || d.bridge, ok = must || wanted && d.on && at >= 0
       d.label.classList.toggle('gone', !ok)
       if (!ok) return
