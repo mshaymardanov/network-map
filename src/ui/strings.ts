@@ -134,6 +134,8 @@ export const t = {
       gaps: 'Not on your map yet',
       route: (name: string) => `Ask ${name}`,
       full: 'See the full list',
+      fold: 'Fold the list, to see the whole map',
+      unfold: 'Show the list',
       close: 'Close the task',
       none: 'Nobody on your map has these skills yet.',
     },

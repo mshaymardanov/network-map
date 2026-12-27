@@ -108,3 +108,17 @@ test('with nobody on the map, the empty-map line does not show through the task'
   await button(page, 'Close the task').click()
   await expect(shown).toBeVisible()
 })
+
+test('folding the list leaves a small bar, and every helper is in view above it', async ({ page }) => {
+  await sampleTask(page)
+  await button(page, 'Fold the list, to see the whole map').click()
+  await expect(button(page, 'Show the list')).toHaveAttribute('aria-expanded', 'false')
+  await expect(panel(page).getByRole('heading', { name: 'Budgeting', exact: true })).toHaveCount(0)
+  const bar = (await panel(page).boundingBox())!
+  expect(bar.height).toBeLessThan(140)
+  await page.waitForTimeout(1500)
+  const lit = await page.locator('svg.map g[data-id^="p"]:not(.faded)').evaluateAll((els, top) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > top || r.top < 0 || r.left < 0 || r.right > innerWidth).length, bar.y)
+  expect(lit).toBe(0)
+  await button(page, 'Show the list').click()
+  await expect(panel(page).getByRole('heading', { name: 'Budgeting', exact: true })).toBeVisible()
+})

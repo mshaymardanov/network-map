@@ -48,6 +48,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   // A task on the map: its helpers light up whenever nothing else is chosen.
   const [task, setTask] = useState<TaskDetails>()
   const [only, setOnly] = useState<number | null>(null)
+  const [folded, setFolded] = useState(false)
   useEffect(() => { if (taskId) getTask(taskId).then((d) => d ? setTask(d) : closeTask?.(), () => setFailed(true)); else setTask(undefined) }, [taskId, data])
   const taskSel = useMemo(() => (task && taskId ? taskLight(task, only) : null), [task, taskId, only])
   const chosen: Selected = person || circle || group ? selected : taskSel
@@ -116,7 +117,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
     addEventListener('resize', again)
     return () => { removeEventListener('resize', again); cancelAnimationFrame(f) }
   }, [])
-  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, group, taskSel, open, remind, checkBack, !!moved, !!reconnect, hint])
+  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, group, taskSel, folded, open, remind, checkBack, !!moved, !!reconnect, hint])
 
   const card = (title: string, content: ComponentChildren, face?: ComponentChildren) => (
     <section class="sheet" ref={sheet} aria-label={title}>
@@ -221,7 +222,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
       </>)}
       {!open && group && data && card(group.label, <><p class="soft">{t.map.people(data.people.filter((p) => group.people.includes(p.id)).length)}</p><p>{data.people.filter((p) => group.people.includes(p.id)).map((p) => p.name).join(', ')}</p></>)}
       {!open && !person && !circle && !group && task && taskSel && askFor && closeTask && (
-        <TaskOnMap details={task} only={only} setOnly={setOnly} sheet={sheet} onPick={(id) => tap.current({ person: id })} onAsk={askFor} onFull={() => openTask(task.task.id)} onClose={closeTask} />
+        <TaskOnMap details={task} only={only} setOnly={setOnly} folded={folded} setFolded={setFolded} sheet={sheet} onPick={(id) => tap.current({ person: id })} onAsk={askFor} onFull={() => openTask(task.task.id)} onClose={closeTask} />
       )}
       {remind && (
         <section class="sheet" aria-label={t.reminder.title} ref={sheet}>
