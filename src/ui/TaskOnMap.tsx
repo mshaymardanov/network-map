@@ -21,14 +21,16 @@ export function taskLight(details: TaskDetails, only: number | null): Selected {
 
 const SHOWN = 3
 
-export function TaskOnMap({ details, only, setOnly, sheet, onPick, onAsk, onFull, onClose }: { details: TaskDetails; only: number | null; setOnly: (id: number | null) => void; sheet: Ref<HTMLElement>; onPick: (id: number) => void; onAsk: (personId: number, skillId: number) => void; onFull: () => void; onClose: () => void }) {
+export function TaskOnMap({ details, only, setOnly, folded, setFolded, sheet, onPick, onAsk, onFull, onClose }: { details: TaskDetails; only: number | null; folded: boolean; setFolded: (f: boolean) => void; setOnly: (id: number | null) => void; sheet: Ref<HTMLElement>; onPick: (id: number) => void; onAsk: (personId: number, skillId: number) => void; onFull: () => void; onClose: () => void }) {
   const { task, needs } = details
   const shown = needs.filter((n) => only === null || n.skillId === only)
   const reason = (m: Match) => t.task.reason(m.via ? t.task.similar(m.via, t.levels[m.level]) : m.example || t.levels[m.level], m.project, m.person.lastContact)
   const first = (name: string) => name.trim().split(/\s+/)[0]
   return (
-    <section class="sheet taskmap" ref={sheet} aria-label={t.task.onMap.label}>
+    <section class={folded ? 'sheet taskmap folded' : 'sheet taskmap'} ref={sheet} aria-label={t.task.onMap.label}>
       <div class="head"><h2>{task.description}</h2><button type="button" class="round" aria-label={t.task.onMap.close} onClick={onClose}>✕</button></div>
+      <button type="button" class="quiet fold" aria-expanded={!folded} onClick={() => setFolded(!folded)}>{folded ? t.task.onMap.unfold : t.task.onMap.fold}</button>
+      {!folded && <>
       {needs.length > 1 && (
         <div class="chips" role="group" aria-label={t.task.needsTitle}>
           <button type="button" class="chip" aria-pressed={only === null} onClick={() => setOnly(null)}>{t.task.onMap.all}</button>
@@ -72,6 +74,7 @@ export function TaskOnMap({ details, only, setOnly, sheet, onPick, onAsk, onFull
         })}
       </>}
       <div class="buttons"><button type="button" class="pill" onClick={onFull}>{t.task.onMap.full}</button></div>
+      </>}
     </section>
   )
 }
