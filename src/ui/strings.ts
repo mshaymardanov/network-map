@@ -541,6 +541,15 @@ export const t = {
       'wrong-password': 'That password does not open this backup. Nothing was changed.',
     },
   },
+  insight: {
+    label: 'Something you recorded',
+    link: (name: string, a: string, b: string) => `${name} is the only link you have recorded between ${a} and ${b}.`,
+    quiet: (circle: string, n: number, of: number) => `Your last recorded contact with ${n * 2 === of ? `half of ${circle}` : `${n} of the ${of} people in ${circle}`} was a year or more ago.`,
+    introduce: (a: string, b: string, skill: string) => `${a} and ${b} both have the skill ${skill}. Do they know each other?`,
+    ask: (n: number, of: number) => `${n} of your ${of} circles have no recorded link to another. Answer a few quick questions?`,
+    close: 'Hide this until tomorrow',
+    setting: 'Show one insight a day on the map',
+  },
   pairs: {
     menu: 'Do they know each other?',
     title: (a: string, b: string) => `Do ${a} and ${b} know each other?`,
