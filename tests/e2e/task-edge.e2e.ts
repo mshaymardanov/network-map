@@ -75,6 +75,7 @@ test.describe('without the service worker', () => {
     await start(page, null)
     await byHand(page, 'Fix the shed', ['Carpentry'])
     await see(page)
+    await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
     await expect(page.getByText('Nobody on your map has this skill yet')).toBeVisible()
     await expect(page.getByText('They may know someone')).toHaveCount(0)
     await button(page, 'Yes, add them').click()
@@ -96,6 +97,7 @@ test.describe('without the service worker', () => {
     await start(page, dataFor([{ name: 'Ada Test', skills: [['Baking', 4]] }, { name: 'Bea Test', skills: [['Baking']] }], { connections: [{ id: 1, personA: 1, personB: 2 }] }))
     await byHand(page, 'A cake', ['BAKING'])
     await see(page)
+    await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
     await button(page, /Bea Test/).click()
     await button(page, 'Ada Test').click()
     await expect(page.getByRole('heading', { name: 'Ada Test' })).toBeVisible()
@@ -110,6 +112,7 @@ test.describe('without the service worker', () => {
     await start(page, dataFor([{ name: 'Ada Test', skills: [['Baking']] }]))
     await byHand(page, 'A cake', ['Baking'])
     await see(page)
+    await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
     await expect(button(page, /Ada Test/)).toBeVisible()
     const other = await context.newPage()
     other.on('dialog', (d) => d.accept())
@@ -143,6 +146,7 @@ test.describe('without the service worker', () => {
     await expect(page.getByLabel('Skill', { exact: true }).nth(1)).toHaveValue('Icing')
     await page.evaluate(() => (window as any).fix())
     await button(page, 'See who can help').dblclick()
+    await page.getByRole('button', { name: 'See the full list' }).click()
     await expect(page.getByRole('heading', { name: 'Icing', exact: true })).toBeVisible()
     await button(page, 'Tasks').click()
     await expect(page.getByRole('listitem')).toHaveCount(1)
@@ -162,6 +166,7 @@ test.describe('without the service worker', () => {
     await start(page, null)
     await byHand(page, 'A cake', ['Baking'])
     await see(page)
+    await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
     await expect(page.getByRole('heading', { name: 'Baking', exact: true })).toBeVisible()
     await page.evaluate(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError') } })
     page.once('dialog', (d) => d.accept())
@@ -214,6 +219,7 @@ test.describe('without the service worker', () => {
     await byHand(page, `${'word '.repeat(600)}${'x'.repeat(2000)}`, [long, ...Array.from({ length: 9 }, (_, i) => `Skill number ${i}`)])
     expect(await layoutProblems(page)).toEqual([]); await named(page)
     await see(page)
+    await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
     await expect(page.getByRole('region')).toHaveCount(10)
     await button(page, 'Show 3 more').click()
     await expect(page.getByRole('region').first().getByRole('listitem')).toHaveCount(7)
@@ -251,12 +257,13 @@ test.describe('without the service worker', () => {
     await expect(question(page)).toBeVisible()
     await expect(button(page, 'Tasks')).toBeVisible({ timeout: 1000 })
   })
-  test('someone who knows one person is not said to know many', async ({ page }) => {
+  test('knowing someone is no reason to be listed as "may know someone"', async ({ page }) => {
     await start(page, dataFor([{ name: 'Ada Test' }, { name: 'Bea Test' }], { connections: [{ id: 1, personA: 1, personB: 2 }] }))
     await byHand(page, 'A cake', ['Baking'])
     await see(page)
-    await expect(page.getByText('They may know someone')).toBeVisible()
-    await expect(page.getByText('know many others')).toHaveCount(0, { timeout: 1000 })
+    await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
+    await expect(page.getByText('Nobody on your map has anything recorded that links them to this')).toBeVisible()
+    await expect(page.getByText('They may know someone')).toHaveCount(0)
   })
 })
 
@@ -278,5 +285,6 @@ test('offline after the first load: a task by hand works, Claude says it cannot 
   await button(page, 'List the skills myself').click()
   await page.getByLabel('Skill', { exact: true }).fill('baking')
   await see(page)
+  await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
   await expect(button(page, /Ada Test/)).toBeVisible()
 })

@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
+import { getTask, type TaskDetails, backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
 import type { Screen } from './App'
 import { currentView, drawMap, groupCircles, type Circle, type Selected, type View } from './drawMap'
 import { Face } from './face'
@@ -9,12 +9,13 @@ import { Info } from './Info'
 import { bridgeLines, ProfileCard } from './ProfileCard'
 import { saveBackup } from './saveBackup'
 import { t } from './strings'
+import { TaskOnMap, taskLight } from './TaskOnMap'
 
 let askLater = false
 let nudgeLater = false // "Later" on the nudge lasts until the app is opened again
 let later = false // after a backup, or if "Later" could not be saved: no reminder until the app is opened again
 
-export function Home({ arrived, refresh, saved, selected, select, go, openPerson, askPerson, openTask }: { arrived: { text: string; after: number } | null; refresh: () => void; saved: number; selected: Selected; select: (s: Selected) => void; go: (screen: Screen) => void; openPerson: (id: number, edit?: boolean) => void; askPerson: (id: number) => void; openTask: (id: number) => void }) {
+export function Home({ arrived, refresh, saved, selected, select, go, openPerson, askPerson, openTask, taskId = 0, askFor, closeTask }: { taskId?: number; askFor?: (personId: number, skillId: number) => void; closeTask?: () => void; arrived: { text: string; after: number } | null; refresh: () => void; saved: number; selected: Selected; select: (s: Selected) => void; go: (screen: Screen) => void; openPerson: (id: number, edit?: boolean) => void; askPerson: (id: number) => void; openTask: (id: number) => void }) {
   const [data, setData] = useState<MapData>()
   const [skills, setSkills] = useState(new Map<number, string[]>())
   const [asked, setAsked] = useState<Awaited<ReturnType<typeof listDueAsks>>>([])
@@ -44,7 +45,12 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const person = selected && 'person' in selected ? data?.people.find((p) => p.id === selected.person) : undefined
   const circle = selected && 'circle' in selected ? circles.get(selected.circle) : undefined
   const group = selected && 'people' in selected ? selected : undefined // a project shown on the map
-  const chosen: Selected = person || circle || group ? selected : null
+  // A task on the map: its helpers light up whenever nothing else is chosen.
+  const [task, setTask] = useState<TaskDetails>()
+  const [only, setOnly] = useState<number | null>(null)
+  useEffect(() => { if (taskId) getTask(taskId).then((d) => d ? setTask(d) : closeTask?.(), () => setFailed(true)); else setTask(undefined) }, [taskId, data])
+  const taskSel = useMemo(() => (task && taskId ? taskLight(task, only) : null), [task, taskId, only])
+  const chosen: Selected = person || circle || group ? selected : taskSel
   const [details, setDetails] = useState<PersonDetails>()
   const names = useMemo(() => new Map((data?.people ?? []).map((p) => [p.id, p.name])), [data])
   useEffect(() => { if (person) getPerson(person.id).then(setDetails, () => setFailed(true)) }, [person?.id, data])
@@ -110,7 +116,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
     addEventListener('resize', again)
     return () => { removeEventListener('resize', again); cancelAnimationFrame(f) }
   }, [])
-  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, group, open, remind, checkBack, !!moved, !!reconnect, hint])
+  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, group, taskSel, open, remind, checkBack, !!moved, !!reconnect, hint])
 
   const card = (title: string, content: ComponentChildren, face?: ComponentChildren) => (
     <section class="sheet" ref={sheet} aria-label={title}>
@@ -166,7 +172,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
         </div>
       )}
       {hint && <Hint key={hint} id={hint} float />}
-      {(data || failed) && <p class={failed || !data?.people.length ? 'soft hint' : 'hidden'} role="status">{failed ? t.loadFailed : data!.people.length ? t.map.saved(data!.people.length) : t.placeholder.map}</p>}
+      {(data || failed) && <p class={failed || (!data?.people.length && !taskSel) ? 'soft hint' : 'hidden'} role="status">{failed ? t.loadFailed : data!.people.length ? t.map.saved(data!.people.length) : t.placeholder.map}</p>}
       <button type="button" class="pill round corner" aria-label={t.menu} aria-expanded={open === 'menu'} onClick={() => { select(null); setOpen(open === 'menu' ? null : 'menu') }}>
         <svg width="20" height="20" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
       </button>
@@ -214,6 +220,9 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
         </div>
       </>)}
       {!open && group && data && card(group.label, <><p class="soft">{t.map.people(data.people.filter((p) => group.people.includes(p.id)).length)}</p><p>{data.people.filter((p) => group.people.includes(p.id)).map((p) => p.name).join(', ')}</p></>)}
+      {!open && !person && !circle && !group && task && taskSel && askFor && closeTask && (
+        <TaskOnMap details={task} only={only} setOnly={setOnly} sheet={sheet} onPick={(id) => tap.current({ person: id })} onAsk={askFor} onFull={() => openTask(task.task.id)} onClose={closeTask} />
+      )}
       {remind && (
         <section class="sheet" aria-label={t.reminder.title} ref={sheet}>
           <h2>{t.reminder.title}</h2>

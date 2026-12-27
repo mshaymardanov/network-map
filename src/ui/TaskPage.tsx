@@ -8,7 +8,7 @@ import { t } from './strings'
 
 const SHOWN = 4 // people per skill before "Show more"
 
-export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDeleted }: { id: number; message: string; openPerson: (id: number) => void; addPerson: (skill: string) => void; askPerson: (personId: number, skillId: number) => void; onDeleted: () => void }) {
+export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDeleted, showOnMap }: { showOnMap: () => void; id: number; message: string; openPerson: (id: number) => void; addPerson: (skill: string) => void; askPerson: (personId: number, skillId: number) => void; onDeleted: () => void }) {
   const [details, setDetails] = useState<TaskDetails | 'gone' | 'failed'>()
   const [all, setAll] = useState<number[]>([]) // skills whose whole list is open
   const [onMap, setOnMap] = useState<string[]>([])
@@ -45,6 +45,7 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
       <section class="leaf">
         <p class="tasktext">{task.description}</p>
         <KindSelect kind={task.kind} change={(kind) => update({ kind })} />
+        <div class="buttons"><button type="button" class="pill" onClick={showOnMap}>{t.task.showMap}</button></div>
       </section>
       {!!asks.length && (
         <section class="leaf" aria-label={t.check.title}>
@@ -87,8 +88,9 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
                 {onMap.filter((s) => !sameName(s, n.label) && !n.chosen.includes(s)).sort().map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
-            {!!n.mayKnow.length && <><h3>{t.task.mayKnow}<Info terms={['secondDegree']} /></h3><p class="soft">{t.task.mayKnowNote}</p><ul class="people">{n.mayKnow.map((p) => row(p, [[p.circle, t.tie[p.tie]].filter(Boolean).join(' · ')]))}</ul></>}
-            {!!n.byReach.length && <><h3>{t.task.byReach}</h3><p class="soft">{t.task.byReachNote}</p><ul class="people">{n.byReach.map((p) => row(p, [[...p.reach ?? [], ...p.introduce ?? []].join(', ')]))}</ul></>}
+            {!n.matches.length && !n.dormant.length && !n.close.length && (n.mayKnow.length
+              ? <><h3>{t.task.mayKnow}<Info terms={['secondDegree']} /></h3><p class="soft">{t.task.mayKnowNote}</p><ul class="people">{n.mayKnow.map((m) => row(m.person, [t.task.because[m.by](m.what)]))}</ul></>
+              : <p class="soft">{t.task.noRoute}</p>)}
             {!n.matches.length && <>
               <h3>{t.task.doYouKnow(n.label)}</h3>
               <button type="button" class="pill" onClick={() => addPerson(n.label)}>{t.task.yesAdd}</button>

@@ -275,8 +275,9 @@ Each problem reproduced before it is fixed, with an automatic test.
 - [x] At 320 px the map may shrink further before it pans, so the whole sample fits above the buttons.
 - [x] Search boxes on People and Help: a 44 px "Clear the text" button instead of the browser's small one.
 
-### Stage 2 · Make the map answer questions: later, do not start without the owner's OK
-- [ ] 2.1 Ask the map: the task stays on the map (side panel on a laptop, bottom sheet on a phone); the map dims and helpers light up by match; tap a skill to see its people; skills nobody has shown as gaps with the best route; every suggestion gives its reason; "may know someone" only from recorded reach, circle or project.
+### Stage 2 · Make the map answer questions (the owner said go on 27 Dec 2026; branch `stage-2`, one step at a time)
+- [?] 2.1 Ask the map: the task stays on the map (side panel on a laptop, bottom sheet on a phone); the map dims and helpers light up by match; tap a skill to see its people; skills nobody has shown as gaps with the best route; every suggestion gives its reason; "may know someone" only from recorded reach, circle or project.
+  - Built 27 Dec: a saved task opens on the map; panel on the right on a laptop, lower half on a phone; strong matches full bright, the rest half; skill chips; gaps with the first route; "See the full list" keeps the task page, which has "Show on the map". "They may know someone" now lists only people with matching reach, a project or a circle, on the task page too; with no reason it says so.
 - [ ] 2.2 "Do they know each other?": one light question at a time, Yes / No / Not sure, at most five in a go, always skippable; pairs that would change a bridge or gap first; three stored states, unknown is never "no".
 - [ ] 2.3 One insight when the app opens: one quiet line, at most one new a day, tap lights up the people, dismissable and can be turned off; single link, quiet group and introduction types; recorded facts only; on the device.
 - [ ] 2.4 Introduce two people: two short messages asking each one first; the introduction only after both agree.

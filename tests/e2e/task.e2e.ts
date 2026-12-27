@@ -40,6 +40,7 @@ test('core loop: task, skills, who can help; nobody has it, so add someone', asy
   await page.getByLabel('Keep skill Wrong skill').uncheck()
   await page.screenshot({ path: info.outputPath('check.png'), fullPage: true })
   await page.getByRole('button', { name: 'See who can help' }).click()
+  await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
 
   expect(sent).toHaveLength(1)
   expect(sent[0]).toContain('Design and build a mobile app')
@@ -92,6 +93,7 @@ test('without a key: skills by hand; the kind of help changes who comes first', 
   await expect(page.getByText('Add at least one skill')).toBeVisible()
   await page.getByLabel('Skill', { exact: true }).fill('photography')
   await page.getByRole('button', { name: 'See who can help' }).click()
+  await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
   const people = page.getByRole('region', { name: 'Photography' }).getByRole('listitem')
   const ties = async () => (await people.allInnerTexts()).filter((x) => !x.includes('could help you get back')).map((x) => x.includes('Strong tie'))
   await expect(people.first()).toBeVisible()

@@ -27,7 +27,8 @@ test('direct, similar and dormant matches, with someone who can introduce', asyn
   expect(needs.map((n) => n.label)).toEqual(['Design', 'Printing'])
   expect(needs[0].matches.map((m) => [m.person.id === ana ? 'Ana' : m.person.name, m.level, m.via])).toEqual([['Ana', 2, null], ['Bo', 3, 'Drawing']])
   expect(needs[0].dormant.map((m) => [m.person.id, m.introducer?.id])).toEqual([[old, cy]])
-  expect(needs[1]).toMatchObject({ matches: [], dormant: [], mayKnow: [{ id: cy }] }) // the dormant person is not suggested
+  expect(needs[1]).toMatchObject({ matches: [], dormant: [], mayKnow: [] }) // knowing others is no reason; the dormant person is not suggested
+  void cy
   expect(await listUsedSkills()).not.toContain('Printing')
 
   await add('New', [['printing', 1]]) // someone added later shows up by themselves
@@ -47,11 +48,26 @@ test('a backup whose task points at a missing similar skill is refused', async (
   expect(() => parseBackup(text)).toThrow('damaged')
 })
 
-test('sample: the bridge is the first who may know someone, and matches name the project', async () => {
-  await replaceAll(sampleData(now))
-  const id = await saveTask({ description: 'x', kind: 'practical', needs: [{ label: 'Beekeeping', similar: [] }, { label: 'Photography', similar: [] }] })
+test('may know someone only with a recorded reason: reach first, then a project, then a circle', async () => {
+  const reach = await add('Reach', [], { reach: ['Beekeeping society'] } as Partial<PersonEdit>)
+  const circle = await add('Circle', [], { circle: 'Beekeepers' })
+  const intro = await add('Intro', [], { introduce: ['Local beekeeping club'] } as Partial<PersonEdit>)
+  await add('Busy', [], { tie: 'strong' }) // knows people, but nothing links them to bees
+  await add('Gone', [], { reach: ['Beekeeping'], lastContact: '2020-01-01' } as Partial<PersonEdit>)
+  const pid = await db.projects.add({ name: 'Honey fair', description: 'Selling honey from our beekeeping', start: '', end: '', source: 'typed', rawText: '', visibility: 'private' } as never)
+  const proj = await add('Proj', [])
+  await db.projectMembers.add({ projectId: pid, personId: proj, role: '', skillIds: [], example: '', confirmedByUser: true } as never)
+  const id = await saveTask({ description: 'x', kind: 'practical', needs: [{ label: 'Beekeeping', similar: [] }, { label: 'Juggling', similar: [] }] })
   const { needs } = (await getTask(id, now))!
-  expect(needs[0].mayKnow[0].name).toBe('Lena Berg')
+  expect(needs[0].mayKnow.map((m) => [m.person.id, m.by, m.what])).toEqual([[intro, 'introduce', 'Local beekeeping club'], [reach, 'reach', 'Beekeeping society'], [proj, 'project', 'Honey fair'], [circle, 'circle', 'Beekeepers']])
+  expect(needs[1].mayKnow).toEqual([]) // no reason: nobody is listed
+})
+
+test('sample: reach finds a route, and matches name the project', async () => {
+  await replaceAll(sampleData(now))
+  const id = await saveTask({ description: 'x', kind: 'practical', needs: [{ label: 'Venue hire', similar: [] }, { label: 'Photography', similar: [] }] })
+  const { needs } = (await getTask(id, now))!
+  expect(needs[0].mayKnow.map((m) => [m.person.name, m.by])).toEqual([['Sana Pohl', 'reach']])
   expect([...needs[1].matches, ...needs[1].dormant].find((m) => m.person.name === 'Lena Berg')?.project).toBe('Spring open day')
   expect((await db.tasks.get(id))!.skillIds).toHaveLength(2)
 })

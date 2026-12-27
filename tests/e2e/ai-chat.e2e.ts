@@ -78,6 +78,7 @@ test('task and tone through the AI chat', async ({ page }) => {
   await button(page, 'Read the answer').click()
   await expect(page.getByLabel('Skill', { exact: true })).toHaveValue('Budgeting')
   await button(page, 'See who can help').click()
+  await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
   const region = page.getByRole('region', { name: 'Budgeting' })
   await region.getByRole('button', { name: /^Ask / }).first().click()
 

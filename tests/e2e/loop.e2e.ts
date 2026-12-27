@@ -48,6 +48,7 @@ test('core loop from an empty app: add a project, the map builds itself, describ
   await page.getByLabel('What do you need help with?').fill('Plan the budget for a summer camp')
   await button(page, 'Find who can help').click()
   await button(page, 'See who can help').click()
+  await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
   const budget = page.getByRole('region', { name: 'Budgeting' })
   await expect(budget.getByRole('listitem').first()).toContainText('Ana Test')
 

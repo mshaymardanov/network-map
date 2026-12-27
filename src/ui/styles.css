@@ -76,7 +76,7 @@ body { background:var(--bg2); color:var(--ink); font:16px/1.5 Inter, system-ui, 
 .hull { stroke-width:1; stroke-opacity:.45; } .hull.drop { stroke:var(--ink) !important; stroke-width:2.5; stroke-opacity:1; }
 .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(84px + env(safe-area-inset-bottom)); margin:0; padding:6px 8px 6px 18px; border-radius:24px; background:var(--solid); border:1px solid var(--line); box-shadow:var(--shadow); display:flex; align-items:center; gap:4px; max-width:calc(100vw - 28px); } .toast span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .toast button { flex:none; }
 .toast:not(:has(button)) { padding-right:18px; }
-.faded { opacity:.16 !important; } .gone { opacity:0 !important; }
+.faded { opacity:.16 !important; } .half { opacity:.55; } .gone { opacity:0 !important; }
 
 button, select, input, textarea { font:inherit; color:inherit; }
 button, .file, a.pill { min-height:44px; min-width:44px; border:0; background:none; cursor:pointer; border-radius:24px; padding:0 18px; transition:transform .18s; }
@@ -187,3 +187,8 @@ details.leaf { padding-top:6px; padding-bottom:6px; } details.leaf[open] { paddi
 /* Search boxes: our own 44 px clear button instead of the browser's small one */
 input[type=search]::-webkit-search-cancel-button { -webkit-appearance:none; appearance:none; }
 .searchbox { position:relative; } .searchbox input { padding-right:52px; } .searchbox .clear { position:absolute; right:0; bottom:0; min-height:44px; background:none; border:0; box-shadow:none; }
+
+/* A task on the map: on a phone the panel keeps the top half of the map in view. */
+@media (max-width:699px) { .home .sheet.taskmap { max-height:46dvh; } .taskmap .chips { flex-wrap:nowrap; overflow-x:auto; margin:4px -20px; padding:0 20px; scrollbar-width:none; } .taskmap .chip { flex:none; } }
+.taskmap .chip[aria-pressed=true] { background:var(--line); outline:2px solid var(--work); outline-offset:-2px; }
+.taskmap .head h2 { font-size:18px; } .taskmap h3 { margin:14px 0 2px; } .taskmap .gap p { margin:6px 0 2px; }

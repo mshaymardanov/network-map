@@ -112,6 +112,7 @@ test('ask page: pasting before copying keeps the message; an edited message and 
   await button(page, 'List the skills myself').click()
   await page.getByLabel('Skill', { exact: true }).fill('Budgeting')
   await button(page, 'See who can help').click()
+  await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
   await page.getByRole('region', { name: 'Budgeting' }).getByRole('button', { name: /^Ask / }).first().click()
   const message = page.getByLabel('Your message')
   await expect(message).not.toHaveValue('')
@@ -179,6 +180,7 @@ test('close-match buttons are big enough to tap and the paste box can be reached
   await button(page, 'List the skills myself').click()
   await page.getByLabel('Skill', { exact: true }).fill('Grant writing')
   await button(page, 'See who can help').click()
+  await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
   const region = page.getByRole('region', { name: 'Grant writing' })
   for (const name of ['Yes, this counts', 'No, not this']) {
     const box = await region.getByRole('button', { name }).boundingBox()

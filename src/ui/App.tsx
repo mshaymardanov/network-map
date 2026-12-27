@@ -30,6 +30,8 @@ export function App() {
   const [project, setProject] = useState(0)
   const [projectFrom, setProjectFrom] = useState<'together' | 'projects'>('together')
   const [ask, setAsk] = useState<AskFor>(() => { const d = loadDraft('ask'); return { taskId: Number(d.taskId) || 0, skillId: Number(d.skillId) || 0, personId: Number(d.personId) || 0 } })
+  const [mapTask, setMapTask] = useState(0) // a task shown on the map
+  const [askFrom, setAskFrom] = useState<'task' | 'map'>('task')
   const [helpFrom, setHelpFrom] = useState<'map' | 'tasks'>('map')
   const [skill, setSkill] = useState('') // set when a person is added from a task that needs this skill
   const [counts, setCounts] = useState<Counts>({ people: 0, projects: 0, skills: 0, empty: true })
@@ -46,6 +48,7 @@ export function App() {
     if (!leave()) return
     dirty.current = false
     setMessage(note); setScreen(next)
+    if (['tasks', 'projects', 'people', 'settings', 'help', 'add', 'newTask'].includes(next)) setMapTask(0) // the task stays on the map only while you work on it
     if (next !== 'map') setArrived(null)
   }
   const openPerson = (id: number, from: typeof person.from, edit = false) => { setPerson({ id, from, edit }); setSelected({ person: id }); go('person') }
@@ -63,10 +66,10 @@ export function App() {
     const who = askWho; setAskWho(0)
     const need = who ? (await getTask(id).catch(() => undefined))?.needs.find((n) => [...n.matches, ...n.dormant].some((m) => m.person.id === who)) : undefined
     setTask(id)
-    if (need) { setAsk({ taskId: id, skillId: need.skillId, personId: who }); go('ask') } else go('task', who ? t.profile.noMatch : '')
+    if (need) { setAskFrom('task'); setAsk({ taskId: id, skillId: need.skillId, personId: who }); go('ask') } else if (who) go('task', t.profile.noMatch); else { setSelected(null); setMapTask(id); go('map') } // the map shows who can help
   }
-  if (screen === 'map') return <Home arrived={arrived} refresh={() => { refresh().catch(() => {}) }} saved={counts.people} selected={selected} select={setSelected} go={(next) => { setHelpFrom('map'); go(next) }} openPerson={(id, edit) => openPerson(id, 'map', edit)} askPerson={(id) => askPerson(id)} openTask={openTask} />
-  const back = screen === 'person' ? person.from : screen === 'together' ? 'person' : screen === 'project' ? projectFrom : screen === 'addPerson' ? (skill ? 'task' : 'people') : screen === 'ask' ? 'task' : screen === 'task' ? 'tasks' : screen === 'newTask' ? helpFrom : 'map'
+  if (screen === 'map') return <Home arrived={arrived} refresh={() => { refresh().catch(() => {}) }} saved={counts.people} selected={selected} select={setSelected} go={(next) => { setHelpFrom('map'); go(next) }} openPerson={(id, edit) => openPerson(id, 'map', edit)} askPerson={(id) => askPerson(id)} openTask={openTask} taskId={mapTask} closeTask={() => setMapTask(0)} askFor={(personId, skillId) => { setAsk({ taskId: mapTask, skillId, personId }); setTask(mapTask); setAskFrom('map'); go('ask') }} />
+  const back = screen === 'person' ? person.from : screen === 'together' ? 'person' : screen === 'project' ? projectFrom : screen === 'addPerson' ? (skill ? 'task' : 'people') : screen === 'ask' ? askFrom : screen === 'task' ? 'tasks' : screen === 'newTask' ? helpFrom : 'map'
   // A first real person removes the sample, and a sample task with it: then show the person instead.
   const saved = async (id: number) => { dirty.current = false; if (skill && await getTask(task).catch(() => undefined)) go('task', t.task.added); else openPerson(id, 'people') }
   return (
@@ -83,7 +86,7 @@ export function App() {
       {screen === 'addPerson' && <PersonForm skill={skill} setDirty={setDirty} onSaved={(id) => { refresh().catch(() => {}); saved(id) }} onCancel={() => go(back)} />}
       {screen === 'tasks' && <Tasks message={message} openTask={openTask} onNew={() => { setHelpFrom('tasks'); go('newTask') }} />}
       {screen === 'newTask' && <NewTask setDirty={setDirty} onSettings={() => go('settings')} onSaved={taskSaved} />}
-      {screen === 'task' && <TaskPage id={task} message={message} openPerson={(id) => openPerson(id, 'task')} addPerson={(s) => { setSkill(s); go('addPerson') }} askPerson={(personId, skillId) => { setAsk({ taskId: task, skillId, personId }); go('ask') }} onDeleted={() => go('tasks', t.task.deleted)} />}
+      {screen === 'task' && <TaskPage id={task} message={message} openPerson={(id) => openPerson(id, 'task')} addPerson={(s) => { setSkill(s); go('addPerson') }} askPerson={(personId, skillId) => { setAskFrom('task'); setAsk({ taskId: task, skillId, personId }); go('ask') }} showOnMap={() => { setSelected(null); setMapTask(task); go('map') }} onDeleted={() => go('tasks', t.task.deleted)} />}
       {screen === 'help' && <Help />}
       {screen === 'ask' && <AskPage ask={ask} setDirty={setDirty} onSettings={() => go('settings')} />}
       {screen === 'add' && <AddProject setDirty={setDirty} onSettings={() => go('settings')}
