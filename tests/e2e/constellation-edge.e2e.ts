@@ -141,11 +141,11 @@ test('dragging someone into one of their other circles, then Undo, gives back bo
   expect(await stored(page, 3)).toMatchObject({ circle: 'Alpha', otherCircles: ['Beta'] })
 })
 
-test('names: Circles shows only bridges, others on focus; People shows everyone\'s first name', async ({ page }) => {
+test('names: a small map shows everyone\'s first name in Circles too, a full name on focus; People shows everyone\'s first name', async ({ page }) => {
   await start(page, { people: small() })
   const shown = () => page.evaluate(() => [...document.querySelectorAll('svg.map text.name')].filter((t) => getComputedStyle(t).opacity !== '0' && t.getAttribute('visibility') !== 'hidden' && t.textContent).map((t) => t.textContent))
   await page.waitForTimeout(600)
-  expect(await shown()).toEqual([]) // no bridges here, so no names until focus
+  expect((await shown()).sort()).toEqual(['Ava', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay']) // a dozen people or fewer: every name fits
   await who(page, 'Ben Test').focus()
   await page.waitForTimeout(600)
   expect(await shown()).toContain('Ben Test')

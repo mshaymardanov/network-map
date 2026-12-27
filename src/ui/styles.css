@@ -184,3 +184,6 @@ input[type=color] { width:52px; height:44px; border:0; background:none; padding:
 .guide { border-left:4px solid var(--work); } .guide h2 { margin-top:2px; }
 @media (prefers-reduced-motion:reduce) { *, *::after { animation:none !important; transition:none !important; } }
 details.leaf { padding-top:6px; padding-bottom:6px; } details.leaf[open] { padding-bottom:16px; } details.leaf > summary h2 { margin:0; font-size:17px; } details.leaf ol { margin:4px 0 0; padding-left:22px; } details.leaf li { margin:6px 0; }
+/* Search boxes: our own 44 px clear button instead of the browser's small one */
+input[type=search]::-webkit-search-cancel-button { -webkit-appearance:none; appearance:none; }
+.searchbox { position:relative; } .searchbox input { padding-right:52px; } .searchbox .clear { position:absolute; right:0; bottom:0; min-height:44px; background:none; border:0; box-shadow:none; }

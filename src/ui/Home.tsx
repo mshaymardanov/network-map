@@ -145,7 +145,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
       {!!data?.people.length && <>
         <p class="panel">
           <span><b>{data.people.length}</b> {t.map.count.people(data.people.length)}</span>
-          <span><b>{[...circles.values()].filter((c) => c.people.length > 1).length}</b> {t.map.count.circles}</span>
+          {drawn > 0 && <span><b>{drawn}</b> {t.map.count.circles}</span>}
           <span class="gold"><b>{bridges.size}</b> {t.map.count.bridges(bridges.size)}<Info top terms={['bridge']} /></span>
         </p>
         {!open && !chosen && <div class="keycorner">{key}</div>}
@@ -187,7 +187,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
           {(['know', 'bridge', 'shared'] as const).map((k) => <li key={k}><svg width="34" height="12" aria-hidden="true"><path class={`wire ${k}`} d="M2,6H32" /></svg>{t.map.lines[k]}{k === 'bridge' && <Info top terms={[k]} />}</li>)}
         </ul>
         <p class="small">{t.map.closeness}<Info top terms={['strong', 'weak', 'dormant']} /> {t.map.yourLines}</p>
-        <p class="soft small">{t.map.sizes}</p>
+        <details class="more"><summary>{t.map.legendMore}</summary><p class="soft small">{t.map.sizes}</p></details>
       </>)}
       {!open && person && details?.person.id === person.id && (
         <section class="sheet profile" ref={sheet} aria-label={person.name}>

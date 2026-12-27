@@ -36,7 +36,7 @@ export function People({ message, openPerson, onAdd }: { message: string; openPe
       <button type="button" class="pill" onClick={onAdd}>{t.screens.addPerson}</button>
       {!!people?.length && <>
         <div class="leaf find">
-          <label class="field">{t.people.search}<input type="search" value={find.text} onInput={(e) => change({ text: e.currentTarget.value })} /></label>
+          <div class="searchbox"><label class="field">{t.people.search}<input type="search" value={find.text} onInput={(e) => change({ text: e.currentTarget.value })} /></label>{find.text && <button type="button" class="round clear" aria-label={t.clearSearch} onClick={() => change({ text: '' })}>✕</button>}</div>
           <div class="pair">
             <label class="field">{t.people.circle}
               <select value={find.circle} onChange={(e) => change({ circle: e.currentTarget.value })}>
