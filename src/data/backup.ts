@@ -36,6 +36,7 @@ const shape: { [K in keyof AllData]: { [F in Exclude<keyof AllData[K][number], '
   asks: { taskId: id, personId: id, skillId: id, size: oneOf(...askSizes), message: str, dateSent: day, outcome: oneOf('helped', 'declined', 'no reply', null), thanked: bool, contactBefore: (v) => v === null || v === '' || day(v), referralPersonId: orNull(id) },
   offers: { skillId: id, description: str },
   skillPairs: { a: str, b: str, same: bool },
+  pairAnswers: { a: id, b: id, answer: oneOf('no', 'unsure'), date: day },
   nudges: { type: oneOf('reconnect', 'introduce'), personIds: list(id), reason: str, dateShown: str, actedOn: bool },
 }
 
@@ -46,7 +47,7 @@ const links: [keyof AllData, string, keyof AllData][] = [
   ['connections', 'personA', 'people'], ['connections', 'personB', 'people'], ['tasks', 'skillIds', 'skills'], ['tasks', 'similar', 'skills'],
   ['taskMatches', 'taskId', 'tasks'], ['taskMatches', 'skillId', 'skills'], ['taskMatches', 'personId', 'people'],
   ['asks', 'taskId', 'tasks'], ['asks', 'personId', 'people'], ['asks', 'skillId', 'skills'], ['asks', 'referralPersonId', 'people'],
-  ['offers', 'skillId', 'skills'], ['nudges', 'personIds', 'people'],
+  ['offers', 'skillId', 'skills'], ['nudges', 'personIds', 'people'], ['pairAnswers', 'a', 'people'], ['pairAnswers', 'b', 'people'],
 ]
 
 // Only the database is read here. Settings and the API key live elsewhere and never reach this file.
@@ -104,7 +105,7 @@ export function parseBackup(text: string): AllData {
   if (file.version > VERSION) throw new BackupError('newer-version')
   const source = file.data
   const data = Object.fromEntries(tableNames.map((table) => {
-    const rows = source[table] ?? (table === 'skillPairs' ? [] : undefined) // backups from before stage 1 have no skill pairs
+    const rows = source[table] ?? (table === 'skillPairs' || table === 'pairAnswers' ? [] : undefined) // older backups have no skill pairs (before stage 1) or answers about who knows whom (before stage 2.2)
     if (!Array.isArray(rows)) throw new BackupError('damaged', table)
     const seen = new Set<unknown>()
     return [table, rows.map((row) => {

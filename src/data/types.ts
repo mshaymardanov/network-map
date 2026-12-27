@@ -74,6 +74,8 @@ export interface Ask { id: number; taskId: number; personId: number; skillId: nu
 export interface Offer { id: number; skillId: number; description: string }
 /** Your answer on whether two skills count as the same for finding help. Stored by name, so it outlives tasks and skills. */
 export interface SkillPair { id: number; a: string; b: string; same: boolean }
+/** Your answer to "Do they know each other?" when it was not yes (a yes is a Connection). No answer means unknown, never no. */
+export interface PairAnswer { id: number; a: number; b: number; answer: 'no' | 'unsure'; date: string }
 export interface Nudge { id: number; type: 'reconnect' | 'introduce'; personIds: number[]; reason: string; dateShown: string; actedOn: boolean }
 
 export interface AllData {
@@ -89,4 +91,5 @@ export interface AllData {
   offers: Offer[]
   nudges: Nudge[]
   skillPairs: SkillPair[]
+  pairAnswers: PairAnswer[]
 }

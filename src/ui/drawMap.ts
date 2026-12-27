@@ -274,7 +274,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     const key = sel && 'circle' in sel ? sel.circle : undefined
     const lit = sel ? dots.filter((d) => d.on && !(key && d.me)) : dots // a chosen circle fills the screen, without you
     const many = !!sel && 'people' in sel, list = many && !lit.some((d) => d.person) ? dots : lit // a task skill nobody has: the whole map, not only you
-    const k = aimAt([...list.map((d) => [d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r + 16]), ...real.filter((c) => !sel || c.key === key || ('people' in sel && list.some((d) => d.group === c))).map((c) => [c.home[0] - c.r, c.home[1] - c.r - 22 / Math.max(fitK, MIN_K), c.home[0] + c.r, c.home[1] + c.r])], key ? 3 : 2.2, sel && 'person' in sel ? dots.find((d) => d.person?.id === (sel as { person: number }).person) : undefined, many ? MIN_K * .8 : MIN_K) // helpers all over the map: a little smaller, so more of them fit
+    const k = aimAt([...list.map((d) => [d.x - d.r, d.y - d.r, d.x + d.r, d.y + d.r + 16]), ...real.filter((c) => !sel || c.key === key || ('people' in sel && list.some((d) => d.group === c))).map((c) => [c.home[0] - c.r, c.home[1] - c.r - 22 / Math.max(fitK, MIN_K), c.home[0] + c.r, c.home[1] + c.r])], key ? 3 : 2.2, sel && 'person' in sel ? dots.find((d) => d.person?.id === (sel as { person: number }).person) : undefined, many ? MIN_K * (list.filter((d) => d.person).length <= 2 ? .6 : .8) : MIN_K) // helpers all over the map: a little smaller, so more of them fit; two people asked about: smaller still
     if (!sel) fitK = k
   }
 
