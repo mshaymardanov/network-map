@@ -63,13 +63,13 @@ describe('with the sample people', () => {
     expect(after.dormant.every((m) => m.via === WGA)).toBe(true)
   })
 
-  test('the only helpers are a close match: after deleting them the need falls back to people who may know someone', async () => {
+  test('the only helpers are a close match: after deleting them nobody is listed without a recorded reason', async () => {
     const id = await saveTask({ description: 'A', kind: 'practical', needs: [{ label: 'Grant writing', similar: [] }] })
     for (const p of await holders(WGA)) await deletePerson(p)
     const n = (await getTask(id))!.needs[0]
     expect(n.close).toEqual([])
     expect(n.matches.length + n.dormant.length).toBe(0)
-    expect(n.mayKnow.length).toBeGreaterThan(0)
+    expect(n.mayKnow).toEqual([]) // nobody in the sample has reach, a project or a circle about grants
   })
 
   test('a yes survives deleting the people who had the skill and comes back when someone has it again', async () => {

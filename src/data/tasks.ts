@@ -1,9 +1,9 @@
 import { describeAsk } from './asks'
 import { localDay } from './day'
 import { db } from './db'
-import { findBridges, isDormant, loadMap } from './people'
+import { isDormant, loadMap } from './people'
 import { key, removeUnusedSkills, skillTables } from './projects'
-import type { Person, PersonSkill, Task, TaskKind } from './types'
+import type { Person, PersonSkill, Project, ProjectMember, Task, TaskKind } from './types'
 
 /** Someone who can help with one needed skill. `via` is set when they have a similar skill, not the skill itself; `skillId` is the one they have. */
 export interface Match { person: Person; skillId: number; level: PersonSkill['level']; example: string; via: string | null; project: string | null; introducer: Person | null }
@@ -44,7 +44,6 @@ export async function getTask(id: number, now = new Date()) {
     const person = new Map(map.people.map((p) => [p.id, p])), label = new Map(skills.map((s) => [s.id, s.label])), project = new Map(projects.map((p) => [p.id, p]))
     const knows = new Map<number, number[]>()
     for (const [a, b] of map.links) { knows.set(a, [...(knows.get(a) ?? []), b]); knows.set(b, [...(knows.get(b) ?? []), a]) }
-    const bridges = findBridges(map)
     const answers = new Map((await db.skillPairs.toArray()).map((p) => [`${p.a}\n${p.b}`, p.same]))
     const answer = (a: string, b: string) => answers.get(pairKey(a, b).join('\n'))
     const held = new Set(personSkills.map((s) => s.skillId))
@@ -74,11 +73,8 @@ export async function getTask(id: number, now = new Date()) {
         skillId, label: name, close, chosen: same.map((id) => label.get(id)!),
         matches: all.filter((m) => !isDormant(m.person, now)),
         dormant: all.filter((m) => isDormant(m.person, now)),
-        // Nobody has it: the people who know the most others, those who link circles first, may know someone.
-        mayKnow: !none ? [] : map.people.filter((p) => !isDormant(p, now) && knows.has(p.id))
-          .sort((a, b) => (bridges.get(b.id)?.length ?? 0) - (bridges.get(a.id)?.length ?? 0) || knows.get(b.id)!.length - knows.get(a.id)!.length || a.name.localeCompare(b.name)).slice(0, 3),
-        // Nobody has it: people whose reach (connections, introductions) covers the field.
-        byReach: !none ? [] : map.people.filter((p) => !isDormant(p, now) && reaches(p, label.get(skillId) ?? '')).slice(0, 5),
+        // Nobody has it: only people with a recorded reason to know someone, never just because they know many others.
+        mayKnow: none ? mayKnow(map.people.filter((p) => !isDormant(p, now)), name, projects, members) : [],
       }
     })
     const asks = await db.asks.where({ taskId: id }).toArray()
@@ -108,6 +104,25 @@ export async function setSkillPair(a: string, b: string, same: boolean) {
     await db.skillPairs.filter((p) => p.a === x && p.b === y).delete()
     await db.skillPairs.add({ a: x, b: y, same })
   })
+}
+
+/** Why someone may know a person with a skill: their reach, a project or a circle whose words match the skill. */
+export interface MayKnow { person: Person; by: 'reach' | 'introduce' | 'project' | 'circle'; what: string }
+export function mayKnow(people: Person[], skill: string, projects: Project[], members: ProjectMember[], most = 5): MayKnow[] {
+  const wanted = meaningful(skill), fits = (s: string) => [...meaningful(s)].some((w) => wanted.has(w))
+  const project = new Map(projects.map((p) => [p.id, p]))
+  const why = (p: Person): MayKnow | undefined => {
+    const tag = p.reach?.find(fits)
+    if (tag) return { person: p, by: 'reach', what: tag }
+    const intro = p.introduce?.find(fits)
+    if (intro) return { person: p, by: 'introduce', what: intro }
+    const pr = members.filter((m) => m.personId === p.id).map((m) => project.get(m.projectId)).find((x) => x && (fits(x.name) || fits(x.description)))
+    if (pr) return { person: p, by: 'project', what: pr.name }
+    const c = [p.circle, ...p.otherCircles ?? []].find((c) => c && fits(c))
+    return c ? { person: p, by: 'circle', what: c } : undefined
+  }
+  const order = { reach: 0, introduce: 0, project: 1, circle: 2 }
+  return people.map(why).filter((m) => !!m).sort((a, b) => order[a.by] - order[b.by] || b.person.lastContact.localeCompare(a.person.lastContact) || a.person.name.localeCompare(b.person.name)).slice(0, most)
 }
 
 /** Whether someone's reach or introductions name the field of a skill: a shared word, compared by its first 5 letters. */

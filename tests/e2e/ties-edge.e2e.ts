@@ -153,10 +153,10 @@ test('reach suggestions show only when nobody has the skill, never dormant peopl
   const people = [person(1, 'Ana Test', { reach: ['Venue booking'] }), person(2, 'Bea Test', { introduce: ['Events team at the library'], circle: 'Beta' }), person(3, 'Cal Test', { reach: ['Venues'], lastContact: daysAgo(500) }), person(4, 'Dan Test', { reach: ['Art', 'Gardening'] })]
   await start(page, { ...base, people })
   await menu(page, 'Tasks'); await button(page, /Plan a book fair/).click()
-  await expect(page.getByRole('heading', { name: 'Their connections reach this field' })).toBeVisible()
-  const list = page.locator('h3:has-text("Their connections reach this field") ~ ul.people').first()
-  await expect(list).toContainText('Ana Test')
-  await expect(list).toContainText('Bea Test')
+  await expect(page.getByRole('heading', { name: 'They may know someone' })).toBeVisible()
+  const list = page.locator('h3:has-text("They may know someone") ~ ul.people').first()
+  await expect(list).toContainText('Ana TestTheir connections reach Venue booking')
+  await expect(list).toContainText('Bea TestCould introduce you to Events team at the library')
   await expect(list).not.toContainText('Cal Test') // dormant
   await expect(list).not.toContainText('Dan Test')
   expect(await layoutProblems(page)).toEqual([])
@@ -164,7 +164,7 @@ test('reach suggestions show only when nobody has the skill, never dormant peopl
   await start(page, { ...base, people, personSkills: [{ id: 1, personId: 4, skillId: 1, level: 3, example: '', confirmedByUser: true }] })
   await menu(page, 'Tasks'); await button(page, /Plan a book fair/).click()
   await expect(button(page, 'Ask Dan')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Their connections reach this field' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'They may know someone' })).toHaveCount(0)
 })
 
 test('the ask page shows what they are working on, but it is never in the message or sent to Claude', async ({ page }) => {

@@ -157,6 +157,7 @@ test('adding someone from a sample task: the sample and its task go, and the new
   await button(page, 'List the skills myself').click()
   await page.getByLabel('Skill', { exact: true }).fill('Zither tuning')
   await button(page, 'See who can help').click()
+  await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
   await button(page, 'Yes, add them').click()
   await expect(note(page)).toBeVisible()
   await page.getByLabel('Name', { exact: true }).fill('Ivo Test')

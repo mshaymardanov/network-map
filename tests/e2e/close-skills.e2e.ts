@@ -27,6 +27,7 @@ test('grant writing finds the five grant writers as a close match, and the answe
   await byHand(page, 'Grant writing')
   await expect(button(page, 'Use "Writing grant applications"')).toBeVisible()
   await button(page, 'See who can help').click()
+  await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
 
   const region = page.getByRole('region', { name: 'Grant writing' })
   await expect(region.getByRole('heading', { name: 'Close match: Writing grant applications' })).toBeVisible()
@@ -42,6 +43,7 @@ test('grant writing finds the five grant writers as a close match, and the answe
   await page.goto('') // "Later" on the backup reminder is remembered
   await byHand(page, 'writing grants')
   await button(page, 'See who can help').click()
+  await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
   const again = page.getByRole('region', { name: 'writing grants' })
   await expect(again.getByRole('heading', { name: 'Close match: Writing grant applications' })).toBeVisible()
   await again.getByRole('button', { name: 'No, not this' }).click()
@@ -64,6 +66,7 @@ test('Carpentry and Writing songs find no grant writers; Did you mean fills in t
   await expect(page.getByLabel('Skill', { exact: true })).toHaveValue('Writing grant applications')
   await page.getByLabel('Skill', { exact: true }).fill('Carpentry')
   await button(page, 'See who can help').click()
+  await page.getByRole('button', { name: 'See the full list' }).click() // the task opens on the map first
   const region = page.getByRole('region', { name: 'Carpentry' })
   await expect(region.getByRole('heading', { name: /Close match/ })).toHaveCount(0)
   await expect(region.locator('ul.people > li').first()).toBeVisible()
