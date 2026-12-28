@@ -12,7 +12,7 @@ export interface AskFor { taskId: number; skillId: number; personId: number }
 const USED_TO_IT = 3 // good experiences before the app suggests more than advice
 
 /** Works on http too (the preview on the phone), where browsers offer no clipboard. */
-async function copy(area: HTMLTextAreaElement) {
+export async function copy(area: HTMLTextAreaElement) {
   try { await navigator.clipboard.writeText(area.value); return true } catch { area.focus(); area.setSelectionRange(0, area.value.length); return document.execCommand('copy') }
 }
 

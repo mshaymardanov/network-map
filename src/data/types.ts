@@ -76,6 +76,8 @@ export interface Offer { id: number; skillId: number; description: string }
 export interface SkillPair { id: number; a: string; b: string; same: boolean }
 /** Your answer to "Do they know each other?" when it was not yes (a yes is a Connection). No answer means unknown, never no. */
 export interface PairAnswer { id: number; a: number; b: number; answer: 'no' | 'unsure'; date: string }
+/** Introducing two people: each is asked first; the introduction only after both say yes. */
+export interface Introduction { id: number; a: number; b: number; why: string; answerA: 'yes' | 'no' | null; answerB: 'yes' | 'no' | null; date: string; done: boolean }
 export interface Nudge { id: number; type: 'reconnect' | 'introduce'; personIds: number[]; reason: string; dateShown: string; actedOn: boolean }
 
 export interface AllData {
@@ -92,4 +94,5 @@ export interface AllData {
   nudges: Nudge[]
   skillPairs: SkillPair[]
   pairAnswers: PairAnswer[]
+  introductions: Introduction[]
 }
