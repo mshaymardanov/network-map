@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { getTask, type TaskDetails, answerPair, listPairQuestions, type PairQuestion, getInsight, closeInsight, type Insight, startIntroduction, backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
+import { getTask, type TaskDetails, answerPair, listPairQuestions, type PairQuestion, getInsight, closeInsight, type Insight, startIntroduction, backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, whatIfLost, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
 import type { Screen } from './App'
 import { currentView, drawMap, groupCircles, type Circle, type Selected, type View } from './drawMap'
 import { Face } from './face'
@@ -144,6 +144,13 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   }, [])
   useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, group, taskSel, folded, question, !!insight, open, remind, checkBack, !!moved, !!reconnect, hint])
 
+  useEffect(() => { if (group?.whatIf) (document.querySelector<HTMLElement>('.sheet .buttons button') ?? document.querySelector<HTMLElement>('.sheet .round'))?.focus() }, [group]) // the button pressed is gone: keep the place for keyboard users
+  const whatIf = (id: number) => {
+    const w = data && whatIfLost(data, id), p = data?.people.find((x) => x.id === id)
+    if (!w || !p) return
+    const first = p.name.trim().split(/\s+/)[0]
+    tap.current({ people: w.people, label: t.whatIf.title(first), whatIf: { lines: [t.whatIf.apart(first, w.home, w.others.join(' or ')), ...w.step ? [t.whatIf.step(w.step.name, w.step.circle, first)] : []], open: w.step ?? undefined } })
+  }
   const card = (title: string, content: ComponentChildren, face?: ComponentChildren) => (
     <section class="sheet" ref={sheet} aria-label={title}>
       <div class="head">{face}<h2>{title}</h2><button type="button" class="round" aria-label={t.close} onClick={() => tap.current(null)}>✕</button></div>
@@ -236,7 +243,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
       </>)}
       {!open && person && details?.person.id === person.id && (
         <section class="sheet profile" ref={sheet} aria-label={person.name}>
-          <ProfileCard details={details} names={names} bridge={bridgeLines(data!, person.id)} onPick={(id) => tap.current({ person: id })} onAsk={() => askPerson(person.id)} onEdit={() => openPerson(person.id, true)} onTogether={() => openPerson(person.id)} onIntro={openIntro}
+          <ProfileCard details={details} names={names} bridge={bridgeLines(data!, person.id)} onPick={(id) => tap.current({ person: id })} onAsk={() => askPerson(person.id)} onEdit={() => openPerson(person.id, true)} onTogether={() => openPerson(person.id)} onIntro={openIntro} onWhatIf={() => whatIf(person.id)}
             head={<button type="button" class="round" aria-label={t.close} onClick={() => tap.current(null)}>✕</button>}
             extra={<>
               <label class="row plain">{t.add.relationship}
@@ -258,7 +265,8 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
           <button type="button" class="pill" onClick={rename}>{t.map.rename}</button>
         </div>
       </>)}
-      {!open && group && data && card(group.label, <><p class="soft">{t.map.people(data.people.filter((p) => group.people.includes(p.id)).length)}</p><p>{data.people.filter((p) => group.people.includes(p.id)).map((p) => p.name).join(', ')}</p></>)}
+      {!open && group?.whatIf && card(group.label, <>{group.whatIf.lines.map((l) => <p key={l}>{l}</p>)}{group.whatIf.open && <div class="buttons"><button type="button" class="pill" onClick={() => tap.current({ person: group.whatIf!.open!.id })}>{t.whatIf.open(group.whatIf.open.name.trim().split(/\s+/)[0])}</button></div>}</>)}
+      {!open && group && !group.whatIf && data && card(group.label, <><p class="soft">{t.map.people(data.people.filter((p) => group.people.includes(p.id)).length)}</p><p>{data.people.filter((p) => group.people.includes(p.id)).map((p) => p.name).join(', ')}</p></>)}
       {!open && !person && !circle && !group && task && taskSel && askFor && closeTask && (
         <TaskOnMap details={task} only={only} setOnly={setOnly} folded={folded} setFolded={setFolded} sheet={sheet} onPick={(id) => tap.current({ person: id })} onAsk={askFor} onFull={() => openTask(task.task.id)} onClose={closeTask} />
       )}

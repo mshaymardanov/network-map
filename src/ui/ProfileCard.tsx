@@ -16,9 +16,9 @@ export function bridgeLines(data: MapData, id: number) {
 const KNOWS_SHOWN = 6
 
 /** One person: the map's side panel and the full profile page show the same thing in the same order. */
-export function ProfileCard({ details, names, bridge, heading: Heading = 'h2', head, extra, prepare, onPick, onAsk, onEdit, onTogether, onIntro }: {
+export function ProfileCard({ details, names, bridge, heading: Heading = 'h2', head, extra, prepare, onPick, onAsk, onEdit, onTogether, onIntro, onWhatIf }: {
   details: PersonDetails; names: Map<number, string>; bridge: string[]; heading?: 'h1' | 'h2'; head?: ComponentChildren; extra?: ComponentChildren; prepare?: ComponentChildren
-  onPick: (id: number) => void; onAsk: () => void; onEdit: () => void; onTogether: () => void; onIntro?: (id: number) => void
+  onPick: (id: number) => void; onAsk: () => void; onEdit: () => void; onTogether: () => void; onIntro?: (id: number) => void; onWhatIf?: () => void
 }) {
   const { person: p, skills, projects, knows } = details
   const [allKnows, setAllKnows] = useState(false)
@@ -36,6 +36,7 @@ export function ProfileCard({ details, names, bridge, heading: Heading = 'h2', h
         {head}
       </div>
       {bridge.map((line) => <p class="goldline" key={line}>{line}<Info top terms={['bridge']} /></p>)}
+      {onWhatIf && bridge.length > 0 && <button type="button" class="pill" onClick={onWhatIf}>{t.whatIf.button}</button>}
 
       <div class="buttons">
         <button type="button" class="pill main" onClick={onAsk}>{t.profile.ask(first)}</button>
