@@ -296,7 +296,7 @@ Each problem reproduced before it is fixed, with an automatic test.
 ### Stage 3 · Depth (the owner said go on 28 Dec 2026, after the tidy-up; branch `stage-2`, one step at a time)
 - [x] 3.1 "Before you meet" on a profile, without AI.
   - Built 28 Dec: a fold-out "Before you meet" on the profile page: last in touch, projects together (with their role), what they are working on, what you asked them (skill, date, task, their answer, thanked or not, with "I thanked them"), and one thing you could bring: a thank-you that is owed, else what they are working on, else news since the latest project together, else a question to ask. From recorded facts only; no AI, nothing sent, nothing new stored.
-- [?] 3.2 "What if we lost touch?" on a bridge, with one practical step.
+- [x] 3.2 "What if we lost touch?" on a bridge, with one practical step.
   - Built 28 Dec: on a bridge's card on the map, "What if we lost touch?" lights up the circles that would have no recorded link left and fades the bridge. The card says which circles come apart and gives one step: get to know someone the bridge knows over there (the closest to you first), with a button to open them. Only what was recorded; nothing on the map changes; nothing stored or sent. Not on the full profile page (the map is where it shows).
 - [ ] 3.3 Time travel slider by project dates, clearly about recorded projects only.
 - [ ] 3.4 Five-minute review every three months.
