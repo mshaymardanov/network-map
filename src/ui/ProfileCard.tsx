@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
-import { useState } from 'preact/hooks'
-import { circlesOf, closenessOf, contactHref, findBridges, isDormant, localDay, nameKey, tieRatings, tieSides, typesOf, type MapData, type PersonDetails } from '../data'
+import { useEffect, useState } from 'preact/hooks'
+import { circlesOf, closenessOf, contactHref, findBridges, isDormant, listIntroductions, localDay, nameKey, tieRatings, tieSides, typesOf, type MapData, type PersonDetails } from '../data'
 import { Face } from './face'
 import { Info } from './Info'
 import { t } from './strings'
@@ -16,12 +16,14 @@ export function bridgeLines(data: MapData, id: number) {
 const KNOWS_SHOWN = 6
 
 /** One person: the map's side panel and the full profile page show the same thing in the same order. */
-export function ProfileCard({ details, names, bridge, heading: Heading = 'h2', head, extra, onPick, onAsk, onEdit, onTogether }: {
+export function ProfileCard({ details, names, bridge, heading: Heading = 'h2', head, extra, onPick, onAsk, onEdit, onTogether, onIntro }: {
   details: PersonDetails; names: Map<number, string>; bridge: string[]; heading?: 'h1' | 'h2'; head?: ComponentChildren; extra?: ComponentChildren
-  onPick: (id: number) => void; onAsk: () => void; onEdit: () => void; onTogether: () => void
+  onPick: (id: number) => void; onAsk: () => void; onEdit: () => void; onTogether: () => void; onIntro?: (id: number) => void
 }) {
   const { person: p, skills, projects, knows } = details
   const [allKnows, setAllKnows] = useState(false)
+  const [intros, setIntros] = useState<Awaited<ReturnType<typeof listIntroductions>>>([])
+  useEffect(() => { listIntroductions(p.id).then(setIntros, () => setIntros([])) }, [p.id])
   const first = p.name.trim().split(/\s+/)[0]
   const phone = p.contacts.find((c) => c.kind === 'phone' && contactHref(c)), email = p.contacts.find((c) => c.kind === 'email' && contactHref(c))
   const ratings = tieRatings(p)
@@ -40,6 +42,7 @@ export function ProfileCard({ details, names, bridge, heading: Heading = 'h2', h
         {phone && <a class="pill" href={contactHref(phone)!}>{t.profile.call}</a>}
         {email && <a class="pill" href={contactHref(email)!}>{t.profile.email}</a>}
       </div>
+      {onIntro && intros.map(({ intro, other }) => <p class="introline" key={intro.id}>{t.intro.under(p.name, other.name)} <button type="button" class="pill" aria-label={t.intro.title(p.name, other.name)} onClick={() => onIntro(intro.id)}>{t.intro.open}</button></p>)}
 
       <div class="bars" role="img" aria-label={[...tieSides.map((s) => t.person.rate(t.person.sides[s], ratings[s])), t.person.shape(closenessOf(p).toFixed(1))].join('. ')}>
         {tieSides.map((s) => <div key={s}><span>{t.person.sides[s]}</span><span class="bar" aria-hidden="true">{[1, 2, 3, 4, 5].map((n) => <i key={n} class={n <= ratings[s] ? 'on' : ''} />)}</span><span class="soft">{t.profile.of5(ratings[s])}</span></div>)}

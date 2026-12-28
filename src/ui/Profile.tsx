@@ -4,7 +4,7 @@ import { PersonForm } from './PersonForm'
 import { bridgeLines, ProfileCard } from './ProfileCard'
 import { t } from './strings'
 
-export function Profile({ id, edit, openPerson, openTogether, onAsk, onDeleted, setDirty }: { id: number; edit?: boolean; openPerson: (id: number) => void; openTogether: () => void; onAsk: () => void; onDeleted: () => void; setDirty: (dirty: boolean) => void }) {
+export function Profile({ id, edit, openPerson, openTogether, openIntro, onAsk, onDeleted, setDirty }: { id: number; edit?: boolean; openIntro: (id: number) => void; openPerson: (id: number) => void; openTogether: () => void; onAsk: () => void; onDeleted: () => void; setDirty: (dirty: boolean) => void }) {
   const [details, setDetails] = useState<PersonDetails | 'gone' | 'failed'>()
   const [names, setNames] = useState(new Map<number, string>())
   const [editing, setEditing] = useState(!!edit)
@@ -33,7 +33,7 @@ export function Profile({ id, edit, openPerson, openTogether, onAsk, onDeleted, 
   )
   return (
     <section class="leaf profile">
-      <ProfileCard heading="h1" details={details} names={names} bridge={bridge} onPick={openPerson} onAsk={onAsk} onEdit={() => setEditing(true)} onTogether={openTogether} />
+      <ProfileCard heading="h1" details={details} names={names} bridge={bridge} onPick={openPerson} onAsk={onAsk} onEdit={() => setEditing(true)} onTogether={openTogether} onIntro={openIntro} />
     </section>
   )
 }

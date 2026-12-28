@@ -37,6 +37,7 @@ const shape: { [K in keyof AllData]: { [F in Exclude<keyof AllData[K][number], '
   offers: { skillId: id, description: str },
   skillPairs: { a: str, b: str, same: bool },
   pairAnswers: { a: id, b: id, answer: oneOf('no', 'unsure'), date: day },
+  introductions: { a: id, b: id, why: str, answerA: oneOf('yes', 'no', null), answerB: oneOf('yes', 'no', null), date: day, done: bool },
   nudges: { type: oneOf('reconnect', 'introduce'), personIds: list(id), reason: str, dateShown: str, actedOn: bool },
 }
 
@@ -48,6 +49,7 @@ const links: [keyof AllData, string, keyof AllData][] = [
   ['taskMatches', 'taskId', 'tasks'], ['taskMatches', 'skillId', 'skills'], ['taskMatches', 'personId', 'people'],
   ['asks', 'taskId', 'tasks'], ['asks', 'personId', 'people'], ['asks', 'skillId', 'skills'], ['asks', 'referralPersonId', 'people'],
   ['offers', 'skillId', 'skills'], ['nudges', 'personIds', 'people'], ['pairAnswers', 'a', 'people'], ['pairAnswers', 'b', 'people'],
+  ['introductions', 'a', 'people'], ['introductions', 'b', 'people'],
 ]
 
 // Only the database is read here. Settings and the API key live elsewhere and never reach this file.
@@ -105,7 +107,7 @@ export function parseBackup(text: string): AllData {
   if (file.version > VERSION) throw new BackupError('newer-version')
   const source = file.data
   const data = Object.fromEntries(tableNames.map((table) => {
-    const rows = source[table] ?? (table === 'skillPairs' || table === 'pairAnswers' ? [] : undefined) // older backups have no skill pairs (before stage 1) or answers about who knows whom (before stage 2.2)
+    const rows = source[table] ?? (table === 'skillPairs' || table === 'pairAnswers' || table === 'introductions' ? [] : undefined) // older backups have no skill pairs (before stage 1), answers about who knows whom (before 2.2) or introductions (before 2.4)
     if (!Array.isArray(rows)) throw new BackupError('damaged', table)
     const seen = new Set<unknown>()
     return [table, rows.map((row) => {

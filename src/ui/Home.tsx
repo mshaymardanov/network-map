@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { getTask, type TaskDetails, answerPair, listPairQuestions, type PairQuestion, getInsight, closeInsight, type Insight, backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
+import { getTask, type TaskDetails, answerPair, listPairQuestions, type PairQuestion, getInsight, closeInsight, type Insight, startIntroduction, backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
 import type { Screen } from './App'
 import { currentView, drawMap, groupCircles, type Circle, type Selected, type View } from './drawMap'
 import { Face } from './face'
@@ -15,7 +15,7 @@ let askLater = false
 let nudgeLater = false // "Later" on the nudge lasts until the app is opened again
 let later = false // after a backup, or if "Later" could not be saved: no reminder until the app is opened again
 
-export function Home({ arrived, refresh, saved, selected, select, go, openPerson, askPerson, openTask, taskId = 0, askFor, closeTask }: { taskId?: number; askFor?: (personId: number, skillId: number) => void; closeTask?: () => void; arrived: { text: string; after: number } | null; refresh: () => void; saved: number; selected: Selected; select: (s: Selected) => void; go: (screen: Screen) => void; openPerson: (id: number, edit?: boolean) => void; askPerson: (id: number) => void; openTask: (id: number) => void }) {
+export function Home({ arrived, refresh, saved, selected, select, go, openPerson, askPerson, openTask, taskId = 0, askFor, closeTask, openIntro }: { openIntro: (id: number) => void; taskId?: number; askFor?: (personId: number, skillId: number) => void; closeTask?: () => void; arrived: { text: string; after: number } | null; refresh: () => void; saved: number; selected: Selected; select: (s: Selected) => void; go: (screen: Screen) => void; openPerson: (id: number, edit?: boolean) => void; askPerson: (id: number) => void; openTask: (id: number) => void }) {
   const [data, setData] = useState<MapData>()
   const [skills, setSkills] = useState(new Map<number, string[]>())
   const [asked, setAsked] = useState<Awaited<ReturnType<typeof listDueAsks>>>([])
@@ -44,7 +44,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   }, [])
   const [insight, setInsight] = useState<Insight | null>(null)
   // "Do they know each other?", from the menu. Stage 2.3's insight line will offer it too.
-  const [pairs, setPairs] = useState<{ list: PairQuestion[]; at: number; yes: number } | null>(null)
+  const [pairs, setPairs] = useState<{ list: PairQuestion[]; at: number; yes: number; why?: string } | null>(null) // why: from an introduction, the skill they share
   const askPairs = async () => { const list = await listPairQuestions().catch(() => []); if (list.length) setPairs({ list, at: 0, yes: 0 }); else setMoved({ text: t.pairs.none }) }
 
   const circles = useMemo(() => groupCircles(data?.people ?? []), [data])
@@ -123,6 +123,8 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const drawn = [...circles.values()].filter((c) => c.people.length > 1).length
   const question = !open && !base && !remind && !checkBack && !reconnect && data ? pairs?.list[pairs.at] : undefined
   const chosen: Selected = base ?? (question ? { people: [question.a.id, question.b.id], label: t.pairs.title(question.a.name, question.b.name) } : null)
+  // They do not know each other: ask each of them first, on the introduction screen.
+  const introduce = (a: number, b: number, why: string) => startIntroduction(a, b, why).then(openIntro, () => setFailed(true))
   const answer = async (a: 'yes' | 'no' | 'unsure') => {
     if (!await change(() => answerPair(question!.a.id, question!.b.id, a))) return
     const next = { ...pairs!, at: pairs!.at + 1, yes: pairs!.yes + (a === 'yes' ? 1 : 0) }
@@ -175,7 +177,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
         const i = insight, text = i.kind === 'link' ? t.insight.link(i.person.name, i.from, i.to) : i.kind === 'quiet' ? t.insight.quiet(i.circle, i.quiet, i.of) : i.kind === 'introduce' ? t.insight.introduce(i.a.name, i.b.name, i.skill) : t.insight.ask(i.unlinked, i.of)
         const show = () => {
           if (i.kind === 'ask') askPairs()
-          else if (i.kind === 'introduce') setPairs({ list: [{ a: i.a, b: i.b, circles: [i.a.circle, i.b.circle] }], at: 0, yes: 0 })
+          else if (i.kind === 'introduce') setPairs({ list: [{ a: i.a, b: i.b, circles: [i.a.circle, i.b.circle] }], at: 0, yes: 0, why: i.skill })
           else tap.current({ people: i.people, label: text })
         }
         return <div class="insight" role="region" aria-label={t.insight.label}>
@@ -234,7 +236,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
       </>)}
       {!open && person && details?.person.id === person.id && (
         <section class="sheet profile" ref={sheet} aria-label={person.name}>
-          <ProfileCard details={details} names={names} bridge={bridgeLines(data!, person.id)} onPick={(id) => tap.current({ person: id })} onAsk={() => askPerson(person.id)} onEdit={() => openPerson(person.id, true)} onTogether={() => openPerson(person.id)}
+          <ProfileCard details={details} names={names} bridge={bridgeLines(data!, person.id)} onPick={(id) => tap.current({ person: id })} onAsk={() => askPerson(person.id)} onEdit={() => openPerson(person.id, true)} onTogether={() => openPerson(person.id)} onIntro={openIntro}
             head={<button type="button" class="round" aria-label={t.close} onClick={() => tap.current(null)}>✕</button>}
             extra={<>
               <label class="row plain">{t.add.relationship}
@@ -268,6 +270,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
             <button type="button" class="pill main" onClick={() => answer('yes')}>{t.pairs.yes}</button>
             <button type="button" class="pill" onClick={() => answer('no')}>{t.pairs.no}</button>
             <button type="button" class="pill" onClick={() => answer('unsure')}>{t.pairs.unsure}</button>
+            {pairs!.why !== undefined && <button type="button" class="pill" onClick={() => answerPair(question.a.id, question.b.id, 'no').then(() => introduce(question.a.id, question.b.id, pairs!.why!), () => setFailed(true))}>{t.intro.noIntroduce}</button>}
             <button type="button" class="soft" onClick={() => setPairs(null)}>{t.pairs.stop}</button>
           </div>
           <p class="soft small">{t.pairs.count(pairs!.at + 1, pairs!.list.length)}</p>
@@ -304,6 +307,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
             <button type="button" class="pill main" onClick={() => handled(true)}>{intro ? t.nudge.introduced : t.nudge.done}</button>
             <button type="button" class="pill" onClick={() => handled(false)}>{t.nudge.notNow}</button>
             {!intro && <button type="button" class="pill" onClick={() => openPerson(a.id)}>{t.nudge.open}</button>}
+            {intro && <button type="button" class="pill" onClick={() => { void handled(false); void introduce(a.id, b.id, reconnect.detail.join(', ')) }}>{t.intro.help}</button>}
             <button type="button" class="soft" onClick={() => { nudgeLater = true; redraw((n) => n + 1) }}>{t.reminder.later}</button>
           </div>
         </section>
