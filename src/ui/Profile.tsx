@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { deletePerson, getPerson, listPeople, loadMap, type PersonDetails } from '../data'
 import { PersonForm } from './PersonForm'
+import { Prepare } from './Prepare'
 import { bridgeLines, ProfileCard } from './ProfileCard'
 import { t } from './strings'
 
@@ -33,7 +34,7 @@ export function Profile({ id, edit, openPerson, openTogether, openIntro, onAsk, 
   )
   return (
     <section class="leaf profile">
-      <ProfileCard heading="h1" details={details} names={names} bridge={bridge} onPick={openPerson} onAsk={onAsk} onEdit={() => setEditing(true)} onTogether={openTogether} onIntro={openIntro} />
+      <ProfileCard heading="h1" details={details} names={names} bridge={bridge} onPick={openPerson} onAsk={onAsk} onEdit={() => setEditing(true)} onTogether={openTogether} onIntro={openIntro} prepare={<Prepare details={details} />} />
     </section>
   )
 }

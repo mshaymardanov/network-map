@@ -350,7 +350,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       }
       d.text.style.fontSize = `${(d.me ? .58 : .7) * d.sr}px`
       const side = SIDES[d.side ?? 0]
-      set(d.label, { x: d.sx + side.dx * (d.sr + 4), y: side.dy > 0 ? d.sy + d.sr + 13 : side.dy < 0 ? d.sy - d.sr - 5 : d.sy + 4 })
+      set(d.label, { x: onScreen(d, d.sx + side.dx * (d.sr + 4), side.anchor), y: side.dy > 0 ? d.sy + d.sr + 13 : side.dy < 0 ? d.sy - d.sr - 5 : d.sy + 4 })
     })
     const bend = (a: { sx: number; sy: number }, b: { sx: number; sy: number }, f: number) => `M${a.sx},${a.sy}Q${(a.sx + b.sx) / 2 + (b.sy - a.sy) * f},${(a.sy + b.sy) / 2 - (b.sx - a.sx) * f} ${b.sx},${b.sy}`
     lines.forEach(({ source: a, target: b, kind, el }) => set(el, { d: bend(a, b, kind === 'know' ? .14 : .1) })) // every line arcs a little
@@ -387,6 +387,8 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
   // Circles view: names of bridges, the chosen person and who they know, and the chosen circle. People view: everyone's first name.
   // A name shows only where it does not cover another name or person. Zooming in shows the rest.
   type Box = [number, number, number, number]
+  // A name that would still run past the edge is pushed back in, as circle names are; only when its person is on screen.
+  const onScreen = (d: Dot, x: number, anchor: string) => { if (d.sx < 0 || d.sx > W) return x; const tw = (d.shows?.length ?? 0) * 6.8 + 2, a = anchor === 'end' ? tw : anchor === 'middle' ? tw / 2 : 0; return Math.min(W - 4 - tw + a, Math.max(4 + a, x)) }
   function placeNames() {
     const taken: Box[] = hulls.map(({ circle: c, at }) => { const half = (c.name.length + 4) * 3.9, x = Math.min(W - half - 8, Math.max(half + 8, at[0])); return [x - half, at[1] - at[2] - 22, x + half, at[1] - at[2] - 4] })
     const hit = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
@@ -394,17 +396,21 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     const chosen = (d: Dot) => one !== undefined && d.person?.id === one, near = (d: Dot) => d.el.classList.contains('near')
     const order = (d: Dot) => +chosen(d) * 8 + +(d === hover) * 4 + +d.bridge * 2 + +near(d)
     dots.filter((d) => !d.me).sort((a, b) => order(b) - order(a) || +b.on - +a.on || b.r - a.r).forEach((d) => {
-      const text = d.bridge || chosen(d) || near(d) || d === hover ? d.name : d.short
-      if (d.shows !== text) d.label.textContent = d.shows = text
-      const w = text.length * 3.4 + 1, { sx: x, sy: y, sr: r } = d
-      const boxes: Box[] = [[x - w, y + r + 2, x + w, y + r + 16], [x + r + 3, y - 7, x + r + 3 + 2 * w, y + 7], [x - r - 3 - 2 * w, y - 7, x - r - 3, y + 7], [x - w, y - r - 16, x + w, y - r - 2]]
+      const { sx: x, sy: y, sr: r } = d
+      const boxesFor = (s: string): Box[] => { const w = s.length * 3.4 + 1; return [[x - w, y + r + 2, x + w, y + r + 16], [x + r + 3, y - 7, x + r + 3 + 2 * w, y + 7], [x - r - 3 - 2 * w, y - 7, x - r - 3, y + 7], [x - w, y - r - 16, x + w, y - r - 2]] }
+      const inside = (box: Box) => box[0] >= 2 && box[2] <= W - 2 // a side where the name stays on screen comes first
       const free = (box: Box) => !taken.some((b) => hit(box, b)) && !dots.some((o) => o !== d && hit(box, [o.sx - o.sr, o.sy - o.sr, o.sx + o.sr, o.sy + o.sr]))
+      const fits = (s: string) => boxesFor(s).some((b) => free(b) && inside(b))
+      const full = d.bridge || chosen(d) || near(d) || d === hover ? d.name : d.short
+      const text = full !== d.short && !chosen(d) && d !== hover && !fits(full) && fits(d.short) ? d.short : full // a long name with no room on screen: the first name
+      if (d.shows !== text) d.label.textContent = d.shows = text
+      const boxes = boxesFor(text)
       const wanted = d.bridge || near(d) || mode === 'people' || (!!key && d.group?.key === key) || dots.length <= 13 // a dozen people or fewer: every name fits
-      const at = boxes.findIndex(free), must = chosen(d) || d === hover || d.bridge, ok = must || wanted && d.on && at >= 0
+      const at = [boxes.findIndex((b) => free(b) && inside(b)), boxes.findIndex(free)].find((i) => i >= 0) ?? -1, must = chosen(d) || d === hover || d.bridge, ok = must || wanted && d.on && at >= 0
       d.label.classList.toggle('gone', !ok)
       if (!ok) return
-      const side = at >= 0 ? at : 0
-      if (d.side !== side) { d.side = side; d.label.setAttribute('text-anchor', SIDES[side].anchor); set(d.label, { x: x + SIDES[side].dx * (r + 4), y: side === 0 ? y + r + 13 : side === 3 ? y - r - 5 : y + 4 }) }
+      const side = at >= 0 ? at : Math.max(0, boxes.findIndex(inside))
+      if (d.side !== side) { d.side = side; d.label.setAttribute('text-anchor', SIDES[side].anchor); set(d.label, { x: onScreen(d, x + SIDES[side].dx * (r + 4), SIDES[side].anchor), y: side === 0 ? y + r + 13 : side === 3 ? y - r - 5 : y + 4 }) }
       taken.push(boxes[side])
     })
   }

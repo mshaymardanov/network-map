@@ -36,7 +36,7 @@ export function sampleData(now = new Date()): AllData {
       supportTypes: [], careerResources: [], notes: '', visibility: 'private',
     })
     const skillId = (id * 5) % skills.length + 1
-    d.personSkills.push({ id, personId: id, skillId, level: ((id % 4) + 1) as 1 | 2 | 3 | 4, example: `Known for ${skills[skillId - 1].toLowerCase()}`, confirmedByUser: true })
+    d.personSkills.push({ id, personId: id, skillId, level: (((id + Math.floor(id / skills.length)) % 4) + 1) as 1 | 2 | 3 | 4 /* + id / 12: otherwise everyone with one skill has the same level */, example: `Known for ${skills[skillId - 1].toLowerCase()}`, confirmedByUser: true })
     return id
   }))
   const connect = (personA: number, personB: number) => d.connections.push({ id: d.connections.length + 1, personA, personB })

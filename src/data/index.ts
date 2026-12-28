@@ -8,7 +8,7 @@ export { getGuide, saveGuide, hintDone, triedOut, resetGuide, terms, type Term, 
 export { sampleData } from './sample'
 export { saveProjects, getProject, listProjects, updateProject, listPeople, listUsedSkills, sameName, key as nameKey, type ProjectDraft, type PersonDraft, type SkillDraft, type ProjectDetails } from './projects'
 export { saveTask, getTask, listTasks, updateTask, deleteTask, rankMatches, closeWording, setSkillPair, type Match, type TaskDetails } from './tasks'
-export { saveAsk, updateAsk, deleteAsk, listDueAsks, countHelped, setSkillLevel, type TaskAsk } from './asks'
+export { saveAsk, updateAsk, deleteAsk, listDueAsks, countHelped, setSkillLevel, asksTo, offerIdea, type TaskAsk, type AskTo } from './asks'
 export { isDormant, loadMap, findBridges, circlesOf, typesOf, getPerson, savePerson, deletePerson, setRelationship, setCircle, renameCircle, contactHref, type MapData, type PersonDetails, type PersonEdit } from './people'
 export { tieRatings, closenessOf, tieFrom } from './tie'
 export { reaches } from './tasks'

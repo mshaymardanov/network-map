@@ -48,7 +48,7 @@ test('core loop: task, skills, who can help; nobody has it, so add someone', asy
   expect(sent[0]).not.toMatch(/Lena|Berg|Old office|example\.com|\+358/) // no people, circles or contact details
 
   const design = page.getByRole('region', { name: 'Mobile app design' })
-  await expect(design.getByRole('listitem').first()).toContainText('Maya Snow')
+  await expect(design.getByRole('listitem').first()).toContainText('Hal Gate') // the sample's most experienced in it
   await expect(design).toContainText('Similar skill: Web development')
   await expect(design).not.toContainText('Not in touch for a year or more')
   await page.screenshot({ path: info.outputPath('short.png'), fullPage: true })

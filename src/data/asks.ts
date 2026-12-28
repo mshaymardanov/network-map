@@ -54,3 +54,22 @@ export async function listDueAsks(now = new Date()) {
 export const countHelped = () => db.asks.filter((a) => a.outcome === 'helped').count()
 export const setSkillLevel = (personId: number, skillId: number, level: PersonSkill['level']) =>
   db.personSkills.where({ personId }).filter((s) => s.skillId === skillId).modify({ level })
+
+/** Everything asked of one person, newest first, with what it was for. For "Before you meet". */
+export async function asksTo(personId: number) {
+  return db.transaction('r', [db.asks, db.tasks, db.skills], async () => {
+    const list = (await db.asks.where({ personId }).toArray()).sort((a, b) => b.dateSent.localeCompare(a.dateSent))
+    return Promise.all(list.map(async (ask) => ({ ask, task: (await db.tasks.get(ask.taskId))?.description ?? '', skill: (await db.skills.get(ask.skillId))?.label ?? '' })))
+  })
+}
+export type AskTo = Awaited<ReturnType<typeof asksTo>>[number]
+
+/** One thing the user could bring, from recorded facts only: a thank-you that is owed, then what they are working on, then the latest project together. */
+export function offerIdea(person: Pick<Person, 'need'>, asks: AskTo[], projects: { name: string }[]):
+  { kind: 'thank'; skill: string } | { kind: 'need'; need: string } | { kind: 'project'; name: string } | { kind: 'ask' } {
+  const owed = asks.find((a) => a.ask.outcome === 'helped' && !a.ask.thanked)
+  if (owed) return { kind: 'thank', skill: owed.skill }
+  if (person.need?.trim()) return { kind: 'need', need: person.need.trim() }
+  if (projects[0]) return { kind: 'project', name: projects[0].name }
+  return { kind: 'ask' }
+}
