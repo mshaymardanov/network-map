@@ -193,5 +193,10 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance:none; appe
 .home .sheet.taskmap { background:var(--solid); } /* map labels must not show through the list */
 .taskmap .fold { min-height:44px; padding:0; } .home .sheet.taskmap.folded { display:flex; flex-wrap:wrap; align-items:center; column-gap:8px; padding:6px 10px 6px 20px; } .taskmap.folded .head { flex:1 1 100%; margin:0; } .taskmap.folded .head h2 { font-size:16px; } .taskmap.folded .head h2 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 @media (max-width:699px) { .pairq .head .face { display:none; } .pairq .head h2 { font-size:18px; } .pairq > p.soft { font-size:14px; margin:4px 0 8px; } .pairq .buttons { gap:6px; } .pairq .buttons .soft { min-height:44px; } .pairq p.small { margin:2px 0 0; } } /* short, so the two people stay in view above it */
+.insight { position:fixed; z-index:2; left:12px; top:calc(62px + env(safe-area-inset-top)); width:min(360px, calc(100vw - 24px)); display:flex; align-items:center; gap:2px; background:var(--card); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow); }
+.insight .line { flex:1; min-height:44px; padding:8px 4px 8px 14px; text-align:left; font-size:13.5px; line-height:1.35; color:var(--ink); }
+.insight .round { flex:none; width:44px; height:44px; box-shadow:none; background:none; border:0; }
+@media (max-width:639px) { .insight { top:calc(92px + env(safe-area-inset-top)); } }
+@media (max-height:500px) { .insight { display:none; } }
 .taskmap .chip[aria-pressed=true] { background:var(--line); outline:2px solid var(--work); outline-offset:-2px; }
 .taskmap .head h2 { font-size:18px; } .taskmap h3 { margin:14px 0 2px; } .taskmap .gap p { margin:6px 0 2px; }

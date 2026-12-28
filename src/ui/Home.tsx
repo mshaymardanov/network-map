@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { getTask, type TaskDetails, answerPair, listPairQuestions, type PairQuestion, backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
+import { getTask, type TaskDetails, answerPair, listPairQuestions, type PairQuestion, getInsight, closeInsight, type Insight, backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
 import type { Screen } from './App'
 import { currentView, drawMap, groupCircles, type Circle, type Selected, type View } from './drawMap'
 import { Face } from './face'
@@ -38,7 +38,11 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
     const [m, people, s] = await Promise.all([loadMap(), listPeople(), sampleOpen()])
     setSample(s); setData(m); setSkills(new Map(people.map((p) => [p.id, p.skills])))
   }
-  useEffect(() => { load().catch(() => setFailed(true)); listDueAsks().then(setAsked, () => {}); getNudge().then(setNudge, () => {}) }, [])
+  useEffect(() => { // the insight first, so the map is drawn once with room for it and does not jump
+    (getSettings().insightsOff ? Promise.resolve(null) : getInsight().catch(() => null)).then((i) => { setInsight(i); return load() }).catch(() => setFailed(true))
+    listDueAsks().then(setAsked, () => {}); getNudge().then(setNudge, () => {})
+  }, [])
+  const [insight, setInsight] = useState<Insight | null>(null)
   // "Do they know each other?", from the menu. Stage 2.3's insight line will offer it too.
   const [pairs, setPairs] = useState<{ list: PairQuestion[]; at: number; yes: number } | null>(null)
   const askPairs = async () => { const list = await listPairQuestions().catch(() => []); if (list.length) setPairs({ list, at: 0, yes: 0 }); else setMoved({ text: t.pairs.none }) }
@@ -66,7 +70,15 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const members = circle ? data!.people.filter((p) => circlesOf(p).includes(circle.key)) : [] // also those whose home is another circle
 
   // Cards cover the bottom of a narrow screen and the right side of a wide one (see .sheet in styles.css).
-  const covered = () => ({ top: Math.max(56, ...[...document.querySelectorAll('.home .corner, .home .panel, .home .samplebar')].map((e) => e.getBoundingClientRect().bottom)) + 8, ...!sheet.current ? { bottom: (noted.current ? 66 : 0) + Math.max(84, innerHeight - Math.min(...[...document.querySelectorAll('.home .actions, .home .tip')].map((e) => e.getBoundingClientRect().top), innerHeight) + 8), right: 0 } : innerWidth < 700 ? { bottom: sheet.current.offsetHeight + 24, right: 0 } : { bottom: 24, right: sheet.current.offsetWidth + 24 } })
+  useLayoutEffect(() => { // the line goes under the counts and the sample bar, whatever their height (the checklist opens and closes)
+    const place = () => { const el = document.querySelector<HTMLElement>('.home .insight'); if (el) el.style.top = `${Math.max(0, ...[...document.querySelectorAll('.home .panel, .home .samplebar')].map((e) => e.getBoundingClientRect().bottom)) + 8}px` }
+    place()
+    const seen = new ResizeObserver(place), bar = document.querySelector('.home .samplebar')
+    if (bar) seen.observe(bar)
+    addEventListener('resize', place)
+    return () => { seen.disconnect(); removeEventListener('resize', place) }
+  })
+  const covered = () => ({ top: Math.max(56, ...[...document.querySelectorAll('.home .corner, .home .panel, .home .samplebar, .home .insight')].map((e) => e.getBoundingClientRect().bottom)) + 8, ...!sheet.current ? { bottom: (noted.current ? 66 : 0) + Math.max(84, innerHeight - Math.min(...[...document.querySelectorAll('.home .actions, .home .tip')].map((e) => e.getBoundingClientRect().top), innerHeight) + 8), right: 0 } : innerWidth < 700 ? { bottom: sheet.current.offsetHeight + 24, right: 0 } : { bottom: 24, right: sheet.current.offsetWidth + 24 } })
   const drop = useRef((_p: Person, _c: Circle) => {})
   drop.current = async (p, c) => {
     const from = p.circle, fromOthers = p.otherCircles ?? []
@@ -104,7 +116,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   }
   const switchTo = (v: View) => { setMapView(v); map.current?.setView(v) }
   const backup = async () => { try { if (await saveBackup()) { later = true; redraw((n) => n + 1) } } catch { alert(t.data.failed) } }
-  const remind = !open && !base && !moved && !later && !sample && backupIsDue(getSettings().lastBackup, saved, Date.now(), getSettings().backupLater)
+  const remind = !!data && !open && !base && !moved && !later && !sample && backupIsDue(getSettings().lastBackup, saved, Date.now(), getSettings().backupLater)
   const checkBack = !open && !base && !moved && !remind && !askLater ? asked[0] : undefined
   const reconnect = !open && !base && !moved && !remind && !checkBack && !nudgeLater ? nudge : null
   // One map hint at a time, the first that fits and is not done, only when nothing else is on the map. None in the sample: it has its own checklist.
@@ -128,7 +140,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
     addEventListener('resize', again)
     return () => { removeEventListener('resize', again); cancelAnimationFrame(f) }
   }, [])
-  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, group, taskSel, folded, question, open, remind, checkBack, !!moved, !!reconnect, hint])
+  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, group, taskSel, folded, question, !!insight, open, remind, checkBack, !!moved, !!reconnect, hint])
 
   const card = (title: string, content: ComponentChildren, face?: ComponentChildren) => (
     <section class="sheet" ref={sheet} aria-label={title}>
@@ -159,6 +171,18 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
           {(['circles', 'people'] as const).map((v) => <button type="button" key={v} aria-pressed={mapView === v} onClick={() => switchTo(v)}>{t.map.views[v]}</button>)}
         </div>
       )}
+      {insight && data && !open && !chosen && !remind && !checkBack && !reconnect && !moved && !(hint && !getGuide().hintsOff) && (() => { // one thing at a time, hints first; before the map so Tab reaches it early
+        const i = insight, text = i.kind === 'link' ? t.insight.link(i.person.name, i.from, i.to) : i.kind === 'quiet' ? t.insight.quiet(i.circle, i.quiet, i.of) : i.kind === 'introduce' ? t.insight.introduce(i.a.name, i.b.name, i.skill) : t.insight.ask(i.unlinked, i.of)
+        const show = () => {
+          if (i.kind === 'ask') askPairs()
+          else if (i.kind === 'introduce') setPairs({ list: [{ a: i.a, b: i.b, circles: [i.a.circle, i.b.circle] }], at: 0, yes: 0 })
+          else tap.current({ people: i.people, label: text })
+        }
+        return <div class="insight" role="region" aria-label={t.insight.label}>
+          <button type="button" class="line" onClick={show}>{text}</button>
+          <button type="button" class="round" aria-label={t.insight.close} onClick={() => { closeInsight(); setInsight(null) }}>✕</button>
+        </div>
+      })()}
       <svg ref={svg} class="map" role="group" aria-label={t.map.label} />
       {!!data?.people.length && <>
         <p class="panel">

@@ -33,6 +33,7 @@ async function sample(page: Page) {
       return (remove as (...a: unknown[]) => void).call(this, type, ...rest)
     } as typeof remove
   })
+  await page.addInitScript(() => localStorage.setItem('network-map-settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('network-map-settings') ?? '{}'), insightsOff: true }))) // these tests are about the map; the line would move it down
   await page.goto('')
   await button(page, 'Menu').click(); await button(page, 'Settings').click()
   await button(page, 'Load sample people').click()

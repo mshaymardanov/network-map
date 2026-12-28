@@ -148,6 +148,7 @@ export function Settings({ counts, refresh }: { counts: Counts; refresh: () => P
         <h2>{t.guide.settings}</h2>
         <label class="tick"><input type="checkbox" checked={hintsOn} onChange={(e) => { const on = e.currentTarget.checked; saveGuide({ hintsOff: !on }); setHintsOn(on) }} />{t.guide.hintsOn}</label>
         <button type="button" class="pill" onClick={() => { resetGuide(); setMessage(t.guide.shown) }}>{t.guide.again}</button>
+        <label class="tick"><input type="checkbox" checked={!settings.insightsOff} onChange={(e) => change({ insightsOff: !e.currentTarget.checked })} />{t.insight.setting}</label>
       </section>
 
       <section class="leaf">
