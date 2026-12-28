@@ -200,3 +200,20 @@ test('close-match buttons are big enough to tap and the paste box can be reached
   await expect(page.getByText(/not in the format the app asked for/)).toBeVisible()
   await expect(taskBox(page)).toHaveValue('Something made up')
 })
+
+// The phone preview runs on plain http, where Safari offers no clipboard: the older copy command must still work.
+test('project: "Copy for my AI chat" copies without a clipboard, and shows the text when copying is refused', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+    document.execCommand = (c: string) => { const a = document.activeElement as HTMLTextAreaElement; (window as any).copied = `${c}:${a.value?.slice(a.selectionStart, a.selectionEnd)}`; return !(window as any).refuse }
+  })
+  await page.goto('')
+  await button(page, 'Add my first project').click()
+  await page.getByLabel(/^Tell it like you would tell a friend/).fill('A made-up bake sale with Bo Test')
+  await button(page, 'Copy for my AI chat').click()
+  await expect(page.getByText(/^Copied\./)).toBeVisible()
+  expect(await page.evaluate(() => (window as any).copied)).toMatch(/^copy:[\s\S]*made-up bake sale/)
+  await page.evaluate(() => { (window as any).refuse = true })
+  await button(page, 'Copy for my AI chat').click()
+  await expect(page.getByText(/^Copying did not work here/)).toBeVisible()
+})

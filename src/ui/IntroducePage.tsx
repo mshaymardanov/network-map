@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { answerIntroduction, finishIntroduction, getIntroduction, type Person } from '../data'
-import { copy } from './AskPage'
+import { copy } from './ChatRoute'
 import { Face } from './face'
 import { t } from './strings'
 

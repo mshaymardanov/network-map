@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { AiError, ChatError, changeTone, readToneAnswer, tonePrompt, tones, type Tone } from '../ai'
 import { askSizes, countHelped, getSettings, getTask, isDormant, saveAsk, type AskSize, type Match, type TaskDetails } from '../data'
-import { ChatRoute } from './ChatRoute'
+import { ChatRoute, copy } from './ChatRoute'
 import { clearDraft, loadDraft, saveDraft } from './chatDraft'
 import { Face } from './face'
 import { Hint } from './Hint'
@@ -10,11 +10,6 @@ import { t } from './strings'
 
 export interface AskFor { taskId: number; skillId: number; personId: number }
 const USED_TO_IT = 3 // good experiences before the app suggests more than advice
-
-/** Works on http too (the preview on the phone), where browsers offer no clipboard. */
-export async function copy(area: HTMLTextAreaElement) {
-  try { await navigator.clipboard.writeText(area.value); return true } catch { area.focus(); area.setSelectionRange(0, area.value.length); return document.execCommand('copy') }
-}
 
 export function AskPage({ ask, onSettings, setDirty }: { ask: AskFor; onSettings: () => void; setDirty: (dirty: boolean) => void }) {
   const [found, setFound] = useState<{ match: Match; task: TaskDetails['task']; need: string; helped: number } | 'gone' | 'failed'>()
