@@ -285,6 +285,10 @@ Each problem reproduced before it is fixed, with an automatic test.
 - [?] 2.4 Introduce two people: two short messages asking each one first; the introduction only after both agree.
   - Built 28 Dec: "Introduce them" from the insight's "Do they know each other?" card ("No: introduce them") and from the weekly introduction card ("Help me introduce them"). A screen with two messages to copy, one to each person, then what each said (Yes / No / No answer yet). The introduction message shows only after both said yes; "I sent the introduction" adds the link and lights the two on the map. An introduction under way shows on both profiles with "Continue". Nothing is sent by the app and no AI is used. New table `introductions` (database version 4, a new table only), in backups; an old backup still restores; deleting either person removes it. A no ends it (no longer shown as under way). Starting from the weekly card counts as acting on it, so the card does not come back that week.
 
+### Fixes to do (from the owner's device checks)
+- [x] "Copy for my AI chat" when adding a project did not copy on the owner's iPad (reported 28 Dec). Find out why on iPad Safari (clipboard permission or the copy coming after an await) and fix it; the "copy it yourself" fallback should show when it fails.
+  - Fixed 28 Dec: the iPad used the plain-http preview, where Safari has no clipboard. The button now uses the older copy command as a fallback (the one the Ask page already had, now shared from `ChatRoute.tsx`) and still shows the text to copy by hand if that is refused. Test in `ai-chat-edge.e2e.ts`. Owner confirmed it copies on the iPad; live on main.
+
 ### Stage 3 · Depth: later, do not start without the owner's OK
 - [ ] 3.1 "Before you meet" on a profile, without AI.
 - [ ] 3.2 "What if we lost touch?" on a bridge, with one practical step.
