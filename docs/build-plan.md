@@ -294,7 +294,7 @@ Each problem reproduced before it is fixed, with an automatic test.
 - Left as it is: on a crowded phone map the bottom circle can sit behind the buttons until you pan; making the map smaller made names too small to read.
 
 ### Stage 3 · Depth (the owner said go on 28 Dec 2026, after the tidy-up; branch `stage-2`, one step at a time)
-- [?] 3.1 "Before you meet" on a profile, without AI.
+- [x] 3.1 "Before you meet" on a profile, without AI.
   - Built 28 Dec: a fold-out "Before you meet" on the profile page: last in touch, projects together (with their role), what they are working on, what you asked them (skill, date, task, their answer, thanked or not, with "I thanked them"), and one thing you could bring: a thank-you that is owed, else what they are working on, else news since the latest project together, else a question to ask. From recorded facts only; no AI, nothing sent, nothing new stored.
 - [ ] 3.2 "What if we lost touch?" on a bridge, with one practical step.
 - [ ] 3.3 Time travel slider by project dates, clearly about recorded projects only.
