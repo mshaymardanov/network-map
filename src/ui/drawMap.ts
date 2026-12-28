@@ -4,7 +4,7 @@ import { initials, inkOn } from './face'
 import { t } from './strings'
 import { device } from './theme'
 
-export type Selected = { person: number } | { circle: string } | { people: number[]; label: string; half?: number[] } | null // people: a project's members, or who can help with a task (half: a weaker match)
+export type Selected = { person: number } | { circle: string } | { people: number[]; label: string; half?: number[]; whatIf?: { lines: string[]; open?: { id: number; name: string } } } | null // people: a project's members, or who can help with a task (half: a weaker match)
 export type View = 'circles' | 'people'
 export interface Covered { bottom: number; right: number; top?: number } // part of the screen behind a card or buttons
 

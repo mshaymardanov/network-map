@@ -111,14 +111,14 @@ test('dot sizes follow the tie: strong bigger, not in touch for a year smaller a
 test('"More about them" is closed by default in the form and on the profile', async ({ page }) => {
   await start(page, { people: [person(1, 'Ana Test', { reach: ['Publishing'], influence: 4, introduce: ['A printer'], need: NEED, needDate: daysAgo(5) })] })
   await openPerson(page, 'Ana Test')
-  const more = page.locator('details.more')
+  const more = page.locator('details.more:not(.prepare)')
   await expect(more).not.toHaveAttribute('open')
-  await expect(page.getByText(NEED)).toBeHidden()
+  await expect(more.getByText(NEED)).toBeHidden()
   await page.getByText('More about Ana').click()
-  await expect(page.getByText(NEED)).toBeVisible()
+  await expect(more.getByText(NEED)).toBeVisible()
   await expect(page.getByText('This may be out of date.')).toBeHidden() // only 5 days old
   await button(page, 'Edit').click()
-  await expect(page.locator('details.more')).not.toHaveAttribute('open')
+  await expect(page.locator('details.more:not(.prepare)')).not.toHaveAttribute('open')
   await expect(page.getByLabel('What they are working on')).toBeHidden()
   await page.getByText('More about them').click()
   await expect(page.getByLabel('What they are working on')).toHaveValue(NEED)
@@ -127,7 +127,7 @@ test('"More about them" is closed by default in the form and on the profile', as
   // A new person: closed too, and the "working on" box carries the hint.
   await button(page, 'People').click()
   await button(page, 'Add a person').click()
-  await expect(page.locator('details.more')).not.toHaveAttribute('open')
+  await expect(page.locator('details.more:not(.prepare)')).not.toHaveAttribute('open')
   await page.getByText('More about them').click()
   await expect(page.getByLabel('What they are working on')).toHaveAttribute('placeholder', /comfortable with this person reading/)
 })
@@ -143,7 +143,7 @@ test('an old "working on" says it may be out of date, and Update it opens the fo
   await page.getByLabel('What they are working on').fill('Sewing a new zebra quilt')
   await button(page, 'Save').click()
   await page.getByText('More about Ana').click()
-  await expect(page.getByText('Sewing a new zebra quilt')).toBeVisible() // the profile is back, its "More about" open
+  await expect(page.locator('details.more:not(.prepare)').getByText('Sewing a new zebra quilt')).toBeVisible() // the profile is back, its "More about" open
   await expect(page.getByText('This may be out of date.')).toBeHidden() // new text, new date
   expect((await stored(page, 'Ana Test')).needDate).toBe(daysAgo(0))
 })

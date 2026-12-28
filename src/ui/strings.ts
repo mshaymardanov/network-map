@@ -541,6 +541,13 @@ export const t = {
       'wrong-password': 'That password does not open this backup. Nothing was changed.',
     },
   },
+  whatIf: {
+    button: 'What if we lost touch?',
+    title: (first: string) => `If you lost touch with ${first}`,
+    apart: (first: string, home: string, others: string) => `Without ${first}, no one you recorded links ${home} directly with ${others}.`,
+    step: (name: string, circle: string, first: string) => `One step: get to know ${name} in ${circle} yourself, perhaps through ${first} while you are still in touch.`,
+    open: (first: string) => `Open ${first}`,
+  },
   insight: {
     label: 'Something you recorded',
     link: (name: string, a: string, b: string) => `${name} is the only link you have recorded between ${a} and ${b}.`,

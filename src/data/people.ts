@@ -56,6 +56,22 @@ export function findBridges({ people, links }: MapData) {
   return bridges
 }
 
+/** Stage 3.2 "What if we lost touch?" with a bridge: the circles that would have no recorded link left, everyone in them but the bridge,
+ * and one practical step: someone the bridge knows over there, closest to the user first, to get to know directly. Null for someone who is not a bridge. */
+export function whatIfLost(data: MapData, id: number) {
+  const p = data.people.find((x) => x.id === id), keys = findBridges(data).get(id)
+  if (!p || !keys) return null
+  const home = key(p.circle), apart = [home, ...keys]
+  const nameOf = (k: string) => data.people.find((x) => key(x.circle) === k)?.circle ?? k
+  const knows = new Set(data.links.filter((l) => l.includes(id)).map(([a, b]) => (a === id ? b : a)))
+  const step = data.people.filter((x) => knows.has(x.id) && keys.includes(key(x.circle))).sort((a, b) => +isDormant(a) - +isDormant(b) || closenessOf(b) - closenessOf(a))[0] // someone still in touch first
+  return {
+    home: p.circle, others: keys.map(nameOf),
+    people: data.people.filter((x) => x.id !== id && apart.includes(key(x.circle))).map((x) => x.id),
+    step: step ? { id: step.id, name: step.name, circle: step.circle } : null,
+  }
+}
+
 /** One person with their skills, shared projects and the people they know. */
 export async function getPerson(id: number) {
   return db.transaction('r', [db.people, db.skills, db.personSkills, db.projects, db.projectMembers, db.connections], async () => {
