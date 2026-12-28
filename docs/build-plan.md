@@ -288,9 +288,14 @@ Each problem reproduced before it is fixed, with an automatic test.
 ### Fixes to do (from the owner's device checks)
 - [x] "Copy for my AI chat" when adding a project did not copy on the owner's iPad (reported 28 Dec). Find out why on iPad Safari (clipboard permission or the copy coming after an await) and fix it; the "copy it yourself" fallback should show when it fails.
   - Fixed 28 Dec: the iPad used the plain-http preview, where Safari has no clipboard. The button now uses the older copy command as a fallback (the one the Ask page already had, now shared from `ChatRoute.tsx`) and still shows the text to copy by hand if that is refused. Test in `ai-chat-edge.e2e.ts`. Owner confirmed it copies on the iPad; live on main.
+- [x] Tidy-up 28 Dec (owner said yes): full test run after 2.4 (901 passed; the 4 that failed were timing checks under load and passed alone); offline from the home screen is covered by the "server stopped after first load" tests.
+- [x] Names cut off at the screen edge on phones: a name takes a side where it stays on screen first; a long name with no room on screen shows the first name; a name that still runs past the edge is pushed back in. Test `names-edge.e2e.ts`.
+- [x] Sample skill levels: each skill now has people at every level (before, everyone with one skill had the same level, so Budgeting never had a full-bright helper). Test in `ask-the-map.e2e.ts`.
+- Left as it is: on a crowded phone map the bottom circle can sit behind the buttons until you pan; making the map smaller made names too small to read.
 
-### Stage 3 · Depth: later, do not start without the owner's OK
-- [ ] 3.1 "Before you meet" on a profile, without AI.
+### Stage 3 · Depth (the owner said go on 28 Dec 2026, after the tidy-up; branch `stage-2`, one step at a time)
+- [?] 3.1 "Before you meet" on a profile, without AI.
+  - Built 28 Dec: a fold-out "Before you meet" on the profile page: last in touch, projects together (with their role), what they are working on, what you asked them (skill, date, task, their answer, thanked or not, with "I thanked them"), and one thing you could bring: a thank-you that is owed, else what they are working on, else news since the latest project together, else a question to ask. From recorded facts only; no AI, nothing sent, nothing new stored.
 - [ ] 3.2 "What if we lost touch?" on a bridge, with one practical step.
 - [ ] 3.3 Time travel slider by project dates, clearly about recorded projects only.
 - [ ] 3.4 Five-minute review every three months.
