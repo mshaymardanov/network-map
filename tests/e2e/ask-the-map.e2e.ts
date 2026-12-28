@@ -122,3 +122,12 @@ test('folding the list leaves a small bar, and every helper is in view above it'
   await button(page, 'Show the list').click()
   await expect(panel(page).getByRole('heading', { name: 'Budgeting', exact: true })).toBeVisible()
 })
+
+test('names of the people who can help stay on screen; the sample has someone at full brightness', async ({ page }) => {
+  await sampleTask(page)
+  await page.waitForTimeout(1500)
+  const cut = await page.evaluate(() => [...document.querySelectorAll('svg.map text.name:not(.gone):not(.faded)')].map((t) => t.getBoundingClientRect()).filter((r) => r.width && r.right > 0 && r.left < innerWidth && (r.left < 0 || r.right > innerWidth)).length)
+  expect(cut).toBe(0)
+  await button(page, /^Budgeting: \d+ people/).click()
+  await expect.poll(() => page.locator('svg.map g[data-id^="p"]:not(.faded):not(.half)').count()).toBeGreaterThan(0) // a strong match, full bright
+})
