@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { getTask, timeline, type TaskDetails, answerPair, listPairQuestions, type PairQuestion, getInsight, closeInsight, type Insight, startIntroduction, backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, whatIfLost, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
+import { getTask, timeline, type TaskDetails, answerPair, listPairQuestions, type PairQuestion, getInsight, closeInsight, type Insight, startIntroduction, backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, whatIfLost, reviewIsDue, reviewList, reviewLater, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
 import type { Screen } from './App'
 import { currentView, drawMap, groupCircles, type Circle, type Selected, type View } from './drawMap'
 import { Face } from './face'
@@ -26,6 +26,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const [listOpen, setListOpen] = useState(false) // folded at first: open, it would cover part of the map
   const tryOut = (id: TryId) => { triedOut(id); setTried(getGuide().tried) }
   const [nudge, setNudge] = useState<Awaited<ReturnType<typeof getNudge>>>(null)
+  const [reviewDue, setReviewDue] = useState(false)
   const [open, setOpen] = useState<'menu' | 'legend' | null>(null)
   const [, redraw] = useState(0)
   const [moved, setMoved] = useState<{ text: string; undo?: () => void } | null>(arrived && { text: arrived.text })
@@ -37,6 +38,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const load = async () => {
     const [m, people, s] = await Promise.all([loadMap(), listPeople(), sampleOpen()])
     setSample(s); setData(m); setSkills(new Map(people.map((p) => [p.id, p.skills])))
+    setReviewDue(!s && reviewIsDue(m.people)) // not for the made-up sample
   }
   useEffect(() => { // the insight first, so the map is drawn once with room for it and does not jump
     (getSettings().insightsOff ? Promise.resolve(null) : getInsight().catch(() => null)).then((i) => { setInsight(i); return load() }).catch(() => setFailed(true))
@@ -125,6 +127,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const drawn = [...circles.values()].filter((c) => c.people.length > 1).length
   const question = !open && !base && !remind && !checkBack && !reconnect && data ? pairs?.list[pairs.at] : undefined
   const step = !open && !base && !question && !remind && !checkBack && !reconnect && data ? travel?.steps[travel.at] : undefined
+  const reviewCard = reviewDue && data && !open && !base && !question && !step && !moved && !remind && !checkBack && !reconnect ? reviewList(data.people, undefined, Infinity).length : 0 // every three months, after the other cards
   const chosen: Selected = base ?? (question ? { people: [question.a.id, question.b.id], label: t.pairs.title(question.a.name, question.b.name) } : step ? { people: step.people, label: t.travel.title, wide: true } : null)
   // They do not know each other: ask each of them first, on the introduction screen.
   const introduce = (a: number, b: number, why: string) => startIntroduction(a, b, why).then(openIntro, () => setFailed(true))
@@ -134,7 +137,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
     setPairs(next.at < next.list.length ? next : null)
     if (next.at >= next.list.length) setMoved({ text: t.pairs.thanks(next.yes) })
   }
-  const hint = !data?.people.length || open || chosen || remind || checkBack || reconnect || moved || sample ? undefined
+  const hint = !data?.people.length || open || chosen || remind || checkBack || reconnect || reviewCard || moved || sample ? undefined
     : ([['bridge', bridges.size > 0], ['drag', drawn >= 2], ['knows', data.people.length >= 10 && !data.links.length], ['backup', !getSettings().lastBackup]] as [HintId, boolean][])
       .find(([id, fits]) => fits && !getGuide().hints.includes(id))?.[0]
   const handled = async (gotInTouch: boolean) => { if (await change(() => handleNudge(reconnect!.nudge.id, gotInTouch))) setNudge(null) }
@@ -145,7 +148,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
     addEventListener('resize', again)
     return () => { removeEventListener('resize', again); cancelAnimationFrame(f) }
   }, [])
-  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, group, taskSel, folded, question, step, !!insight, open, remind, checkBack, !!moved, !!reconnect, hint])
+  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, group, taskSel, folded, question, step, !!insight, open, remind, checkBack, !!moved, !!reconnect, reviewCard, hint])
 
   useEffect(() => { if (group?.whatIf) (document.querySelector<HTMLElement>('.sheet .buttons button') ?? document.querySelector<HTMLElement>('.sheet .round'))?.focus() }, [group]) // the button pressed is gone: keep the place for keyboard users
   const whatIf = (id: number) => {
@@ -183,7 +186,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
           {(['circles', 'people'] as const).map((v) => <button type="button" key={v} aria-pressed={mapView === v} onClick={() => switchTo(v)}>{t.map.views[v]}</button>)}
         </div>
       )}
-      {insight && data && !open && !chosen && !remind && !checkBack && !reconnect && !moved && !(hint && !getGuide().hintsOff) && (() => { // one thing at a time, hints first; before the map so Tab reaches it early
+      {insight && data && !open && !chosen && !remind && !checkBack && !reconnect && !reviewCard && !moved && !(hint && !getGuide().hintsOff) && (() => { // one thing at a time, hints first; before the map so Tab reaches it early
         const i = insight, text = i.kind === 'link' ? t.insight.link(i.person.name, i.from, i.to) : i.kind === 'quiet' ? t.insight.quiet(i.circle, i.quiet, i.of) : i.kind === 'introduce' ? t.insight.introduce(i.a.name, i.b.name, i.skill) : t.insight.ask(i.unlinked, i.of)
         const show = () => {
           if (i.kind === 'ask') askPairs()
@@ -233,6 +236,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
           {(['projects', 'people', 'tasks', 'settings', 'help'] as const).map((id) => <button type="button" key={id} onClick={() => go(id)}>{t.screens[id]}</button>)}
           {(data?.people.length ?? 0) > 3 && <button type="button" onClick={() => { setOpen(null); askPairs() }}>{t.pairs.menu}</button>}
           {!!data?.people.length && <button type="button" onClick={() => { setOpen(null); tap.current(null); void startTravel() }}>{t.travel.menu}</button>}
+          {!!data?.people.length && !sample && <button type="button" onClick={() => go('review')}>{t.review.menu}</button>}
           <div class="menukey">{key}</div>
           <button type="button" class="soft" onClick={() => setOpen(null)}>{t.close}</button>
         </nav>
@@ -316,6 +320,16 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
           </div>
         </section>
       )}
+      {reviewCard > 0 && (
+        <section class="sheet" aria-label={t.review.menu} ref={sheet}>
+          <div class="head"><h2>{t.review.menu}</h2></div>
+          <p>{t.review.card(reviewCard)}</p>
+          <div class="buttons">
+            <button type="button" class="pill main" onClick={() => go('review')}>{t.review.start}</button>
+            <button type="button" class="soft" onClick={() => { reviewLater(); setReviewDue(false) }}>{t.review.later}</button>
+          </div>
+        </section>
+      )}
       {reconnect && (() => {
         const [a, b] = reconnect.people, intro = reconnect.nudge.type === 'introduce', title = intro ? t.nudge.introTitle(a.name, b.name) : t.nudge.title(a.name)
         const r = reconnect.reason
@@ -332,7 +346,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
           </div>
         </section>
       })()}
-      {(data || failed) && !open && !chosen && !remind && !checkBack && !reconnect && ( // nothing until loaded, so the usual buttons never flash on an empty map
+      {(data || failed) && !open && !chosen && !remind && !checkBack && !reconnect && !reviewCard && ( // nothing until loaded, so the usual buttons never flash on an empty map
         <div class={data && !data.people.length ? 'actions first' : 'actions'}>
           <button type="button" class="pill main" onClick={() => go('add')}>{data && !data.people.length ? t.first.add : t.actions.addProject}</button>
           {data && !data.people.length

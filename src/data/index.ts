@@ -16,3 +16,4 @@ export { findInsights, chooseInsight, closeInsight, getInsight, type Insight } f
 export { startIntroduction, getIntroduction, answerIntroduction, finishIntroduction, listIntroductions } from './introductions'
 export { pickPairs, listPairQuestions, answerPair, type PairQuestion } from './pairs'
 export { getNudge, handleNudge, pickReconnect, pickIntroduction, type NudgeReason } from './nudges'
+export { reviewList, reviewIsDue, reviewLater, reviewStarted, stillInTouch, REVIEW_SIZE } from './review'

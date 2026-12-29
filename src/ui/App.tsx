@@ -3,6 +3,7 @@ import { countData, getTask, triedOut } from '../data'
 import { AddProject } from './AddProject'
 import { AskPage, type AskFor } from './AskPage'
 import type { Selected } from './drawMap'
+import { Review } from './Review'
 import { Help } from './Help'
 import { Home } from './Home'
 import { NewTask } from './NewTask'
@@ -25,7 +26,7 @@ export function App() {
   // After a reload with unfinished work (often an iPhone, back from an AI chat), reopen that screen.
   const [screen, setScreen] = useState<Screen>(() => draftScreen() ?? 'map')
   const [selected, setSelected] = useState<Selected>(null)
-  const [person, setPerson] = useState<{ id: number; from: 'map' | 'people' | 'task'; edit?: boolean }>({ id: 0, from: 'map' })
+  const [person, setPerson] = useState<{ id: number; from: 'map' | 'people' | 'task' | 'review'; edit?: boolean }>({ id: 0, from: 'map' })
   const [askWho, setAskWho] = useState(0) // "Ask Lena" on a profile: the new task goes straight to an ask for her
   const [task, setTask] = useState(() => Number(loadDraft('ask').taskId) || 0) // so Back from a reopened ask finds its task
   const [project, setProject] = useState(0)
@@ -44,11 +45,13 @@ export function App() {
   useEffect(() => { refresh().catch(() => {}) }, []) // if it fails, the home screen says so
 
   const dirty = useRef(false)
+  const reviewBack = useRef(false)
   const setDirty = (d: boolean) => { dirty.current = d }
   // Asks first when something typed would be lost.
   const leave = () => !dirty.current || confirm(t.add.confirmLeave)
   const go = (next: Screen, note = '') => {
     if (!leave()) return
+    reviewBack.current = next === 'review' && screen === 'person' && person.from === 'review' // back from Update: the review carries on
     dirty.current = false
     setMessage(note); setScreen(next)
     if (['tasks', 'projects', 'people', 'settings', 'help', 'add', 'newTask'].includes(next)) setMapTask(0) // the task stays on the map only while you work on it
@@ -91,6 +94,7 @@ export function App() {
       {screen === 'newTask' && <NewTask setDirty={setDirty} onSettings={() => go('settings')} onSaved={taskSaved} />}
       {screen === 'task' && <TaskPage id={task} message={message} openPerson={(id) => openPerson(id, 'task')} addPerson={(s) => { setSkill(s); go('addPerson') }} askPerson={(personId, skillId) => { setAskFrom('task'); setAsk({ taskId: task, skillId, personId }); go('ask') }} showOnMap={() => { setSelected(null); setMapTask(task); go('map') }} onDeleted={() => go('tasks', t.task.deleted)} />}
       {screen === 'help' && <Help />}
+      {screen === 'review' && <Review resume={reviewBack.current} message={message} openPerson={(id) => openPerson(id, 'review', true)} onDone={() => go('map')} />}
       {screen === 'introduce' && <IntroducePage id={intro.id} onDone={(text, people) => { setSelected({ people, label: text }); setArrived({ text, after: Infinity }); go('map') }} />}
       {screen === 'ask' && <AskPage ask={ask} setDirty={setDirty} onSettings={() => go('settings')} />}
       {screen === 'add' && <AddProject setDirty={setDirty} onSettings={() => go('settings')}

@@ -11,9 +11,11 @@ export interface Settings {
   backupLater: { at: string; people: number } // "Later" on the backup reminder: when, and how many people there were then; at '' if never
   insightsOff: boolean // no insight line on the map
   nudgeFrom: string // YYYY-MM-DD: no reconnect nudge before this day (a week after first use), '' until the app first looks
+  lastReview: string // YYYY-MM-DD: the last five-minute review started, or when the app first looked; '' until then
+  reviewLater: string // YYYY-MM-DD: "Later" on the review card, '' if not
 }
 const KEY = 'network-map-settings'
-const defaults: Settings = { apiKey: '', model: 'claude-sonnet-5-5', theme: 'dark', colours: { light: {}, dark: {} }, lastBackup: '', simpleMap: false, backupLater: { at: '', people: 0 }, insightsOff: false, nudgeFrom: '' }
+const defaults: Settings = { apiKey: '', model: 'claude-sonnet-5-5', theme: 'dark', colours: { light: {}, dark: {} }, lastBackup: '', simpleMap: false, backupLater: { at: '', people: 0 }, insightsOff: false, nudgeFrom: '', lastReview: '', reviewLater: '' }
 
 export function getSettings(): Settings {
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return defaults }
