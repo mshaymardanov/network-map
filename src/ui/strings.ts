@@ -8,7 +8,7 @@ const list = (items: string[]) => items.length < 2 ? items.join('') : `${items.s
 
 export const t = {
   appName: 'Network Map',
-  screens: { map: 'Map', add: 'Add a project', addPerson: 'Add a person', person: 'Person', newTask: 'Get help with a task', task: 'Task', ask: 'Ask for help', together: 'Projects together', introduce: 'Introduce two people', project: 'Project', projects: 'Projects', tasks: 'Tasks', people: 'People', settings: 'Settings', help: 'Help' },
+  screens: { map: 'Map', add: 'Add a project', addPerson: 'Add a person', person: 'Person', newTask: 'Get help with a task', task: 'Task', ask: 'Ask for help', together: 'Projects together', introduce: 'Introduce two people', project: 'Project', projects: 'Projects', tasks: 'Tasks', people: 'People', settings: 'Settings', help: 'Help', review: 'Five-minute review' },
   menu: 'Menu',
   close: 'Close',
   clearSearch: 'Clear the text',
@@ -606,6 +606,23 @@ export const t = {
     finished: (a: string, b: string) => `${a} and ${b} now know each other on your map.`,
     under: (name: string, other: string) => `You are introducing ${name.trim().split(/\s+/)[0]} to ${other}.`,
     gone: 'This introduction is no longer in the app. One of the two people may have been deleted.',
+  },
+  review: {
+    menu: 'Five-minute review',
+    card: (n: number) => `${n === 1 ? '1 person' : `${n} people`} on your map may be out of date. ${n > 10 ? 'Ten at a time take' : 'A quick look takes'} about five minutes.`,
+    start: 'Start',
+    later: 'Later',
+    intro: 'People you have no recorded contact with for a year or more, or whose "working on" is old. For each: still in touch, update, or remove.',
+    of: (i: number, n: number) => `${i} of ${n}`,
+    working: (d: string, need: string) => `Working on, written ${d}: ${need}`,
+    inTouch: 'Still in touch',
+    inTouchDone: (first: string) => `Saved: in touch with ${first} today.`,
+    update: 'Update',
+    remove: 'Remove',
+    skip: 'Skip',
+    done: 'That is everyone for now. The next review comes in three months.',
+    none: 'Everyone on your map looks up to date.',
+    back: 'Back to the map',
   },
   travel: {
     menu: 'Time travel',
