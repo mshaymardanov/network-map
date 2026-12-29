@@ -7,7 +7,7 @@ export { getSettings, saveSettings, backupIsDue, type Settings, type Mode } from
 export { getGuide, saveGuide, hintDone, triedOut, resetGuide, terms, type Term, type HintId, type TryId, type GuideState } from './guide'
 export { sampleData } from './sample'
 export { saveProjects, getProject, listProjects, timeline, updateProject, listPeople, listUsedSkills, sameName, key as nameKey, type ProjectDraft, type PersonDraft, type SkillDraft, type ProjectDetails } from './projects'
-export { saveTask, getTask, listTasks, updateTask, deleteTask, rankMatches, closeWording, setSkillPair, type Match, type TaskDetails } from './tasks'
+export { saveTask, getTask, listTasks, updateTask, deleteTask, rankMatches, closeWording, setSkillPair, whatTheyDid, canDoFromWhatTheyDid, undoCanDo, listWhatEveryoneDid, type Did, type Match, type TaskDetails } from './tasks'
 export { saveAsk, updateAsk, deleteAsk, listDueAsks, countHelped, setSkillLevel, asksTo, offerIdea, type TaskAsk, type AskTo } from './asks'
 export { isDormant, loadMap, findBridges, whatIfLost, circlesOf, typesOf, getPerson, savePerson, deletePerson, setRelationship, setCircle, renameCircle, contactHref, type MapData, type PersonDetails, type PersonEdit } from './people'
 export { tieRatings, closenessOf, tieFrom } from './tie'

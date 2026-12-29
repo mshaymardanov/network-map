@@ -22,7 +22,7 @@ export function People({ message, openPerson, onAdd }: { message: string; openPe
   }, [people])
   const words = nameKey(find.text).split(' ').filter(Boolean)
   const shown = people?.filter((p) => {
-    const text = nameKey([p.name, ...p.skills, ...circlesOf(p), ...p.projects].join(' '))
+    const text = nameKey([p.name, ...p.skills, ...circlesOf(p), ...p.projects, ...p.did].join(' '))
     return words.every((w) => text.includes(w)) && (!find.circle || circlesOf(p).includes(find.circle))
       && (!find.type || typesOf(p).includes(find.type)) && (!find.dormant || isDormant(p))
   }) ?? []

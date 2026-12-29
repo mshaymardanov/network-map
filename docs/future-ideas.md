@@ -16,7 +16,7 @@ The data model keeps room for these; no UI in version 1.
 - Gradual timeline prompts ("Shall we go back to 2024?").
 - Showing kinds of help (House) and career resources (Hirschi) on the profile (already stored).
 - ESCO skill taxonomy mapping (field `taxonomy reference` already exists).
-- Finnish interface (text already in one file).
+- Finnish interface (text already in one file). Not needed for now (owner, 29 Dec 2026).
 - Small server between the app and Claude, so people without their own key can use it.
 
 ## Asked for later

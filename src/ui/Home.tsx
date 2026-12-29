@@ -276,7 +276,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
       {!open && group?.whatIf && card(group.label, <>{group.whatIf.lines.map((l) => <p key={l}>{l}</p>)}{group.whatIf.open && <div class="buttons"><button type="button" class="pill" onClick={() => tap.current({ person: group.whatIf!.open!.id })}>{t.whatIf.open(group.whatIf.open.name.trim().split(/\s+/)[0])}</button></div>}</>)}
       {!open && group && !group.whatIf && data && card(group.label, <><p class="soft">{t.map.people(data.people.filter((p) => group.people.includes(p.id)).length)}</p><p>{data.people.filter((p) => group.people.includes(p.id)).map((p) => p.name).join(', ')}</p></>)}
       {!open && !person && !circle && !group && task && taskSel && askFor && closeTask && (
-        <TaskOnMap details={task} only={only} setOnly={setOnly} folded={folded} setFolded={setFolded} sheet={sheet} onPick={(id) => tap.current({ person: id })} onAsk={askFor} onFull={() => openTask(task.task.id)} onClose={closeTask} />
+        <TaskOnMap details={task} only={only} setOnly={setOnly} folded={folded} setFolded={setFolded} sheet={sheet} onPick={(id) => tap.current({ person: id })} onAsk={askFor} onFull={() => openTask(task.task.id)} onClose={closeTask} onChanged={() => getTask(task.task.id).then((d) => d ? setTask(d) : closeTask?.(), () => setFailed(true))} />
       )}
       {step && travel && (
         <section class="sheet travel" aria-label={t.travel.title} ref={sheet}>

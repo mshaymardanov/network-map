@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
-import { deleteTask, getTask, listUsedSkills, sameName, setSkillPair, updateTask, type Match, type Person, type TaskDetails } from '../data'
+import type { ComponentChildren } from 'preact'
+import { deleteTask, getTask, listUsedSkills, listWhatEveryoneDid, sameName, setSkillPair, updateTask, type Did, type Match, type Person, type TaskDetails } from '../data'
+import { useCanDo } from './CanDo'
 import { AskCheck } from './AskCheck'
 import { Info } from './Info'
 import { Face } from './face'
@@ -13,6 +15,8 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
   const [all, setAll] = useState<number[]>([]) // skills whose whole list is open
   const [onMap, setOnMap] = useState<string[]>([])
   const load = () => getTask(id).then((d) => setDetails(d ?? 'gone'), () => setDetails('failed'))
+  const canDo = useCanDo(load)
+  const [look, setLook] = useState<{ skillId: number; list: Did[] } | null>(null) // "Look through what everyone did" for one skill
   useEffect(() => { load(); listUsedSkills().then(setOnMap, () => {}) }, [id])
   if (!details) return null
   if (details === 'gone' || details === 'failed') return <p role="alert">{details === 'gone' ? t.task.gone : t.loadFailed}</p>
@@ -21,7 +25,7 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
   const run = async (what: () => Promise<unknown>) => { try { await what() } catch { alert(t.data.failed) } await load() }
   const update = (part: Parameters<typeof updateTask>[1]) => run(() => updateTask(id, part))
   const first = (p: Person) => p.name.trim().split(/\s+/)[0]
-  const row = (p: Person, lines: (string | null | false)[], skillId?: number) => {
+  const row = (p: Person, lines: (string | null | false)[], skillId?: number, extra?: ComponentChildren) => {
     const open = asks.findLast((a) => a.ask.personId === p.id && a.ask.skillId === skillId && !a.ask.outcome)
     return (
     <li key={p.id}>
@@ -30,6 +34,7 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
         <span><strong>{p.name}</strong>{lines.filter(Boolean).map((l, i) => <span class={i ? 'soft' : ''} key={i}>{l}</span>)}</span>
       </button>
       {skillId !== undefined && <button type="button" class="pill" onClick={() => askPerson(p.id, skillId)}>{(open ? t.ask.again : t.ask.ask)(first(p))}</button>}
+      {extra}
     </li>
   )}
   const match = (skillId: number) => (m: Match) => row(m.person, [
@@ -39,9 +44,13 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
     [t.tie[m.person.tie], m.person.lastContact ? t.person.last(m.person.lastContact) : t.person.lastUnknown].join(' · '),
     m.introducer && t.task.introduce(m.introducer.name),
   ], skillId)
+  const none = (n: TaskDetails['needs'][number]) => !n.matches.length && !n.dormant.length && !n.close.length && !n.did.length
+  const lastSeen = (p: Person) => [t.tie[p.tie], p.lastContact ? t.person.last(p.lastContact) : t.person.lastUnknown].join(' · ')
+  const didRow = (n: TaskDetails['needs'][number], d: Did) => row(d.person, [t.task.did.row(d.words, d.project, d.year), lastSeen(d.person)], undefined, canDo.button(d.person, n.skillId, n.label, d.words))
   return (
     <>
       {message && <p role="status" class="message">{message}</p>}
+      {canDo.note}
       <section class="leaf">
         <p class="tasktext">{task.description}</p>
         <KindSelect kind={task.kind} change={(kind) => update({ kind })} />
@@ -79,7 +88,15 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
                 </div>
               </div>
             ))}
-            {!n.matches.length && !n.dormant.length && !n.close.length && <p>{t.task.nobody}</p>}
+            {!!n.did.length && <>
+              <h3>{t.task.did.title}</h3>
+              <p class="soft">{t.task.did.note}</p>
+              <ul class="people">{n.did.map((d) => didRow(n, d))}</ul>
+            </>}
+            {none(n) && <p>{t.task.nobody}</p>}
+            {none(n) && (look?.skillId === n.skillId
+              ? <><h3>{t.task.did.lookTitle}</h3>{look.list.length ? <ul class="people">{look.list.map((d) => didRow(n, d))}</ul> : <p class="soft">{t.task.did.lookNone}</p>}</>
+              : <button type="button" class="pill" onClick={() => listWhatEveryoneDid().then((list) => setLook({ skillId: n.skillId, list }), () => alert(t.data.failed))}>{t.task.did.look}</button>)}
             {!!n.chosen.length && <p class="soft">{t.task.alsoCounts(n.chosen.join(', '))}{' '}
               <button type="button" class="quiet" onClick={() => run(() => Promise.all(n.chosen.map((c) => setSkillPair(n.label, c, false))))}>{t.task.undoCounts}</button></p>}
             <label class="field">{t.task.pick}
@@ -88,7 +105,7 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
                 {onMap.filter((s) => !sameName(s, n.label) && !n.chosen.includes(s)).sort().map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
-            {!n.matches.length && !n.dormant.length && !n.close.length && (n.mayKnow.length
+            {none(n) && (n.mayKnow.length
               ? <><h3>{t.task.mayKnow}<Info terms={['secondDegree']} /></h3><p class="soft">{t.task.mayKnowNote}</p><ul class="people">{n.mayKnow.map((m) => row(m.person, [t.task.because[m.by](m.what)]))}</ul></>
               : <p class="soft">{t.task.noRoute}</p>)}
             {!n.matches.length && <>

@@ -87,12 +87,13 @@ export async function saveProjects(drafts: ProjectDraft[], today = localDay()) {
 
 /** Everyone, by name, with the names of their skills and the level of each. */
 export async function listPeople() {
-  const [people, skills, links] = await Promise.all([db.people.toArray(), db.skills.toArray(), db.personSkills.toArray()])
+  const [people, skills, links, members] = await Promise.all([db.people.toArray(), db.skills.toArray(), db.personSkills.toArray(), db.projectMembers.toArray()])
   const label = new Map(skills.map((s) => [s.id, s.label]))
   return people
     .map((p) => {
       const own = links.filter((l) => l.personId === p.id)
-      return { ...p, skills: own.map((l) => label.get(l.skillId) ?? ''), levels: own.map((l) => l.level) }
+      const did = members.filter((m) => m.personId === p.id).flatMap((m) => [m.role, m.example]).filter((x) => x?.trim()) // roles and examples, for the search
+      return { ...p, skills: own.map((l) => label.get(l.skillId) ?? ''), levels: own.map((l) => l.level), did }
     })
     .sort((a, b) => a.name.localeCompare(b.name))
 }

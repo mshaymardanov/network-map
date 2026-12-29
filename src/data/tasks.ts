@@ -68,11 +68,16 @@ export async function getTask(id: number, now = new Date()) {
       }
       const all = rankMatches(task.kind, [...found.values()])
       const close = closeIds.map((id) => ({ skillId: id, label: label.get(id)!, people: personSkills.filter((s) => s.skillId === id && person.has(s.personId) && !found.has(s.personId)).map((s) => person.get(s.personId)!) })).filter((c) => c.people.length)
-      const none = !all.length && !close.length
+      // Also those with a skill you said does not count here: your "No" stands.
+      const no = new Set(others.filter((s) => answer(name, s.label) === false).map((s) => s.id))
+      const near = new Set([...found.keys(), ...close.flatMap((c) => c.people.map((p) => p.id)), ...personSkills.filter((s) => no.has(s.skillId)).map((s) => s.personId)])
+      const did = whatTheyDid(map.people, projects, members, name).filter((d) => !near.has(d.person.id))
+      const none = !all.length && !close.length && !did.length
       return {
         skillId, label: name, close, chosen: same.map((id) => label.get(id)!),
         matches: all.filter((m) => !isDormant(m.person, now)),
         dormant: all.filter((m) => isDormant(m.person, now)),
+        did, // from roles and examples in projects, without AI
         // Nobody has it: only people with a recorded reason to know someone, never just because they know many others.
         mayKnow: none ? mayKnow(map.people.filter((p) => !isDormant(p, now)), name, projects, members) : [],
       }
@@ -95,6 +100,41 @@ export function closeWording(a: string, b: string) {
   const shared = [...x].filter((w) => y.has(w)).length
   return shared > 0 && shared * 2 >= Math.min(x.size, y.size)
 }
+
+/** Something someone did in a recorded project: their role and example there, the project and its year. */
+export interface Did { person: Person; words: string; project: string; year: string }
+// Words every project has, so they say nothing about what someone can do.
+const projectWords = new Set(['project', 'projects', 'partner', 'partners', 'work', 'package', 'packages', 'activity', 'activities', 'external', 'final'].map((w) => w.slice(0, 5)))
+/** The words of a skill to look for in what people did: meaningful words, and short ones in capitals such as VR or AI (not EU or WP). */
+function didWords(label: string) {
+  const short = capitals(label).filter((w) => w !== 'EU' && w !== 'WP').map((w) => w.toLowerCase())
+  return new Set([...[...meaningful(label)].filter((w) => !projectWords.has(w)), ...short])
+}
+// Short words only when written in capitals, so "IT" does not find "Did it all".
+const capitals = (s: string) => s.split(/[^\p{L}\p{N}]+/u).filter((w) => /^[\p{Lu}\p{N}]{2,3}$/u.test(w) && /\p{Lu}/u.test(w))
+const tokens = (s: string) => new Set([...words(s), ...capitals(s).map((w) => w.toLowerCase())])
+// A role made only of words like these ("Team member", "Partner") says nothing about what someone did.
+const roleWords = new Set(['team', 'teams', 'member', 'members', 'staff'].map((w) => w.slice(0, 5)))
+const saysSomething = (has: Set<string>) => [...has].some((w) => !projectWords.has(w) && !roleWords.has(w) && !general.has(w))
+const yearOf = (p: Project) => (p.start || p.end).slice(0, 4)
+const latestFirst = (a: Project, b: Project) => (b.start || b.end).localeCompare(a.start || a.end)
+/** Everyone with a recorded role or example, one row each from their latest such project; with a skill, only where a word matches. */
+export function whatTheyDid(people: Person[], projects: Project[], members: ProjectMember[], skill?: string): Did[] {
+  const wanted = skill === undefined ? null : didWords(skill)
+  if (wanted && !wanted.size) return []
+  const project = new Map(projects.map((p) => [p.id, p])), person = new Map(people.map((p) => [p.id, p]))
+  const rows = new Map<number, Did & { at: Project }>()
+  for (const m of members) {
+    const text = [m.role, m.example].map((x) => x?.trim()).filter(Boolean).join(' · '), p = person.get(m.personId), pr = project.get(m.projectId)
+    if (!text || !p || !pr) continue
+    const has = tokens(text)
+    if (!saysSomething(has) || (wanted && ![...wanted].some((w) => has.has(w)))) continue
+    const was = rows.get(p.id)
+    if (!was || latestFirst(pr, was.at) < 0) rows.set(p.id, { person: p, words: text, project: pr.name, year: yearOf(pr), at: pr })
+  }
+  return [...rows.values()].sort((a, b) => latestFirst(a.at, b.at) || a.person.name.localeCompare(b.person.name)).map(({ at: _, ...d }) => d)
+}
+
 const pairKey = (a: string, b: string) => [key(a), key(b)].sort() as [string, string]
 /** Remembers whether two skills count as the same when looking for help. */
 export async function setSkillPair(a: string, b: string, same: boolean) {
@@ -142,3 +182,19 @@ export async function deleteTask(id: number) {
     await removeUnusedSkills()
   })
 }
+
+/** "Yes, they can do this": the skill at level 2 ("can do it"), with what they did as the example. Returns what Undo needs, or null if they had it already. */
+export async function canDoFromWhatTheyDid(personId: number, skillId: number, example: string) {
+  return db.transaction('rw', [db.people, db.skills, db.personSkills], async () => {
+    if (!await db.people.get(personId) || !await db.skills.get(skillId)) throw new Error('This person or skill no longer exists')
+    if (await db.personSkills.where({ personId }).filter((s) => s.skillId === skillId).count()) return null
+    return db.personSkills.add({ personId, skillId, level: 2, example: example.trim(), confirmedByUser: true })
+  })
+}
+/** For "Look through what everyone did": everyone with a recorded role or example, latest project first. */
+export async function listWhatEveryoneDid() {
+  const [people, projects, members] = await Promise.all([db.people.toArray(), db.projects.toArray(), db.projectMembers.toArray()])
+  return whatTheyDid(people, projects, members)
+}
+/** Undo for the above: only that one skill row goes; the skill name stays while a task needs it. */
+export const undoCanDo = (id: number) => db.personSkills.delete(id)
