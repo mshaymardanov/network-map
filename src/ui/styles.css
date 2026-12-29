@@ -200,3 +200,6 @@ input[type=search]::-webkit-search-cancel-button { -webkit-appearance:none; appe
 @media (max-height:500px) { .insight { display:none; } }
 .taskmap .chip[aria-pressed=true], .leaf .chip[aria-pressed=true] { background:var(--line); outline:2px solid var(--work); outline-offset:-2px; }
 .taskmap .head h2 { font-size:18px; } .taskmap h3 { margin:14px 0 2px; } .taskmap .gap p { margin:6px 0 2px; }
+.travel input[type=range] { width:100%; min-height:44px; accent-color:var(--work); margin:8px 0 0; }
+.travel p[role=status] { margin:4px 0 0; font-weight:600; } .travel p[role=status] .soft { font-weight:400; } .travel p.small { margin:2px 0 0; }
+@media (max-width:699px) { .travel > p.soft:first-of-type { font-size:14px; margin:4px 0 0; } } /* short, so the lit people stay in view above it */

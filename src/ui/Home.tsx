@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { getTask, type TaskDetails, answerPair, listPairQuestions, type PairQuestion, getInsight, closeInsight, type Insight, startIntroduction, backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, whatIfLost, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
+import { getTask, timeline, type TaskDetails, answerPair, listPairQuestions, type PairQuestion, getInsight, closeInsight, type Insight, startIntroduction, backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, whatIfLost, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
 import type { Screen } from './App'
 import { currentView, drawMap, groupCircles, type Circle, type Selected, type View } from './drawMap'
 import { Face } from './face'
@@ -45,6 +45,8 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const [insight, setInsight] = useState<Insight | null>(null)
   // "Do they know each other?", from the menu. Stage 2.3's insight line will offer it too.
   const [pairs, setPairs] = useState<{ list: PairQuestion[]; at: number; yes: number; why?: string } | null>(null) // why: from an introduction, the skill they share
+  const [travel, setTravel] = useState<(Awaited<ReturnType<typeof timeline>> & { at: number }) | null>(null)
+  const startTravel = () => timeline().then((tl) => tl.steps.length ? setTravel({ ...tl, at: tl.steps.length - 1 }) : setMoved({ text: t.travel.none }), () => setFailed(true))
   const askPairs = async () => { const list = await listPairQuestions().catch(() => []); if (list.length) setPairs({ list, at: 0, yes: 0 }); else setMoved({ text: t.pairs.none }) }
 
   const circles = useMemo(() => groupCircles(data?.people ?? []), [data])
@@ -122,7 +124,8 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   // One map hint at a time, the first that fits and is not done, only when nothing else is on the map. None in the sample: it has its own checklist.
   const drawn = [...circles.values()].filter((c) => c.people.length > 1).length
   const question = !open && !base && !remind && !checkBack && !reconnect && data ? pairs?.list[pairs.at] : undefined
-  const chosen: Selected = base ?? (question ? { people: [question.a.id, question.b.id], label: t.pairs.title(question.a.name, question.b.name) } : null)
+  const step = !open && !base && !question && !remind && !checkBack && !reconnect && data ? travel?.steps[travel.at] : undefined
+  const chosen: Selected = base ?? (question ? { people: [question.a.id, question.b.id], label: t.pairs.title(question.a.name, question.b.name) } : step ? { people: step.people, label: t.travel.title, wide: true } : null)
   // They do not know each other: ask each of them first, on the introduction screen.
   const introduce = (a: number, b: number, why: string) => startIntroduction(a, b, why).then(openIntro, () => setFailed(true))
   const answer = async (a: 'yes' | 'no' | 'unsure') => {
@@ -142,7 +145,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
     addEventListener('resize', again)
     return () => { removeEventListener('resize', again); cancelAnimationFrame(f) }
   }, [])
-  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, group, taskSel, folded, question, !!insight, open, remind, checkBack, !!moved, !!reconnect, hint])
+  useLayoutEffect(() => { map.current?.show(chosen, covered()) }, [person?.id, details?.person.id, circle?.key, group, taskSel, folded, question, step, !!insight, open, remind, checkBack, !!moved, !!reconnect, hint])
 
   useEffect(() => { if (group?.whatIf) (document.querySelector<HTMLElement>('.sheet .buttons button') ?? document.querySelector<HTMLElement>('.sheet .round'))?.focus() }, [group]) // the button pressed is gone: keep the place for keyboard users
   const whatIf = (id: number) => {
@@ -229,6 +232,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
         <nav class="sheet menu" aria-label={t.menu} ref={sheet}>
           {(['projects', 'people', 'tasks', 'settings', 'help'] as const).map((id) => <button type="button" key={id} onClick={() => go(id)}>{t.screens[id]}</button>)}
           {(data?.people.length ?? 0) > 3 && <button type="button" onClick={() => { setOpen(null); askPairs() }}>{t.pairs.menu}</button>}
+          {!!data?.people.length && <button type="button" onClick={() => { setOpen(null); tap.current(null); void startTravel() }}>{t.travel.menu}</button>}
           <div class="menukey">{key}</div>
           <button type="button" class="soft" onClick={() => setOpen(null)}>{t.close}</button>
         </nav>
@@ -269,6 +273,14 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
       {!open && group && !group.whatIf && data && card(group.label, <><p class="soft">{t.map.people(data.people.filter((p) => group.people.includes(p.id)).length)}</p><p>{data.people.filter((p) => group.people.includes(p.id)).map((p) => p.name).join(', ')}</p></>)}
       {!open && !person && !circle && !group && task && taskSel && askFor && closeTask && (
         <TaskOnMap details={task} only={only} setOnly={setOnly} folded={folded} setFolded={setFolded} sheet={sheet} onPick={(id) => tap.current({ person: id })} onAsk={askFor} onFull={() => openTask(task.task.id)} onClose={closeTask} />
+      )}
+      {step && travel && (
+        <section class="sheet travel" aria-label={t.travel.title} ref={sheet}>
+          <div class="head"><h2>{t.travel.title}</h2><button type="button" class="round" aria-label={t.close} onClick={() => setTravel(null)}>✕</button></div>
+          <p class="soft">{t.travel.note}{travel.undated > 0 && ` ${t.travel.undated(travel.undated)}`}</p>
+          <input type="range" min={0} max={travel.steps.length - 1} step={1} value={travel.at} aria-label={t.travel.slider} aria-valuetext={t.travel.month(step.month)} disabled={travel.steps.length < 2} onInput={(e) => setTravel({ ...travel, at: +e.currentTarget.value })} />
+          <p role="status">{t.travel.at(t.travel.month(step.month), step.people.length, step.projects)} <span class="soft">{t.travel.newIn(step.newest.join(', '))}</span></p>
+        </section>
       )}
       {question && (
         <section class="sheet pairq" aria-label={t.pairs.title(question.a.name, question.b.name)} ref={sheet}>

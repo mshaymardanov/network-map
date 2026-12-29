@@ -298,7 +298,8 @@ Each problem reproduced before it is fixed, with an automatic test.
   - Built 28 Dec: a fold-out "Before you meet" on the profile page: last in touch, projects together (with their role), what they are working on, what you asked them (skill, date, task, their answer, thanked or not, with "I thanked them"), and one thing you could bring: a thank-you that is owed, else what they are working on, else news since the latest project together, else a question to ask. From recorded facts only; no AI, nothing sent, nothing new stored.
 - [x] 3.2 "What if we lost touch?" on a bridge, with one practical step.
   - Built 28 Dec: on a bridge's card on the map, "What if we lost touch?" lights up the circles that would have no recorded link left and fades the bridge. The card says which circles come apart and gives one step: get to know someone the bridge knows over there (the closest to you first), with a button to open them. Only what was recorded; nothing on the map changes; nothing stored or sent. Not on the full profile page (the map is where it shows).
-- [ ] 3.3 Time travel slider by project dates, clearly about recorded projects only.
+- [?] 3.3 Time travel slider by project dates, clearly about recorded projects only.
+  - Built 28 Dec: Menu → "Time travel" opens a card on the map with a slider, one step per month in which a recorded project started (or ended, when it has no start), starting at today's end. Moving it back lights only the people who had been in a project by then; the card says the month, how many people from how many projects, and which projects started that month. It says plainly that it shows recorded projects only and how many projects have no date and are left out. With no dated projects it says so. Nothing stored or sent.
 - [ ] 3.4 Five-minute review every three months.
 
 ### Not to build yet

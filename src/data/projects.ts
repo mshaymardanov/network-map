@@ -138,3 +138,16 @@ export async function removeUnusedSkills() {
   await db.skills.bulkDelete(skills.filter((s) => !used.has(s.id)).map((s) => s.id))
 }
 export const skillTables = [db.skills, db.personSkills, db.projectMembers, db.tasks, db.taskMatches, db.offers]
+
+/** Stage 3.3 time travel: one step per month in which a recorded project started (or ended, when it has no start), oldest first,
+ * with everyone who had been in a project by then. Projects without a date are left out and counted. Recorded projects only. */
+export async function timeline() {
+  const [projects, members] = await Promise.all([db.projects.toArray(), db.projectMembers.toArray()])
+  const month = (p: { start: string; end: string }) => [p.start, p.end].find((d) => /^\d{4}-(0[1-9]|1[0-2])/.test(d))?.slice(0, 7) // a real month only, also from an old backup
+  const dated = projects.filter((p) => month(p)).sort((a, b) => month(a)!.localeCompare(month(b)!))
+  const steps = [...new Set(dated.map((p) => month(p)!))].map((m) => {
+    const sofar = dated.filter((p) => month(p)! <= m)
+    return { month: m, projects: sofar.length, newest: sofar.filter((p) => month(p) === m).map((p) => p.name), people: [...new Set(members.filter((x) => sofar.some((p) => p.id === x.projectId)).map((x) => x.personId))] }
+  })
+  return { steps, undated: projects.length - dated.length }
+}

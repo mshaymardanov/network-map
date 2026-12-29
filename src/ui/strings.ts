@@ -607,6 +607,17 @@ export const t = {
     under: (name: string, other: string) => `You are introducing ${name.trim().split(/\s+/)[0]} to ${other}.`,
     gone: 'This introduction is no longer in the app. One of the two people may have been deleted.',
   },
+  travel: {
+    menu: 'Time travel',
+    title: 'Time travel',
+    note: 'Slide left to go back. Only people from projects you recorded, by their dates; people you know in other ways are not part of it.',
+    undated: (n: number) => `${n} ${n === 1 ? 'project has no date and is' : 'projects have no date and are'} left out.`,
+    slider: 'Month',
+    month: (m: string) => day(`${m}-01`, { month: 'long', year: 'numeric' }),
+    at: (month: string, people: number, projects: number) => `${month}: ${people === 1 ? '1 person' : `${people} people`} from ${projects === 1 ? '1 project' : `${projects} projects`}.`,
+    newIn: (names: string) => `This month: ${names}`,
+    none: 'No project has a date yet. Add dates to a project to travel back in time.',
+  },
   pairs: {
     menu: 'Do they know each other?',
     title: (a: string, b: string) => `Do ${a} and ${b} know each other?`,
