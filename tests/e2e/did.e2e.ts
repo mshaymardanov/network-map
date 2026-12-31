@@ -83,3 +83,22 @@ test('the People search finds roles and examples', async ({ page }) => {
   await page.getByLabel('Search').fill('evaluation plan')
   await expect(page.locator('ul.people li strong')).toHaveText(['Eva Sample'])
 })
+
+test('Undo stays after leaving the page: back to the task, on the task page and on the map, until it is used', async ({ page }) => {
+  await start(page)
+  await openTask(page, 'Spread the word')
+  const need = page.getByRole('region', { name: 'Dissemination' })
+  await need.getByRole('button', { name: 'Yes, they can do this: Tom Example' }).click()
+  const said = page.getByText('Tom now has Dissemination ("Can do it"), so you can ask them.')
+  await expect(said).toBeVisible()
+  await button(page, /Tasks$/).first().click(); await button(page, /^Build the stage/).click()
+  await expect(said).toBeHidden() // another task: not this one's message
+  await button(page, /Tasks$/).first().click(); await button(page, /^Spread the word/).click()
+  await expect(said).toBeVisible()
+  await button(page, 'Show on the map').click()
+  await expect(said).toBeVisible()
+  await button(page, 'Undo').click()
+  const panel = page.getByRole('region', { name: 'Who can help, on the map' })
+  await expect(panel.getByRole('button', { name: 'Yes, they can do this: Tom Example' })).toBeVisible()
+  await expect(said).toBeHidden()
+})

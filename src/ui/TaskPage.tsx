@@ -15,7 +15,7 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
   const [all, setAll] = useState<number[]>([]) // skills whose whole list is open
   const [onMap, setOnMap] = useState<string[]>([])
   const load = () => getTask(id).then((d) => setDetails(d ?? 'gone'), () => setDetails('failed'))
-  const canDo = useCanDo(load)
+  const canDo = useCanDo(load, id)
   const [look, setLook] = useState<{ skillId: number; list: Did[] } | null>(null) // "Look through what everyone did" for one skill
   useEffect(() => { load(); listUsedSkills().then(setOnMap, () => {}) }, [id])
   if (!details) return null
