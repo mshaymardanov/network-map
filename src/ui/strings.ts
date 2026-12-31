@@ -48,6 +48,7 @@ export const t = {
     togetherCount: (n: number) => n === 1 ? '1 project together' : `${n} projects together`,
     notInTouch: 'Not in touch for a year',
     lines: { know: 'They know each other', bridge: 'Links two circles', shared: 'Circles that share people' },
+    sharedProjects: 'Projects that share people',
     shared: (a: string, b: string, n: number) => `${a} and ${b}: ${n === 1 ? '1 person is' : `${n} people are`} in both`,
     closeness: 'You are the gold point in the middle. Inside each circle, close ties sit on the side nearest you. An empty ring: no contact for a year.',
     yourLines: 'Tap yourself to see your lines.',
@@ -56,6 +57,7 @@ export const t = {
     together: (name: string, n: number) => n ? `${name}, ${n === 1 ? '1 project' : `${n} projects`} together` : `${name}, no project together recorded`,
     person: (name: string, kinds: string[], also: string[]) => `${name}, ${list(kinds)}${also.length ? `, also in ${list(also)}` : ''}`,
     circle: (name: string, n: number) => `${name}, circle of ${n} people`,
+    project: (name: string, n: number) => `${name}, project with ${n === 1 ? '1 person' : `${n} people`}`,
     people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
     goodAt: (skills: string) => `Good at: ${skills}`,
     openPerson: 'Open full page',
@@ -427,6 +429,7 @@ export const t = {
     more: (n: number) => `+${n} more`,
     about: (first: string) => `More about ${first}`,
     bridgeOnly: (a: string, b: string) => `Your only recorded link between ${a} and ${b}.`,
+    bridgeCircles: (a: string, b: string) => `Your only recorded link between the circles ${a} and ${b}.`, // in the projects view, where the map shows projects
     circles: (n: number, names: string) => `${n === 1 ? 'Circle' : 'Circles'}: ${names}`,
     noMatch: 'This person is not among the matches for this task yet. Here is who can help.',
   },

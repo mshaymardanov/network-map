@@ -151,7 +151,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
     if (next.at >= next.list.length) setMoved({ text: t.pairs.thanks(next.yes) })
   }
   const hint = !data?.people.length || open || chosen || remind || checkBack || reconnect || reviewCard || moved || sample ? undefined
-    : ([['bridge', bridges.size > 0], ['drag', drawn >= 2], ['knows', data.people.length >= 10 && !data.links.length], ['backup', !getSettings().lastBackup]] as [HintId, boolean][])
+    : ([['bridge', bridges.size > 0], ['drag', drawn >= 2 && !view?.byProject], ['knows', data.people.length >= 10 && !data.links.length], ['backup', !getSettings().lastBackup]] as [HintId, boolean][])
       .find(([id, fits]) => fits && !getGuide().hints.includes(id))?.[0]
   const handled = async (gotInTouch: boolean) => { if (await change(() => handleNudge(reconnect!.nudge.id, gotInTouch))) setNudge(null) }
   const shown = useRef(chosen); shown.current = chosen
@@ -200,7 +200,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
           <button type="button" aria-pressed={mapView === 'people'} onClick={() => switchTo('people')}>{t.map.views.people}</button>
         </div>
       )}
-      {insight && data && !open && !chosen && !remind && !checkBack && !reconnect && !reviewCard && !moved && !(hint && !getGuide().hintsOff) && (() => { // one thing at a time, hints first; before the map so Tab reaches it early
+      {insight && data && !view?.byProject && !open && !chosen && !remind && !checkBack && !reconnect && !reviewCard && !moved && !(hint && !getGuide().hintsOff) && (() => { // one thing at a time, hints first; before the map so Tab reaches it early
         const i = insight, text = i.kind === 'link' ? t.insight.link(i.person.name, i.from, i.to) : i.kind === 'quiet' ? t.insight.quiet(i.circle, i.quiet, i.of) : i.kind === 'introduce' ? t.insight.introduce(i.a.name, i.b.name, i.skill) : t.insight.ask(i.unlinked, i.of)
         const show = () => {
           if (i.kind === 'ask') askPairs()
@@ -258,14 +258,14 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
       {open === 'legend' && card(t.map.legend, <>
         <ul class="key small">{relationshipTypes.map((r) => <li key={r}><span class="dot" style={{ background: `var(--${r})` }} />{t.relationship[r]}</li>)}</ul>
         <ul class="key wide">
-          {(['know', 'bridge', 'shared'] as const).map((k) => <li key={k}><svg width="34" height="12" aria-hidden="true"><path class={`wire ${k}`} d="M2,6H32" /></svg>{t.map.lines[k]}{k === 'bridge' && <Info top terms={[k]} />}</li>)}
+          {(['know', 'bridge', 'shared'] as const).map((k) => <li key={k}><svg width="34" height="12" aria-hidden="true"><path class={`wire ${k}`} d="M2,6H32" /></svg>{k === 'shared' && view?.byProject ? t.map.sharedProjects : t.map.lines[k]}{k === 'bridge' && <Info top terms={[k]} />}</li>)}
         </ul>
         <p class="small">{t.map.closeness}<Info top terms={['strong', 'weak', 'dormant']} /> {t.map.yourLines}</p>
         <details class="more"><summary>{t.map.legendMore}</summary><p class="soft small">{t.map.sizes}</p></details>
       </>)}
       {!open && person && details?.person.id === person.id && (
         <section class="sheet profile" ref={sheet} aria-label={person.name}>
-          <ProfileCard details={details} names={names} bridge={bridgeLines(data!, person.id)} onPick={(id) => tap.current({ person: id })} onAsk={() => askPerson(person.id)} onEdit={() => openPerson(person.id, true)} onTogether={() => openPerson(person.id)} onIntro={openIntro} onWhatIf={() => whatIf(person.id)}
+          <ProfileCard details={details} names={names} bridge={bridgeLines(data!, person.id, !!view?.byProject)} onPick={(id) => tap.current({ person: id })} onAsk={() => askPerson(person.id)} onEdit={() => openPerson(person.id, true)} onTogether={() => openPerson(person.id)} onIntro={openIntro} onWhatIf={() => whatIf(person.id)}
             head={<button type="button" class="round" aria-label={t.close} onClick={() => tap.current(null)}>✕</button>}
             extra={<>
               {view?.byProject && (() => { const list = view.projects?.get(person.id) ?? []; return <div class="together"><p><strong>{t.map.togetherCount(list.length)}</strong></p>{!!list.length && <ul class="small">{list.map((p) => <li key={p.id}>{p.name}{(p.start || p.end) && <span class="soft"> · {(p.start || p.end).slice(0, 4)}</span>}</li>)}</ul>}</div> })()}
