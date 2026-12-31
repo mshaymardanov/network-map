@@ -1,6 +1,6 @@
 import { localDay } from './day'
 import { db, keepStorage, removeSample } from './db'
-import { key, removeUnusedSkills, skillTables, type SkillDraft } from './projects'
+import { key, removeUnusedSkills, skillFor, skillTables, type SkillDraft } from './projects'
 import { closenessOf, tieFrom } from './tie'
 import type { ContactDetail, Person } from './types'
 
@@ -115,8 +115,7 @@ export async function savePerson(id: number | null, { skills, knowsByHand, ...ed
     const kept = new Set<number>()
     for (const s of skills) {
       if (!s.label.trim()) continue
-      const skillId = known.get(key(s.label)) ?? await db.skills.add({ label: s.label.trim(), taxonomyRef: '', parentId: null })
-      known.set(key(s.label), skillId)
+      const skillId = await skillFor(s.label, known)
       if (kept.has(skillId)) continue // the same skill typed twice: the first one counts
       kept.add(skillId)
       const old = before.find((b) => b.skillId === skillId)
