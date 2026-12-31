@@ -1,8 +1,8 @@
 import { useState } from 'preact/hooks'
-import { canDoFromWhatTheyDid, undoCanDo, type Person } from '../data'
+import { canDoFromWhatTheyDid, undoCanDo, type Person, firstName } from '../data'
 import { t } from './strings'
 
-const first = (name: string) => name.trim().split(/\s+/)[0]
+const first = (name: string) => firstName(name)
 
 /** "Yes, they can do this" for someone found in what they did, with a message and Undo. */
 export function useCanDo(reload: () => unknown) {

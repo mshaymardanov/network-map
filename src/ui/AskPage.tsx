@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { AiError, ChatError, changeTone, readToneAnswer, tonePrompt, tones, type Tone } from '../ai'
-import { askSizes, countHelped, getSettings, getTask, isDormant, saveAsk, type AskSize, type Match, type TaskDetails } from '../data'
+import { askSizes, countHelped, getSettings, getTask, isDormant, saveAsk, type AskSize, type Match, type TaskDetails, firstName } from '../data'
 import { ChatRoute, copy } from './ChatRoute'
 import { clearDraft, loadDraft, saveDraft } from './chatDraft'
 import { Face } from './face'
@@ -31,7 +31,7 @@ export function AskPage({ ask, onSettings, setDirty }: { ask: AskFor; onSettings
   const { apiKey, model } = getSettings()
 
   const draft = (match: Match, description: string, need: string, size: AskSize) => t.ask.draft({
-    first: match.person.name.trim().split(/\s+/)[0], description, need, good: match.via ?? need, project: match.project, size, dormant: isDormant(match.person), learning: match.level === 1,
+    first: firstName(match.person.name), description, need, good: match.via ?? need, project: match.project, size, dormant: isDormant(match.person), learning: match.level === 1,
   })
   useEffect(() => {
     Promise.all([getTask(ask.taskId), countHelped()]).then(([details, helped]) => {

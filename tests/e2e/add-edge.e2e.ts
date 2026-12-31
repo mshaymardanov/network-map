@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { openPeople } from './open-people'
 import { preview } from 'vite'
 
 const person = (name: string, more = {}) => ({ name, organisation: '', relationship: 'work', role: '', example: '', skills: [] as object[], contacts: [] as object[], ...more })
@@ -81,6 +82,7 @@ test.describe('without the service worker', () => {
     await claude(page, (_, route) => reply(route, { projects: [project('Fair', [person('Ana Test'), person('Bo Test')])] }))
     await page.goto(''); await add(page)
     await read(page)
+    await openPeople(page)
     await page.getByLabel('What they did in this project').first().fill('Typed by hand')
     await page.evaluate(() => {
       const w = window as unknown as { real: typeof IDBObjectStore.prototype.add }
@@ -127,6 +129,7 @@ test.describe('without the service worker', () => {
     for (const circle of ['Bakery', 'Choir']) {
       await add(page)
       await read(page)
+      await openPeople(page)
       const same = page.getByLabel(/Same person as/)
       if (circle === 'Choir') await same.uncheck()
       await page.getByLabel('Where you know them from').fill(circle)

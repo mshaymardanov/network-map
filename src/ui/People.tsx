@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import { circlesOf, isDormant, listPeople, listProjects, nameKey, relationshipTypes, typesOf, type RelationshipType } from '../data'
 import { t } from './strings'
 
-type Find = { text: string; circle: string; type: RelationshipType | ''; dormant: boolean }
-let kept: Find = { text: '', circle: '', type: '', dormant: false } // the search stays while a profile is open, until the app is reloaded
+type Find = { text: string; circle: string; type: RelationshipType | ''; dormant: boolean; order: 'name' | 'projects' }
+let kept: Find = { text: '', circle: '', type: '', dormant: false, order: 'name' } // the search stays while a profile is open, until the app is reloaded
 
 export function People({ message, openPerson, onAdd }: { message: string; openPerson: (id: number) => void; onAdd: () => void }) {
   const [people, setPeople] = useState<(Awaited<ReturnType<typeof listPeople>>[number] & { projects: string[] })[]>()
@@ -25,7 +25,7 @@ export function People({ message, openPerson, onAdd }: { message: string; openPe
     const text = nameKey([p.name, ...p.skills, ...circlesOf(p), ...p.projects, ...p.did].join(' '))
     return words.every((w) => text.includes(w)) && (!find.circle || circlesOf(p).includes(find.circle))
       && (!find.type || typesOf(p).includes(find.type)) && (!find.dormant || isDormant(p))
-  }) ?? []
+  }).sort((a, b) => find.order === 'projects' ? b.projects.length - a.projects.length || a.name.localeCompare(b.name) : 0) ?? []
   const filtered = !!(words.length || find.circle || find.type || find.dormant)
 
   return (
@@ -51,10 +51,16 @@ export function People({ message, openPerson, onAdd }: { message: string; openPe
               </select>
             </label>
           </div>
+          <label class="field">{t.people.order}
+            <select value={find.order} onChange={(e) => change({ order: e.currentTarget.value as Find['order'] })}>
+              <option value="name">{t.people.byName}</option>
+              <option value="projects">{t.people.byProjects}</option>
+            </select>
+          </label>
           <label class="tick"><input type="checkbox" checked={find.dormant} onChange={(e) => change({ dormant: e.currentTarget.checked })} />{t.map.notInTouch}</label>
           <div class="found">
             <p class="soft" role="status">{filtered ? t.people.shown(shown.length, people.length) : ''}</p>
-            {filtered && <button type="button" class="pill" onClick={() => change({ text: '', circle: '', type: '', dormant: false })}>{t.people.clear}</button>}
+            {filtered && <button type="button" class="pill" onClick={() => change({ text: '', circle: '', type: '', dormant: false, order: find.order })}>{t.people.clear}</button>}
           </div>
         </div>
         {filtered && !shown.length && <p class="soft">{t.people.none}</p>}
@@ -68,6 +74,7 @@ export function People({ message, openPerson, onAdd }: { message: string; openPe
                     <strong>{p.name}</strong>
                     <span class="soft">{[t.relationship[p.relationshipType], p.circle].filter(Boolean).join(' · ')}</span>
                     {!!p.skills.length && <span>{p.skills.join(', ')}</span>}
+                    {find.order === 'projects' && <span class="soft">{p.projects.length ? t.map.togetherCount(p.projects.length) : t.people.noProject}</span>}
                   </span>
                 </button>
               </li>

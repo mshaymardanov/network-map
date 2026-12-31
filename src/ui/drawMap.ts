@@ -1,11 +1,13 @@
 import { forceCollide, forceSimulation, forceX, forceY, type Simulation } from 'd3-force'
-import { circlesOf, closenessOf, getSettings, typesOf, findBridges, isDormant, nameKey, relationshipTypes, type MapData, type Person, type RelationshipType } from '../data'
+import { circlesOf, closenessOf, getSettings, typesOf, findBridges, isDormant, nameKey, relationshipTypes, type MapData, type Person, type RelationshipType, firstName } from '../data'
 import { initials, inkOn } from './face'
 import { t } from './strings'
 import { device } from './theme'
 
 export type Selected = { person: number } | { circle: string } | { people: number[]; label: string; half?: number[]; wide?: boolean /* the shape matters more than the names: may zoom out further */; whatIf?: { lines: string[]; open?: { id: number; name: string } } } | null // people: a project's members, or who can help with a task (half: a weaker match)
 export type View = 'circles' | 'people'
+/** The map grouped by project: circles are projects (in the people's `circle` and `otherCircles`), `count` is projects together, `named` always show their first name, `bridges` come from the circles view. */
+export interface ByProject { count: Map<number, number>; named: Set<number>; bridges: ReturnType<typeof findBridges> }
 export interface Covered { bottom: number; right: number; top?: number } // part of the screen behind a card or buttons
 
 /** home: the circle's middle on the map; r: its size; inner: how far out its people sit. */
@@ -13,7 +15,7 @@ export interface Circle { key: string; name: string; people: Person[]; type: Rel
 interface Dot { id: string; person?: Person; group?: Circle; me?: boolean; type: RelationshipType | 'me'; r: number; bridge: boolean; name: string; short: string
   x: number; y: number; vx?: number; vy?: number; fx?: number | null; fy?: number | null // where the forces put it
   px: number; py: number; sx: number; sy: number; sr: number; on: boolean // where it is shown now
-  el: SVGGElement; glow: SVGCircleElement; hit: SVGCircleElement; ball: SVGCircleElement; slices: SVGPathElement[]; ring?: SVGCircleElement; hole?: SVGCircleElement; more?: SVGTextElement; photo?: SVGImageElement; face?: Circle /* the circle they sit facing */; ghosts: { c: Circle; el: SVGCircleElement }[]; text: SVGTextElement; label: SVGTextElement; shows?: string; side?: number /* where its name sits: see SIDES */ }
+  el: SVGGElement; glow: SVGCircleElement; hit: SVGCircleElement; ball: SVGCircleElement; slices: SVGPathElement[]; ring?: SVGCircleElement; hole?: SVGCircleElement; more?: SVGTextElement; photo?: SVGImageElement; face?: Circle /* the circle they sit facing */; ghosts: { c: Circle; el: SVGCircleElement }[]; always?: boolean /* the name always shows */; ink?: string; text: SVGTextElement; label: SVGTextElement; shows?: string; side?: number /* where its name sits: see SIDES */ }
 interface Line { source: Dot; target: Dot; kind: 'strong' | 'weak' | 'know' | 'bridge'; el: SVGPathElement }
 /** One faint line between two circles that share people: `ids` are the people in both. */
 interface Shared { a: Circle; b: Circle; ids: number[]; label: string; el: SVGPathElement; hit: SVGPathElement }
@@ -43,7 +45,7 @@ let MIN_K = .5 // set for each layout: smaller on the narrowest phones
 const SIDES = [{ dx: 0, dy: 1, anchor: 'middle' }, { dx: 1, dy: 0, anchor: 'start' }, { dx: -1, dy: 0, anchor: 'end' }, { dx: 0, dy: -1, anchor: 'middle' }] as const
 const spotsFor = (mine: { bridge: boolean; r: number }[]) => mine.length + 6 * mine.filter((d) => d.bridge).length + mine.filter((d) => !d.bridge && d.r >= 11).length // dots in two or three colours are bigger // smaller than this and the map pans instead of shrinking further
 
-export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selected) => void, first: Selected, covered: Covered, onView: (v: View) => void, onDrop: (person: Person, circle: Circle) => void) {
+export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selected) => void, first: Selected, covered: Covered, onView: (v: View) => void, onDrop: (person: Person, circle: Circle) => void, byProject?: ByProject) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   svg.classList.toggle('simple', getSettings().simpleMap) // no glow or pulses
   svg.classList.toggle('people', mode === 'people')
@@ -62,8 +64,8 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     e.addEventListener('click', (c) => { if (!c.detail) press() }) // screen readers click without a finger or mouse
   }
 
-  const circles = groupCircles(data.people), bridges = findBridges(data)
-  const real = [...circles.values()].filter((c) => c.people.length > 1) // one person alone is not drawn as a circle
+  const circles = groupCircles(data.people), bridges = byProject?.bridges ?? findBridges(data)
+  const real = [...circles.values()].filter((c) => c.people.length > (byProject ? 0 : 1)) // one person alone is not drawn as a circle, except a project
   const membersOf = (c: Circle) => data.people.filter((p) => circlesOf(p).includes(c.key)).length // also those whose home is elsewhere
   const circleOf = (p: Person) => real.find((c) => c.key === nameKey(p.circle))
 
@@ -133,15 +135,17 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     const same = new Map<number, number>(), byInitials = new Map<string, number[]>()
     data.people.filter((p) => !p.photo && bridges.has(p.id)).sort((a, b) => a.id - b.id).forEach((p) => byInitials.set(initials(p.name), [...byInitials.get(initials(p.name)) ?? [], p.id]))
     byInitials.forEach((ids) => { if (ids.length > 1) ids.forEach((id, i) => same.set(id, i + 1)) })
-    const first = (p: Person) => p.name.trim().split(/\s+/)[0] ?? ''
+    const first = (p: Person) => firstName(p.name)
     for (const p of data.people) {
       const kinds = typesOf(p), also = circlesOf(p).slice(1).map((k) => circles.get(k)?.name ?? p.otherCircles?.find((c) => nameKey(c) === k) ?? k), bridge = bridges.has(p.id), sleep = isDormant(p), group = circleOf(p)
-      const { colours, more } = look(p), others = circlesOf(p).slice(1).map((k) => real.find((c) => c.key === k)).filter((c) => !!c)
+      const n = byProject?.count.get(p.id) ?? 0, { colours, more } = byProject ? { colours: [p.relationshipType], more: 0 } : look(p), others = circlesOf(p).slice(1).map((k) => real.find((c) => c.key === k)).filter((c) => !!c)
       const twin = data.people.some((o) => o !== p && nameKey(o.circle) === nameKey(p.circle) && first(o).toLocaleLowerCase() === first(p).toLocaleLowerCase())
-      const words = p.name.trim().split(/\s+/), short = twin && words.length > 1 ? `${words[0]} ${[...words[words.length - 1]][0]}.` : words[0]
-      const d = dot({ id: `p${p.id}`, person: p, group, type: colours[0], r: bridge ? 18 : colours.length > 2 ? 13 : colours.length > 1 ? 11 : sleep ? 6.5 : closenessOf(p) >= 3.5 ? 10 : 7.5, bridge, name: p.name, short,
-        face: bridge ? real.find((c) => c.key === bridges.get(p.id)![0]) : others[0] },
-        t.map.person(p.name, kinds.map((k) => t.relationship[k]), also), colours, bridge ? initials(p.name) : '')
+      const words = p.name.trim().split(/\s+/), short = twin && words.length > 1 ? `${firstName(p.name)} ${[...words[words.length - 1]][0]}.` : firstName(p.name)
+      // By project: repeat partners stand out by size and a number only; bridges keep their look, with the number after the name.
+      const times = !!byProject && n >= 2, tag = (s: string) => bridge && times ? `${s} · ${n}` : s
+      const d = dot({ id: `p${p.id}`, person: p, group, type: colours[0], r: bridge ? 18 : times ? (n >= 3 ? 14 : 11) : colours.length > 2 ? 13 : colours.length > 1 ? 11 : sleep ? 6.5 : closenessOf(p) >= 3.5 ? 10 : 7.5, bridge, name: tag(p.name), short: tag(short),
+        face: bridge ? real.find((c) => c.key === bridges.get(p.id)![0]) : others[0], always: byProject?.named.has(p.id), ink: times && sleep ? `var(--${p.relationshipType})` : undefined },
+        byProject ? t.map.together(p.name, n) : t.map.person(p.name, kinds.map((k) => t.relationship[k]), also), colours, bridge ? initials(p.name) : times ? String(n) : '')
       if (sleep && d.slices.length) d.hole = d.el.insertBefore(make('circle', 'hole', d.el), d.ring ?? d.photo ?? d.text) // not in touch: the same colours as a ring
       if (more) { d.more = make('text', 'plus', d.el); d.more.textContent = `+${more}` }
       d.ghosts = others.map((c) => ({ c, el: make('circle', 'ghost', shades) })) // a faint outline of them in their other circles, while chosen
@@ -293,7 +297,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       const c = d.type === 'me' ? 'var(--me)' : `var(--${d.type})`
       d.ball.style.fill = d.el.classList.contains('sleep') ? 'var(--sky)' : c; d.ball.style.stroke = c
       d.glow.style.fill = `url(#glow-${d.bridge ? 'me' : d.type})`
-      d.text.style.fill = d.type === 'me' ? '#14203a' : inkOn(d.type)
+      d.text.style.fill = d.type === 'me' ? '#14203a' : d.ink ?? inkOn(d.type) // not in touch: the number in the relationship colour
     })
     lines.forEach((l) => { if (l.source.me) l.el.style.stroke = `url(#line-${l.target.type})` })
     marks()
@@ -405,8 +409,8 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       const text = full !== d.short && !chosen(d) && d !== hover && !fits(full) && fits(d.short) ? d.short : full // a long name with no room on screen: the first name
       if (d.shows !== text) d.label.textContent = d.shows = text
       const boxes = boxesFor(text)
-      const wanted = d.bridge || near(d) || mode === 'people' || (!!key && d.group?.key === key) || dots.length <= 13 // a dozen people or fewer: every name fits
-      const at = [boxes.findIndex((b) => free(b) && inside(b)), boxes.findIndex(free)].find((i) => i >= 0) ?? -1, must = chosen(d) || d === hover || d.bridge, ok = must || wanted && d.on && at >= 0
+      const wanted = d.bridge || d.always || near(d) || mode === 'people' || (!!key && d.group?.key === key) || dots.length <= 13 // a dozen people or fewer: every name fits
+      const at = [boxes.findIndex((b) => free(b) && inside(b)), boxes.findIndex(free)].find((i) => i >= 0) ?? -1, must = chosen(d) || d === hover || d.bridge || !!d.always, ok = must || wanted && d.on && at >= 0
       d.label.classList.toggle('gone', !ok)
       if (!ok) return
       const side = at >= 0 ? at : Math.max(0, boxes.findIndex(inside))
@@ -459,7 +463,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       const o = [...pts].find(([id]) => id !== e.pointerId)![1]
       zoom(Math.hypot(e.clientX - o[0], e.clientY - o[1]) / (Math.hypot(p[0] - o[0], p[1] - o[1]) || 1), (e.clientX + o[0]) / 2, (e.clientY + o[1]) / 2)
     } else if (start && (start.moved ||= Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6)) {
-      if (held) { held.fx = (e.clientX - view.x) / view.k; held.fy = (e.clientY - view.y) / view.k; sim!.alpha(.3); if (held.person) target(over(held, e.clientX, e.clientY)) }
+      if (held) { held.fx = (e.clientX - view.x) / view.k; held.fy = (e.clientY - view.y) / view.k; sim!.alpha(.3); if (held.person && !byProject) target(over(held, e.clientX, e.clientY)) }
       else goal = view = { ...view, x: view.x + e.clientX - p[0], y: view.y + e.clientY - p[1] }
     }
     pts.set(e.pointerId, [e.clientX, e.clientY])
@@ -470,7 +474,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     // iPhone Safari can end a finger drag as pointercancel: then the circle that was lit up under the finger counts
     const into = start?.moved && d?.person ? (e.type === 'pointerup' ? over(d, e.clientX, e.clientY) : lit) : undefined
     release(); start = null; again()
-    if (into) onDrop(d!.person!, into) // dropped inside another circle: move them there
+    if (into && !byProject) onDrop(d!.person!, into) // dropped inside another circle: move them there
     if (!tapped) return
     if (d) pick(d)
     else if (Math.hypot(tapped.x - dots[0].sx, tapped.y - dots[0].sy) < dots[0].sr + 6) flash()

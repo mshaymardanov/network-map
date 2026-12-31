@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
-import { deleteTask, getTask, listUsedSkills, listWhatEveryoneDid, sameName, setSkillPair, updateTask, type Did, type Match, type Person, type TaskDetails } from '../data'
+import { deleteTask, getTask, listUsedSkills, listWhatEveryoneDid, sameName, setSkillPair, updateTask, type Did, type Match, type Person, type TaskDetails, firstName } from '../data'
 import { useCanDo } from './CanDo'
 import { AskCheck } from './AskCheck'
 import { Info } from './Info'
@@ -24,7 +24,7 @@ export function TaskPage({ id, message, openPerson, addPerson, askPerson, onDele
   const { task, needs, asks } = details
   const run = async (what: () => Promise<unknown>) => { try { await what() } catch { alert(t.data.failed) } await load() }
   const update = (part: Parameters<typeof updateTask>[1]) => run(() => updateTask(id, part))
-  const first = (p: Person) => p.name.trim().split(/\s+/)[0]
+  const first = (p: Person) => firstName(p.name)
   const row = (p: Person, lines: (string | null | false)[], skillId?: number, extra?: ComponentChildren) => {
     const open = asks.findLast((a) => a.ask.personId === p.id && a.ask.skillId === skillId && !a.ask.outcome)
     return (

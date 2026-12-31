@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 test.use({ serviceWorkers: 'block' })
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const search = (page: Page) => page.getByLabel('Search by name, skill, circle or project')
+const search = (page: Page) => page.getByLabel('Search by name, skill, circle, project or what they did')
 const items = (page: Page) => page.getByRole('main').getByRole('listitem')
 async function people(page: Page) {
   await page.goto('')

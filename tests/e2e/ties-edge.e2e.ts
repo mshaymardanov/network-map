@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { openPeople } from './open-people'
 import { emptyData } from '../data/fixtures'
 
 // Milestone 14: four tie ratings, reach, influence, "working on". Made-up people only. Claude is never contacted: every test replaces it.
@@ -203,6 +204,7 @@ test("Claude's closeness guess is saved only for new people whose box is ticked"
   await page.getByLabel(/Tell it like you would tell a friend/).fill('Ana Test, Bea Test and Old Test ran the book fair.')
   await button(page, 'Read this project').click()
   await expect(page.getByLabel('Project name')).toHaveValue('Book fair')
+  await openPeople(page)
   expect(sent).toHaveLength(1)
   const box = (name: string) => page.getByRole('group', { name }).getByRole('checkbox', { name: /Use Claude's guess/ })
   await expect(box('Ana Test')).not.toBeChecked() // off until the user says yes

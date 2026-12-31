@@ -191,3 +191,53 @@ export function contactHref({ kind, value }: ContactDetail) {
     return ['http:', 'https:'].includes(url.protocol) ? url.href : null
   } catch { return null }
 }
+
+/**
+ * "This is the same person as…": `gone` becomes part of `keep`. All projects, skills (the higher level), contacts, asks,
+ * links, circles and notes are kept; nothing points at `gone` afterwards. Throws if either is missing or they are the same.
+ */
+export async function mergePeople(keep: number, gone: number) {
+  await db.transaction('rw', db.tables, async () => {
+    const [a, b] = await Promise.all([db.people.get(keep), db.people.get(gone)])
+    if (!a || !b || keep === gone) throw new Error('These two people cannot be combined')
+    const both = <T,>(x: T[] = [], y: T[] = [], id: (v: T) => string = String) => [...x, ...y].filter((v, i, all) => all.findIndex((o) => id(o) === id(v)) === i)
+    const need = a.need?.trim() ? { need: a.need, needDate: a.needDate } : { need: b.need, needDate: b.needDate }
+    await db.people.update(keep, {
+      otherCircles: tidyCircles(a.circle, [...a.otherCircles ?? [], b.circle, ...b.otherCircles ?? []]),
+      otherTypes: both(a.otherTypes, [b.relationshipType, ...b.otherTypes ?? []]).filter((x) => x !== a.relationshipType),
+      contacts: both(a.contacts, b.contacts, (c) => `${c.kind}\n${key(c.value)}`),
+      lastContact: a.lastContact > b.lastContact ? a.lastContact : b.lastContact,
+      notes: [a.notes.trim(), b.notes.trim()].filter(Boolean).join('\n\n'),
+      supportTypes: both(a.supportTypes, b.supportTypes), careerResources: both(a.careerResources, b.careerResources),
+      reach: tidyTags([...a.reach ?? [], ...b.reach ?? []]), introduce: tidyTags([...a.introduce ?? [], ...b.introduce ?? []]),
+      photo: a.photo ?? b.photo, tieSides: a.tieSides ?? b.tieSides, ...need,
+    })
+    for (const m of await db.projectMembers.where({ personId: gone }).toArray()) {
+      const there = await db.projectMembers.where({ projectId: m.projectId }).filter((x) => x.personId === keep).first()
+      const join = (x: string, y: string) => [...new Set([x, y].map((s) => s.trim()).filter(Boolean))].join(', ')
+      if (there) { await db.projectMembers.update(there.id, { role: join(there.role, m.role), example: join(there.example, m.example), skillIds: [...new Set([...there.skillIds, ...m.skillIds])] }); await db.projectMembers.delete(m.id) }
+      else await db.projectMembers.update(m.id, { personId: keep })
+    }
+    for (const s of await db.personSkills.where({ personId: gone }).toArray()) {
+      const there = await db.personSkills.where({ personId: keep }).filter((x) => x.skillId === s.skillId).first()
+      if (there) { await db.personSkills.update(there.id, { level: Math.max(there.level, s.level) as typeof s.level, example: there.example || s.example }); await db.personSkills.delete(s.id) }
+      else await db.personSkills.update(s.id, { personId: keep })
+    }
+    const to = (id: number) => id === gone ? keep : id
+    const seen = new Set<string>()
+    for (const c of await db.connections.toArray()) {
+      const x = to(c.personA), y = to(c.personB), pair = [x, y].sort().join('|')
+      if (x === y || seen.has(pair)) await db.connections.delete(c.id) // a link to themselves, or the same link twice
+      else { seen.add(pair); if (x !== c.personA || y !== c.personB) await db.connections.update(c.id, { personA: x, personB: y }) }
+    }
+    await db.asks.where({ personId: gone }).modify({ personId: keep })
+    await db.asks.filter((x) => x.referralPersonId === gone).modify({ referralPersonId: keep })
+    await db.taskMatches.filter((m) => m.personId === gone).modify({ personId: keep })
+    await db.nudges.filter((n) => n.personIds.includes(gone)).modify((n) => { n.personIds = [...new Set(n.personIds.map(to))] })
+    for (const table of [db.pairAnswers, db.introductions] as const) {
+      await (table as typeof db.pairAnswers).filter((x) => x.a === gone || x.b === gone).modify((x) => { x.a = to(x.a); x.b = to(x.b) })
+      await (table as typeof db.pairAnswers).filter((x) => x.a === x.b).delete()
+    }
+    await db.people.delete(gone)
+  })
+}

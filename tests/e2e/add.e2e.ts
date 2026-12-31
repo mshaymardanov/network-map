@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { expect, test, type Page } from '@playwright/test'
+import { openPeople } from './open-people'
 
 test.use({ serviceWorkers: 'block' }) // so the pretend Claude below also works in WebKit
 
@@ -48,6 +49,7 @@ test('paste, read, check, save, see the people; the same person is not added twi
   await page.getByRole('button', { name: 'Read this project' }).click()
 
   await expect(page.getByLabel('Project name')).toHaveValue('Spring open day')
+  await openPeople(page)
   expect(sent).toHaveLength(1)
   expect(sent[0]).toContain('Marco Test')
   expect(sent[0]).not.toContain('ana@example.com')

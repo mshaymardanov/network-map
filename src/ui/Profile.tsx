@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { deletePerson, getPerson, listPeople, loadMap, type PersonDetails } from '../data'
+import { deletePerson, getPerson, listPeople, loadMap, mergePeople, personKey, type PersonDetails } from '../data'
 import { PersonForm } from './PersonForm'
 import { Prepare } from './Prepare'
 import { bridgeLines, ProfileCard } from './ProfileCard'
@@ -10,6 +10,8 @@ export function Profile({ id, edit, openPerson, openTogether, openIntro, onAsk, 
   const [names, setNames] = useState(new Map<number, string>())
   const [editing, setEditing] = useState(!!edit)
   const [bridge, setBridge] = useState<string[]>([])
+  const [other, setOther] = useState('') // "This is the same person as…"
+  const [merged, setMerged] = useState('')
   const load = async () => {
     const [d, people, map] = await Promise.all([getPerson(id), listPeople(), loadMap()])
     setDetails(d ?? 'gone'); setNames(new Map(people.map((p) => [p.id, p.name]))); setBridge(bridgeLines(map, id))
@@ -35,6 +37,23 @@ export function Profile({ id, edit, openPerson, openTogether, openIntro, onAsk, 
   return (
     <section class="leaf profile">
       <ProfileCard heading="h1" details={details} names={names} bridge={bridge} onPick={openPerson} onAsk={onAsk} onEdit={() => setEditing(true)} onTogether={openTogether} onIntro={openIntro} prepare={<Prepare details={details} />} />
+      {merged && <p role="status" class="message">{merged}</p>}
+      {names.size > 1 && <details class="more same">
+        <summary>{t.person.same}</summary>
+        <p class="soft">{t.person.sameNote(p.name)}</p>
+        <label class="field">{t.person.sameWho}
+          <select value={other} onChange={(e) => setOther(e.currentTarget.value)}>
+            <option value="">{t.task.pickNone}</option>
+            {/* the same name first, such as with or without "Dr." */}
+            {[...names].filter(([n]) => n !== p.id).sort(([, a], [, b]) => +(personKey(b) === personKey(p.name)) - +(personKey(a) === personKey(p.name)) || a.localeCompare(b)).map(([n, name]) => <option key={n} value={n}>{name}</option>)}
+          </select>
+        </label>
+        <button type="button" class="pill" disabled={!other} onClick={async () => {
+          const gone = Number(other), name = names.get(gone) ?? ''
+          if (!confirm(t.person.confirmMerge(p.name, name))) return
+          try { await mergePeople(p.id, gone); setOther(''); setMerged(t.person.mergedNote(name)); await load() } catch { alert(t.data.failed) }
+        }}>{t.person.combine}</button>
+      </details>}
     </section>
   )
 }

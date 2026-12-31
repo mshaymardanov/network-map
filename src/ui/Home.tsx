@@ -1,8 +1,8 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { getTask, timeline, type TaskDetails, answerPair, listPairQuestions, type PairQuestion, getInsight, closeInsight, type Insight, startIntroduction, backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, whatIfLost, reviewIsDue, reviewList, reviewLater, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType } from '../data'
+import { getTask, timeline, projectGroups, type Project, type TaskDetails, answerPair, listPairQuestions, type PairQuestion, getInsight, closeInsight, type Insight, startIntroduction, backupIsDue, getGuide, hintDone, saveGuide, triedOut, type HintId, type TryId, fillIfEmpty, removeSample, sampleData, sampleOpen, circlesOf, findBridges, whatIfLost, reviewIsDue, reviewList, reviewLater, getNudge, getPerson, getSettings, saveSettings, handleNudge, listDueAsks, listPeople, loadMap, nameKey, relationshipTypes, renameCircle, setCircle, setRelationship, type MapData, type Person, type PersonDetails, type RelationshipType, firstName } from '../data'
 import type { Screen } from './App'
-import { currentView, drawMap, groupCircles, type Circle, type Selected, type View } from './drawMap'
+import { currentView, drawMap, groupCircles, type ByProject, type Circle, type Selected, type View } from './drawMap'
 import { Face } from './face'
 import { Hint } from './Hint'
 import { Info } from './Info'
@@ -26,6 +26,8 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const [listOpen, setListOpen] = useState(false) // folded at first: open, it would cover part of the map
   const tryOut = (id: TryId) => { triedOut(id); setTried(getGuide().tried) }
   const [nudge, setNudge] = useState<Awaited<ReturnType<typeof getNudge>>>(null)
+  const [groups, setGroups] = useState<Awaited<ReturnType<typeof projectGroups>>>()
+  const [groupBy, setGroupBy] = useState(getSettings().mapGroup)
   const [reviewDue, setReviewDue] = useState(false)
   const [open, setOpen] = useState<'menu' | 'legend' | null>(null)
   const [, redraw] = useState(0)
@@ -36,7 +38,8 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const svg = useRef<SVGSVGElement>(null), sheet = useRef<HTMLElement>(null), map = useRef<ReturnType<typeof drawMap> | null>(null)
 
   const load = async () => {
-    const [m, people, s] = await Promise.all([loadMap(), listPeople(), sampleOpen()])
+    const [m, people, s, pg] = await Promise.all([loadMap(), listPeople(), sampleOpen(), projectGroups()])
+    setGroups(pg)
     setSample(s); setData(m); setSkills(new Map(people.map((p) => [p.id, p.skills])))
     setReviewDue(!s && reviewIsDue(m.people)) // not for the made-up sample
   }
@@ -51,8 +54,17 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const startTravel = () => timeline().then((tl) => tl.steps.length ? setTravel({ ...tl, at: tl.steps.length - 1 }) : setMoved({ text: t.travel.none }), () => setFailed(true))
   const askPairs = async () => { const list = await listPairQuestions().catch(() => []); if (list.length) setPairs({ list, at: 0, yes: 0 }); else setMoved({ text: t.pairs.none }) }
 
-  const circles = useMemo(() => groupCircles(data?.people ?? []), [data])
   const bridges = useMemo(() => findBridges(data ?? { people: [], links: [] }), [data])
+  // Grouped by project: each person in the latest project you shared, with their other projects; nothing stored but the choice.
+  const view = useMemo<{ data: MapData; byProject?: ByProject; projects?: Map<number, Project[]> } | undefined>(() => {
+    if (!data || groupBy !== 'projects' || !groups) return data && { data }
+    const names = new Map<number | 'earlier', string>([['earlier', t.map.earlier]])
+    for (const p of groups.circles) { const year = (p.start || p.end).slice(0, 4); const same = [...names.values()].filter((n) => nameKey(n) === nameKey(p.name) || nameKey(n).startsWith(`${nameKey(p.name)} (`)).length; names.set(p.id, same ? `${p.name} (${year && ![...names.values()].includes(`${p.name} (${year})`) ? year : same + 1})` : p.name) } // undated or same year: a plain count, never an internal number
+    const people = data.people.map((p) => { const g = groups.people.get(p.id); return { ...p, circle: g ? names.get(g.home)! : '', otherCircles: g ? g.others.map((o) => names.get(o)!) : [] } })
+    return { data: { ...data, people }, projects: new Map([...groups.people].map(([id, g]) => [id, g.projects])),
+      byProject: { count: new Map([...groups.people].map(([id, g]) => [id, g.count])), named: groups.named, bridges } }
+  }, [data, groups, groupBy, bridges])
+  const circles = useMemo(() => groupCircles(view?.data.people ?? []), [view])
   const person = selected && 'person' in selected ? data?.people.find((p) => p.id === selected.person) : undefined
   const circle = selected && 'circle' in selected ? circles.get(selected.circle) : undefined
   const group = selected && 'people' in selected ? selected : undefined // a project shown on the map
@@ -71,7 +83,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
     tryOut('profile')
     if (bridges.has(person.id)) { tryOut('bridge'); hintDone('bridge') } // a gold ring was tapped: no hint needed
   }, [person?.id])
-  const members = circle ? data!.people.filter((p) => circlesOf(p).includes(circle.key)) : [] // also those whose home is another circle
+  const members = circle ? view!.data.people.filter((p) => circlesOf(p).includes(circle.key)) : [] // also those whose home is another circle
 
   // Cards cover the bottom of a narrow screen and the right side of a wide one (see .sheet in styles.css).
   useLayoutEffect(() => { // the line goes under the counts and the sample bar, whatever their height (the checklist opens and closes)
@@ -98,7 +110,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const tap = useRef(select)
   tap.current = (s) => { setOpen(null); select(s) }
   useLayoutEffect(() => {
-    map.current = drawMap(svg.current!, data ?? { people: [], links: [] }, (s) => tap.current(s), chosen, covered(), setMapView, (p, c) => drop.current(p, c))
+    map.current = drawMap(svg.current!, view?.data ?? { people: [], links: [] }, (s) => tap.current(s), chosen, covered(), setMapView, (p, c) => drop.current(p, c), view?.byProject)
     if (arrived && data && !welcomed.current) { // the people just added appear one by one
       welcomed.current = true
       data.people.filter((p) => p.id > arrived.after).forEach((p, i) => {
@@ -108,7 +120,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
     }
     if (back.current) { svg.current!.querySelector<SVGElement>(`[data-id="p${back.current}"]`)?.focus(); back.current = 0 }
     return () => map.current?.stop()
-  }, [data])
+  }, [view])
 
   const change = async (what: () => Promise<unknown>) => { try { await what(); await load(); return true } catch { alert(t.data.failed); return false } }
   const rename = () => {
@@ -119,12 +131,13 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
     change(async () => { await renameCircle(circle!.name, name); select({ circle: nameKey(name) }) })
   }
   const switchTo = (v: View) => { setMapView(v); map.current?.setView(v) }
+  const groupTo = (g: typeof groupBy) => { saveSettings({ mapGroup: g }); map.current?.setView('circles'); setGroupBy(g); setMapView('circles') } // the map is drawn again, zoomed out
   const backup = async () => { try { if (await saveBackup()) { later = true; redraw((n) => n + 1) } } catch { alert(t.data.failed) } }
   const remind = !!data && !open && !base && !moved && !later && !sample && backupIsDue(getSettings().lastBackup, saved, Date.now(), getSettings().backupLater)
   const checkBack = !open && !base && !moved && !remind && !askLater ? asked[0] : undefined
   const reconnect = !open && !base && !moved && !remind && !checkBack && !nudgeLater ? nudge : null
   // One map hint at a time, the first that fits and is not done, only when nothing else is on the map. None in the sample: it has its own checklist.
-  const drawn = [...circles.values()].filter((c) => c.people.length > 1).length
+  const drawn = [...circles.values()].filter((c) => c.people.length > (view?.byProject ? 0 : 1)).length
   const question = !open && !base && !remind && !checkBack && !reconnect && data ? pairs?.list[pairs.at] : undefined
   const step = !open && !base && !question && !remind && !checkBack && !reconnect && data ? travel?.steps[travel.at] : undefined
   const reviewCard = reviewDue && data && !open && !base && !question && !step && !moved && !remind && !checkBack && !reconnect ? reviewList(data.people, undefined, Infinity).length : 0 // every three months, after the other cards
@@ -154,7 +167,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const whatIf = (id: number) => {
     const w = data && whatIfLost(data, id), p = data?.people.find((x) => x.id === id)
     if (!w || !p) return
-    const first = p.name.trim().split(/\s+/)[0]
+    const first = firstName(p.name)
     tap.current({ people: w.people, label: t.whatIf.title(first), whatIf: { lines: [t.whatIf.apart(first, w.home, w.others.join(' or ')), ...w.step ? [t.whatIf.step(w.step.name, w.step.circle, first)] : []], open: w.step ?? undefined } })
   }
   const card = (title: string, content: ComponentChildren, face?: ComponentChildren) => (
@@ -183,7 +196,8 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
       <h1 class="hidden">{t.appName}</h1>
       {!!data?.people.length && !open && (
         <div class="corner middle switch" role="group" aria-label={t.map.viewLabel}>
-          {(['circles', 'people'] as const).map((v) => <button type="button" key={v} aria-pressed={mapView === v} onClick={() => switchTo(v)}>{t.map.views[v]}</button>)}
+          {(['circles', 'projects'] as const).map((g) => <button type="button" key={g} aria-pressed={mapView === 'circles' && groupBy === g} onClick={() => groupBy === g ? switchTo('circles') : groupTo(g)}>{t.map.views[g]}</button>)}
+          <button type="button" aria-pressed={mapView === 'people'} onClick={() => switchTo('people')}>{t.map.views.people}</button>
         </div>
       )}
       {insight && data && !open && !chosen && !remind && !checkBack && !reconnect && !reviewCard && !moved && !(hint && !getGuide().hintsOff) && (() => { // one thing at a time, hints first; before the map so Tab reaches it early
@@ -202,7 +216,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
       {!!data?.people.length && <>
         <p class="panel">
           <span><b>{data.people.length}</b> {t.map.count.people(data.people.length)}</span>
-          {drawn > 0 && <span><b>{drawn}</b> {t.map.count.circles}</span>}
+          {drawn > 0 && <span><b>{drawn}</b> {groupBy === 'projects' && view?.byProject ? t.map.count.projects(drawn) : t.map.count.circles(drawn)}</span>}
           <span class="gold"><b>{bridges.size}</b> {t.map.count.bridges(bridges.size)}<Info top terms={['bridge']} /></span>
         </p>
         {!open && !chosen && <div class="keycorner">{key}</div>}
@@ -254,6 +268,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
           <ProfileCard details={details} names={names} bridge={bridgeLines(data!, person.id)} onPick={(id) => tap.current({ person: id })} onAsk={() => askPerson(person.id)} onEdit={() => openPerson(person.id, true)} onTogether={() => openPerson(person.id)} onIntro={openIntro} onWhatIf={() => whatIf(person.id)}
             head={<button type="button" class="round" aria-label={t.close} onClick={() => tap.current(null)}>✕</button>}
             extra={<>
+              {view?.byProject && (() => { const list = view.projects?.get(person.id) ?? []; return <div class="together"><p><strong>{t.map.togetherCount(list.length)}</strong></p>{!!list.length && <ul class="small">{list.map((p) => <li key={p.id}>{p.name}{(p.start || p.end) && <span class="soft"> · {(p.start || p.end).slice(0, 4)}</span>}</li>)}</ul>}</div> })()}
               <label class="row plain">{t.add.relationship}
                 <select value={person.relationshipType} onChange={async (e) => {
                   const list = e.currentTarget, type = list.value as RelationshipType
@@ -270,10 +285,10 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
         <p class="soft">{t.map.people(members.length)}</p>
         {topSkills() && <p>{t.map.goodAt(topSkills())}</p>}
         <div class="buttons">
-          <button type="button" class="pill" onClick={rename}>{t.map.rename}</button>
+          {!view?.byProject && <button type="button" class="pill" onClick={rename}>{t.map.rename}</button>}
         </div>
       </>)}
-      {!open && group?.whatIf && card(group.label, <>{group.whatIf.lines.map((l) => <p key={l}>{l}</p>)}{group.whatIf.open && <div class="buttons"><button type="button" class="pill" onClick={() => tap.current({ person: group.whatIf!.open!.id })}>{t.whatIf.open(group.whatIf.open.name.trim().split(/\s+/)[0])}</button></div>}</>)}
+      {!open && group?.whatIf && card(group.label, <>{group.whatIf.lines.map((l) => <p key={l}>{l}</p>)}{group.whatIf.open && <div class="buttons"><button type="button" class="pill" onClick={() => tap.current({ person: group.whatIf!.open!.id })}>{t.whatIf.open(firstName(group.whatIf.open.name))}</button></div>}</>)}
       {!open && group && !group.whatIf && data && card(group.label, <><p class="soft">{t.map.people(data.people.filter((p) => group.people.includes(p.id)).length)}</p><p>{data.people.filter((p) => group.people.includes(p.id)).map((p) => p.name).join(', ')}</p></>)}
       {!open && !person && !circle && !group && task && taskSel && askFor && closeTask && (
         <TaskOnMap details={task} only={only} setOnly={setOnly} folded={folded} setFolded={setFolded} sheet={sheet} onPick={(id) => tap.current({ person: id })} onAsk={askFor} onFull={() => openTask(task.task.id)} onClose={closeTask} onChanged={() => getTask(task.task.id).then((d) => d ? setTask(d) : closeTask?.(), () => setFailed(true))} />
@@ -307,6 +322,10 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
           <div class="buttons">
             <button type="button" class="pill main" onClick={backup}>{t.reminder.save}</button>
             <button type="button" class="pill" onClick={() => { later = true; try { saveSettings({ backupLater: { at: new Date().toISOString(), people: saved } }) } catch { /* the reminder still waits until the app is opened again */ } redraw((n) => n + 1) }}>{t.reminder.later}</button>
+          </div>
+          <div class="buttons also">{/* the reminder never hides the two main things to do */}
+            <button type="button" class="quiet" onClick={() => go('add')}>{t.actions.addProject}</button>
+            <button type="button" class="quiet" onClick={() => go('newTask')}>{t.actions.getHelp}</button>
           </div>
         </section>
       )}

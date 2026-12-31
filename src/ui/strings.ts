@@ -1,8 +1,9 @@
-import type { AskSize } from '../data'
+import { firstName, type AskSize } from '../data'
 
 // All interface text lives here so another language can be added later.
 const day = (d: string, options: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00`).toLocaleDateString('en-GB', options)
 const month = (d: string) => day(d, { month: 'short', year: 'numeric' })
+const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}` // "1 project", "2 projects"
 /** "A", "A and B", "A, B and C" */
 const list = (items: string[]) => items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
 
@@ -40,9 +41,11 @@ export const t = {
     saved: (n: number) => `${n === 1 ? '1 person' : `${n} people`} saved. Tap a person or a circle to see more.`,
     legend: 'What you see',
     legendMore: 'How to read the dots and lines',
-    count: { people: (n: number) => (n === 1 ? 'person' : 'people'), circles: 'circles', bridges: (n: number) => (n === 1 ? 'bridge' : 'bridges') },
+    count: { people: (n: number) => (n === 1 ? 'person' : 'people'), circles: (n: number) => (n === 1 ? 'circle' : 'circles'), projects: (n: number) => (n === 1 ? 'project' : 'projects'), bridges: (n: number) => (n === 1 ? 'bridge' : 'bridges') },
     viewLabel: 'Show on the map',
-    views: { circles: 'Circles', people: 'People' },
+    views: { circles: 'Circles', projects: 'Projects', people: 'People' },
+    earlier: 'Earlier projects',
+    togetherCount: (n: number) => n === 1 ? '1 project together' : `${n} projects together`,
     notInTouch: 'Not in touch for a year',
     lines: { know: 'They know each other', bridge: 'Links two circles', shared: 'Circles that share people' },
     shared: (a: string, b: string, n: number) => `${a} and ${b}: ${n === 1 ? '1 person is' : `${n} people are`} in both`,
@@ -50,6 +53,7 @@ export const t = {
     yourLines: 'Tap yourself to see your lines.',
     you: 'You. Show your lines',
     sizes: 'Bigger dot: a strong tie. Several colours: in more than one circle, or known in more than one way; "+1" is one more circle. A faint line joins circles that share people. Gold ring: a bridge; same initials get a small number. People, or zooming in, shows everyone\'s name. Drag someone into another circle to move them.',
+    together: (name: string, n: number) => n ? `${name}, ${n === 1 ? '1 project' : `${n} projects`} together` : `${name}, no project together recorded`,
     person: (name: string, kinds: string[], also: string[]) => `${name}, ${list(kinds)}${also.length ? `, also in ${list(also)}` : ''}`,
     circle: (name: string, n: number) => `${name}, circle of ${n} people`,
     people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
@@ -63,7 +67,11 @@ export const t = {
   },
   projects: { show: 'Show on map', edit: 'Edit' },
   people: {
-    search: 'Search by name, skill, circle or project',
+    search: 'Search by name, skill, circle, project or what they did',
+    order: 'Order',
+    byName: 'By name',
+    byProjects: 'Most projects together',
+    noProject: 'No project together recorded',
     circle: 'Circle',
     any: 'Any',
     shown: (n: number, total: number) => `${n} of ${total} people`,
@@ -78,7 +86,7 @@ export const t = {
   },
   task: {
     question: 'What do you need help with?',
-    example: 'For example: design and build a mobile app',
+    example: 'For example: find a partner to run the external evaluation of our next project',
     find: 'Find who can help',
     notice: 'When you press the button, the text above and the names of skills your people have are sent to Claude (Anthropic) to be read. Who has which skill stays on this device, and so does everything else. Phone numbers, emails and links the app recognises are taken out first.',
     noKey: 'Claude can work out which skills a task needs. For that, add your own Claude API key in Settings. You can get one at platform.claude.com.',
@@ -270,8 +278,8 @@ export const t = {
       { title: 'Add a project', steps: [
         'Press "Add a project" on the map or on the Projects page.',
         'Tell it like you would tell a friend: type, paste, or tap the microphone on your keyboard to speak. You can also open a PDF.',
-        'Let your own AI chat or Claude read it, or choose "Fill it in myself".',
-        'Check the people, roles and skills that were found. Untick what is wrong.',
+        'Let your own AI chat or Claude read it, or choose "Fill it in myself". Have a list? Put the project and its years on the first line, then one person per line: name, organisation, what they did, and press "Read as a list (no AI)". Rows copied from a table work too.',
+        'Check the people, roles and skills that were found. People read from a list or by AI are folded to one line: press "Change" to open one. Untick what is wrong.',
         'Save. The map opens and the new people appear.',
       ] },
       { title: 'Use my own AI chat', steps: [
@@ -284,7 +292,7 @@ export const t = {
       { title: 'Find help for a task', steps: [
         'Press "Get help with a task" and say what you need in plain words.',
         'List the skills yourself, or let your AI chat or Claude split the task into skills.',
-        'Press "See who can help". People with those skills are listed first, with the reason.',
+        'Press "See who can help". People with those skills are listed first, with the reason. Under "From what they did" come people whose role or example in a project fits; press "Yes, they can do this" if they can. Nobody found? "Look through what everyone did" shows every role you recorded, latest project first.',
         'Pick someone and press "Ask". Change the draft until it sounds like you.',
         'Copy it and send it the way you usually would. Later, say how it went.',
       ] },
@@ -293,7 +301,12 @@ export const t = {
         'Close ties sit nearer to you. People you have not been in touch with for a year are outlined.',
         'A gold ring is a bridge: the only one who knows people in another circle. A dot in several colours belongs to several circles. Tap a person to see their profile.',
         'Drag a person onto another circle to move them there.',
-        '"Circles" and "People" at the top switch between the two views.',
+        '"Circles", "Projects" and "People" at the top switch between the views. With "Projects" each project is a circle and everyone sits in the latest project you shared; a bigger dot with a number shows how many projects you did together.',
+      ] },
+      { title: 'The same person twice', steps: [
+        'Open the profile of the one to keep and fold out "This is the same person as…".',
+        'Pick the other one and press "Combine them". The app asks first.',
+        'Projects, skills, contacts, asks and links are all kept. Titles such as "Dr." are ignored when the app looks for the same person.',
       ] },
       { title: 'Back up and restore', steps: [
         'Open Settings and press "Save a backup". One file holds all your people, projects and tasks.',
@@ -384,6 +397,12 @@ export const t = {
     confirmSame: (name: string, circle: string) => `${name}${circle ? ` (${circle})` : ''} is already in the app. Save another person with the same name?`,
     last: (d: string) => `Last in touch ${day(d, { day: 'numeric', month: 'short', year: 'numeric' })}.`,
     lastUnknown: 'Last contact not known.',
+    same: 'This is the same person as…',
+    sameNote: (name: string) => `If someone on your map is ${name} under another name, combine them here. Everything stays: projects, skills, contacts, asks and links.`,
+    sameWho: 'The same person as',
+    combine: 'Combine them',
+    confirmMerge: (keep: string, gone: string) => `Combine ${gone} into ${keep}? Their projects, skills, contacts, asks and links are all kept under ${keep}, and ${gone} is no longer listed separately. Only a backup can split them again.`,
+    mergedNote: (gone: string) => `Combined: everything from ${gone} is now here.`,
     dormant: 'Not in touch for a year or more. A good time to say hello.',
     noSkills: 'No skills yet.',
     projects: 'Projects together',
@@ -460,6 +479,12 @@ export const t = {
     useKey: 'Use a Claude API key instead (Settings, Advanced)',
     orType: 'Or without AI',
     typeIt: 'Fill it in myself',
+    readList: 'Read as a list (no AI)',
+    listHint: 'First line: the project and its years. Then one person per line: name, organisation, what they did. Commas, semicolons or tabs all work, so you can copy rows from a table. Emails, phone numbers and links written the usual way are left out.',
+    listExample: 'Green Skills, 2021-2023\nAna Costa, Porto, budget and final report\nBen Ozols, Riga, external evaluation',
+    listFailed: 'This could not be read as a list. Your text is still here. Write the project and its years on the first line, then one person per line: name, organisation, what they did.',
+    change: 'Change',
+    changeFor: (name: string) => `Change ${name}`,
     nothingFound: 'No project was found in this text. Try adding who was there and what they did.',
     ai: {
       'no-key': 'Add your Claude API key in Settings first.',
@@ -516,7 +541,7 @@ export const t = {
   },
   data: {
     title: 'Your data',
-    counts: (people: number, projects: number, skills: number) => `Saved on this device: ${people} people, ${projects} projects, ${skills} skills.`,
+    counts: (people: number, projects: number, skills: number) => `Saved on this device: ${many(people, 'person', 'people')}, ${many(projects, 'project', 'projects')}, ${many(skills, 'skill', 'skills')}.`,
     backup: 'Save a backup',
     restore: 'Restore a backup',
     sample: 'Load sample people',
@@ -534,7 +559,7 @@ export const t = {
     unlockPassword: 'Password of the backup',
     open: 'Open backup',
     needsHttps: 'A locked backup can only be opened in the installed app or on its web address. Nothing was changed.',
-    confirmRestore: (people: number, projects: number) => `This backup has ${people} people and ${projects} projects. It replaces everything in the app now. Continue?`,
+    confirmRestore: (people: number, projects: number) => `This backup has ${many(people, 'person', 'people')} and ${many(projects, 'project', 'projects')}. It replaces everything in the app now. Continue?`,
     confirmClear: 'Delete all people, projects and tasks from this device? Only a backup can bring them back. Your Claude key and settings stay.',
     kept: 'This browser has agreed to keep your data and will not clear it by itself. A backup is still your safety net.',
     notKept: 'This browser may still clear your data by itself, for example when space runs low, or on iPhone and iPad after 7 days without use unless the app is on the home screen. Save a backup often.',
@@ -603,20 +628,20 @@ export const t = {
     messageTo: (name: string) => `Message to ${name}`,
     messageBoth: 'The introduction',
     open: 'Continue',
-    ask: (to: string, other: string, why: string) => `Hi ${to.trim().split(/\s+/)[0]}, I know ${other}${why ? ` and thought of you two because of ${why}` : ''}. I think you would get on. Would you like me to introduce you? No problem at all if not.`,
+    ask: (to: string, other: string, why: string) => `Hi ${firstName(to)}, I know ${other}${why ? ` and thought of you two because of ${why}` : ''}. I think you would get on. Would you like me to introduce you? No problem at all if not.`,
     copy: 'Copy message',
     copied: 'Copied. Paste it where you usually write to them.',
     copyFailed: 'The message could not be copied. Select it and copy it by hand.',
-    said: (name: string) => `What did ${name.trim().split(/\s+/)[0]} say?`,
+    said: (name: string) => `What did ${firstName(name)} say?`,
     yes: 'Yes',
     no: 'No',
     none: 'No answer yet',
-    declined: (name: string) => `${name.trim().split(/\s+/)[0]} said no, so there is no introduction. Nothing more needs sending.`,
+    declined: (name: string) => `${firstName(name)} said no, so there is no introduction. Nothing more needs sending.`,
     step2: 'Both said yes. Now the introduction, one message to both of them:',
-    message: (a: string, b: string, why: string) => `${a.trim().split(/\s+/)[0]}, meet ${b.trim().split(/\s+/)[0]}. ${b.trim().split(/\s+/)[0]}, meet ${a.trim().split(/\s+/)[0]}.${why ? ` I thought of you two because of ${why}, and` : ''} I think you would enjoy talking. I will leave it to you two from here.`,
+    message: (a: string, b: string, why: string) => `${firstName(a)}, meet ${firstName(b)}. ${firstName(b)}, meet ${firstName(a)}.${why ? ` I thought of you two because of ${why}, and` : ''} I think you would enjoy talking. I will leave it to you two from here.`,
     done: 'I sent the introduction',
     finished: (a: string, b: string) => `${a} and ${b} now know each other on your map.`,
-    under: (name: string, other: string) => `You are introducing ${name.trim().split(/\s+/)[0]} to ${other}.`,
+    under: (name: string, other: string) => `You are introducing ${firstName(name)} to ${other}.`,
     gone: 'This introduction is no longer in the app. One of the two people may have been deleted.',
   },
   review: {

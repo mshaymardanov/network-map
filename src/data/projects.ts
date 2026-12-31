@@ -1,7 +1,7 @@
 import { localDay } from './day'
 import { db, keepStorage, removeSample } from './db'
 import { closenessOf, tieFrom } from './tie'
-import type { ContactDetail, Person, PersonSkill, Project, RelationshipType } from './types'
+import type { ContactDetail, Person, PersonSkill, Project, ProjectMember, RelationshipType } from './types'
 
 export interface SkillDraft { label: string; level: PersonSkill['level']; example: string }
 export interface PersonDraft {
@@ -21,6 +21,13 @@ export interface ProjectDraft extends Pick<Project, 'name' | 'description' | 'st
 
 export const sameName = (a: string, b: string) => key(a) === key(b)
 export const key = (s: string) => s.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+// Titles in front of a name: left out when looking for the same person and for the first name. The name stays as typed.
+const titles = /^(?:(?:dr|prof|mr|ms|mrs)\.?\s+)+/i
+const untitled = (name: string) => { const n = name.trim(); return n.replace(titles, '') || n }
+/** A person's name for finding the same person: "Dr. Piotr Zielny" and "piotr zielny" are one. */
+export const personKey = (name: string) => key(untitled(name).replace(/\./g, ' '))
+/** The first name, without a title: "Dr. Piotr Zielny" → "Piotr". */
+export const firstName = (name: string) => untitled(name).split(/\s+/)[0] ?? ''
 
 /**
  * Saves what the user confirmed and returns how many people were in it. Known people keep their details and gain
@@ -39,7 +46,7 @@ export async function saveProjects(drafts: ProjectDraft[], today = localDay()) {
       const lastContact = project.end > today ? today : project.end
       const inProject = new Set<number>()
       for (const p of people) {
-        const same = created.filter((c) => c.name === key(p.name) && !inProject.has(c.id))
+        const same = created.filter((c) => c.name === personKey(p.name) && !inProject.has(c.id))
         let personId = (fresh ? null : p.existingId) ?? (same.find((c) => c.circle === key(p.circle)) ?? same[0])?.id
         const old = personId === undefined ? undefined : await db.people.get(personId)
         if (old) {
@@ -56,7 +63,7 @@ export async function saveProjects(drafts: ProjectDraft[], today = localDay()) {
             ...(p.useSides && p.tieSides && Object.keys(p.tieSides).length ? { tieSides: p.tieSides, closeness: closenessOf({ tie: 'weak', tieSides: p.tieSides }), tie: tieFrom(closenessOf({ tie: 'weak', tieSides: p.tieSides })) } : {}),
           }
           personId = await db.people.add(person)
-          created.push({ id: personId, name: key(p.name), circle: key(p.circle) })
+          created.push({ id: personId, name: personKey(p.name), circle: key(p.circle) })
         }
         inProject.add(personId); saved.add(personId)
         const used = new Set<number>()
@@ -151,4 +158,33 @@ export async function timeline() {
     return { month: m, projects: sofar.length, newest: sofar.filter((p) => month(p) === m).map((p) => p.name), people: [...new Set(members.filter((x) => sofar.some((p) => p.id === x.projectId)).map((x) => x.personId))] }
   })
   return { steps, undated: projects.length - dated.length }
+}
+
+/** How many projects are shown as circles when the map is grouped by project; people whose latest one is older sit together under "earlier". */
+export const PROJECT_CIRCLES = 12
+const dated = (p: Project) => p.start || p.end
+/**
+ * The map grouped by project, worked out each time from projectMembers: each person once, in the latest project you shared
+ * (`home`), with their other projects (`others`); 'earlier' stands for the projects past the newest `most`. `count`: how many
+ * recorded projects together. `named`: up to five repeat partners (three or more projects) whose first name always shows.
+ */
+export function groupByProject(projects: Project[], members: ProjectMember[], most = PROJECT_CIRCLES) {
+  const order = [...projects].sort((a, b) => dated(b).localeCompare(dated(a)) || b.id - a.id) // latest first, undated last
+  const shown = new Set(order.slice(0, most).map((p) => p.id)), rank = new Map(order.map((p, i) => [p.id, i]))
+  const where = (id: number): number | 'earlier' => shown.has(id) ? id : 'earlier'
+  const mine = new Map<number, Project[]>()
+  for (const m of members) { const p = projects.find((x) => x.id === m.projectId); if (p && !mine.get(m.personId)?.includes(p)) mine.set(m.personId, [...mine.get(m.personId) ?? [], p]) }
+  const people = new Map<number, { home: number | 'earlier'; others: (number | 'earlier')[]; count: number; projects: Project[] }>()
+  for (const [id, list] of mine) {
+    list.sort((a, b) => rank.get(a.id)! - rank.get(b.id)!)
+    const home = where(list[0].id)
+    people.set(id, { home, others: [...new Set(list.slice(1).map((p) => where(p.id)))].filter((x) => x !== home), count: list.length, projects: list })
+  }
+  const named = [...people].filter(([, g]) => g.count >= 3).sort(([, a], [, b]) => b.count - a.count || rank.get(a.projects[0].id)! - rank.get(b.projects[0].id)!).slice(0, 5).map(([id]) => id)
+  return { people, named: new Set(named), circles: order.slice(0, most), earlier: order.length > most }
+}
+/** Loads what `groupByProject` needs. */
+export async function projectGroups() {
+  const [projects, members] = await Promise.all([db.projects.toArray(), db.projectMembers.toArray()])
+  return groupByProject(projects, members)
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openPeople } from './open-people'
 import { makeReal } from './real'
 
 // No Claude key anywhere in this file: the free route through the person's own AI chat.
@@ -48,6 +49,7 @@ test('project: copy, a bad answer keeps the text, a good answer opens the check 
   await button(page, 'Read the answer').click()
 
   await expect(page.getByLabel('Project name')).toHaveValue('Autumn workshop')
+  await openPeople(page)
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Ada Test')
   await expect(page.getByLabel('Skill', { exact: true })).toHaveValue('Running workshops')
   // Still on the check screen after a reload, and nothing saved yet.

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { AiError, MAX_TEXT, PdfError, projectPrompt, readPdf, readProject, readProjectAnswer, removeContacts } from '../ai'
-import { getSettings, listPeople, sampleOpen, listUsedSkills, relationshipTypes, sameName, saveProjects, type PersonDraft, type ProjectDraft, type RelationshipType, type SkillDraft } from '../data'
+import { AiError, MAX_TEXT, PdfError, projectPrompt, readList, readPdf, readProject, readProjectAnswer, removeContacts } from '../ai'
+import { getSettings, listPeople, personKey, sampleOpen, listUsedSkills, relationshipTypes, sameName, saveProjects, type PersonDraft, type ProjectDraft, type RelationshipType, type SkillDraft } from '../data'
 import { newSkill, replace, SkillRow, type Ticked } from './SkillRow'
 import { ChatRoute } from './ChatRoute'
 import { clearDraft, listOf, loadDraft, saveDraft } from './chatDraft'
@@ -8,11 +8,11 @@ import { Hint } from './Hint'
 import { t } from './strings'
 
 // Drafts on the confirm step: every item has a tick, and only ticked items are saved.
-type PersonRow = Ticked<Omit<PersonDraft, 'skills'> & { skills: Ticked<SkillDraft>[] }>
+type PersonRow = Ticked<Omit<PersonDraft, 'skills'> & { skills: Ticked<SkillDraft>[]; open?: boolean /* folded to one line when read in */ }>
 type ProjectRow = Ticked<Omit<ProjectDraft, 'people'> & { people: PersonRow[] }>
 type People = Awaited<ReturnType<typeof listPeople>>
 
-const newPerson = (): PersonRow => ({ on: true, existingId: null, name: '', circle: '', relationshipType: 'work', role: '', example: '', skills: [newSkill()], contacts: [] })
+const newPerson = (): PersonRow => ({ on: true, open: true, existingId: null, name: '', circle: '', relationshipType: 'work', role: '', example: '', skills: [newSkill()], contacts: [] })
 
 // A skill the person already has starts at the saved level, so saving never changes it by accident.
 const savedLevel = (s: Ticked<SkillDraft>, person?: People[number]) => {
@@ -62,13 +62,15 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
     }
     setBusy('')
   }
-  function show(found: Awaited<ReturnType<typeof readProject>>) {
-    setRows(found.map((p) => ({ ...p, on: true, source, rawText: text, people: p.people.map((x, n) => {
+  function show(found: Awaited<ReturnType<typeof readProject>>, from = source, raw = text) {
+    setRows(found.map((p) => ({ ...p, on: true, source: from, rawText: raw, people: p.people.map((x, n) => {
       // The same name twice in one project is two people, so only the first is matched to someone in the app.
-      const same = p.people.findIndex((o) => sameName(o.name, x.name)) === n ? guessKnown(known, x.name, x.circle) : undefined
-      return { ...x, on: true, existingId: same?.id ?? null, skills: x.skills.map((s) => savedLevel({ ...s, on: true }, same)) }
+      const same = p.people.findIndex((o) => personKey(o.name) === personKey(x.name)) === n ? guessKnown(known, x.name, x.circle) : undefined
+      // Folded to one line, unless you must say whether it is someone already in the app.
+      return { ...x, on: true, open: known.some((k) => personKey(k.name) === personKey(x.name)), existingId: same?.id ?? null, skills: x.skills.map((s) => savedLevel({ ...s, on: true }, same)) }
     }) })))
   }
+  const asList = () => { const found = readList(text); if (!found) return setProblem(t.add.listFailed); setProblem(''); show([found], 'pasted', found.rawText) } // contacts are already out of rawText
   const typeIt = () => { setProblem(''); setRows([{ on: true, name: '', description: '', start: '', end: '', source: 'typed', rawText: text, people: [newPerson()] }]) }
 
   async function save() {
@@ -158,7 +160,12 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
         <button type="button" class="quiet" onClick={onSettings}>{t.add.useKey}</button>
       </>}
       <h3>{t.add.orType}</h3>
-      <button type="button" class="pill" disabled={busy !== ''} onClick={typeIt}>{t.add.typeIt}</button>
+      <p class="soft">{t.add.listHint}</p>
+      <pre class="example">{t.add.listExample}</pre>
+      <div class="buttons">
+        <button type="button" class="pill" disabled={!text.trim() || busy !== ''} onClick={asList}>{t.add.readList}</button>
+        <button type="button" class="pill" disabled={busy !== ''} onClick={typeIt}>{t.add.typeIt}</button>
+      </div>
     </section>
     </>
   )
@@ -166,13 +173,19 @@ export function AddProject({ onSaved, onSettings, setDirty }: { onSaved: (people
 
 // Several people with this name: only the one from the same circle is a safe guess.
 function guessKnown(known: People, name: string, circle: string) {
-  const same = known.filter((k) => sameName(k.name, name))
+  const same = known.filter((k) => personKey(k.name) === personKey(name))
   return same.length === 1 ? same[0] : same.find((k) => circle.trim() && sameName(k.circle, circle))
 }
 
 function PersonFields({ row, known, change }: { row: PersonRow; known: People; change: (part: Partial<PersonRow>) => void }) {
   const linked = known.find((k) => k.id === row.existingId)
   const link = (person?: People[number]) => ({ existingId: person?.id ?? null, skills: row.skills.map((s) => savedLevel(s, person)) })
+  if (!row.open) return ( // read in: one line, opened with Change
+    <div class={row.on ? 'person folded' : 'person folded off'}>
+      <label class="tick strong"><input type="checkbox" checked={row.on} onChange={(e) => change({ on: e.currentTarget.checked })} /><span>{row.name || t.add.newPerson}<span class="soft">{[row.circle, row.role].filter((x) => x.trim()).join(' · ')}</span></span></label>
+      <button type="button" class="quiet" aria-label={t.add.changeFor(row.name)} onClick={() => change({ open: true })}>{t.add.change}</button>
+    </div>
+  )
   return (
     <fieldset class={row.on ? 'person' : 'person off'}>
       <legend class="hidden">{row.name || t.add.addPerson}</legend>
@@ -180,9 +193,9 @@ function PersonFields({ row, known, change }: { row: PersonRow; known: People; c
       {row.on && <>
         <label class="field">{t.add.name}<input value={row.name} autocomplete="off" onInput={(e) => {
           const name = e.currentTarget.value
-          change(sameName(name, row.name) ? { name } : { name, ...link(guessKnown(known, name, row.circle)) })
+          change(personKey(name) === personKey(row.name) ? { name } : { name, ...link(guessKnown(known, name, row.circle)) })
         }} /></label>
-        {known.filter((k) => sameName(k.name, row.name)).map((k) => (
+        {known.filter((k) => personKey(k.name) === personKey(row.name)).map((k) => (
           <label class="tick" key={k.id}><input type="checkbox" checked={row.existingId === k.id} onChange={(e) => change(link(e.currentTarget.checked ? k : undefined))} />{t.add.samePerson(k.name, k.circle)}</label>
         ))}
         <label class="field">{t.add.role}<input value={row.role} onInput={(e) => change({ role: e.currentTarget.value })} /></label>

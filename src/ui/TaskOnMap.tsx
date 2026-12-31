@@ -1,5 +1,5 @@
 import type { ComponentChildren, Ref } from 'preact'
-import { setSkillPair, type Did, type Match, type Person, type TaskDetails } from '../data'
+import { setSkillPair, type Did, type Match, type Person, type TaskDetails, firstName } from '../data'
 import { useCanDo } from './CanDo'
 import type { Selected } from './drawMap'
 import { Face } from './face'
@@ -28,7 +28,7 @@ export function TaskOnMap({ details, only, setOnly, folded, setFolded, sheet, on
   const { task, needs } = details
   const shown = needs.filter((n) => only === null || n.skillId === only)
   const reason = (m: Match) => t.task.reason(m.via ? t.task.similar(m.via, t.levels[m.level]) : m.example || t.levels[m.level], m.project, m.person.lastContact)
-  const first = (name: string) => name.trim().split(/\s+/)[0]
+  const first = (name: string) => firstName(name)
   const canDo = useCanDo(onChanged)
   const pair = async (need: string, skill: string, same: boolean) => { try { await setSkillPair(need, skill, same) } catch { alert(t.data.failed) } await onChanged() }
   const person = (p: Person, line: string, extra?: ComponentChildren) => (
