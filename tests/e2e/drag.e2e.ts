@@ -67,7 +67,7 @@ test('in the People view, drop a person on another circle', async ({ page }) => 
   await page.waitForTimeout(1800)
   // A phone zooms in for the names: take someone in sight and another circle in sight.
   const pick = await page.evaluate(() => {
-    const inSight = (x: number, y: number) => x > 20 && x < innerWidth - 20 && y > 110 && y < innerHeight - 110
+    const inSight = (x: number, y: number) => x > 20 && x < innerWidth - 20 && y > 110 && y < innerHeight - 110 && !!document.elementFromPoint(x, y)?.closest('svg.map') // not behind a card
     const hulls = [...document.querySelectorAll('svg.map circle.hull')].map((c) => ({ key: c.getAttribute('data-circle')!, x: +c.getAttribute('cx')!, y: +c.getAttribute('cy')!, r: +c.getAttribute('r')! }))
     for (const g of document.querySelectorAll('svg.map .dot3d:not(.bridge):not([data-id=me])')) {
       const b = g.querySelector('circle.ball')!.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2
