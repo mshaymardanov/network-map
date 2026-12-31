@@ -86,7 +86,7 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
       el.style.fill = `url(#hull-${c.type})`; el.style.stroke = `var(--${c.type})`; el.dataset.circle = label.dataset.circle = c.key
       make('tspan', '', label).textContent = c.name
       make('tspan', 'count', label).textContent = ` ${membersOf(c)}`
-      set(label, { tabindex: 0, role: 'button', 'aria-label': t.map.circle(c.name, membersOf(c)) })
+      set(label, { tabindex: 0, role: 'button', 'aria-label': (byProject ? t.map.project : t.map.circle)(c.name, membersOf(c)) })
       label.dataset.id = 'c' + c.key
       pressable(label, () => onSelect({ circle: c.key }))
       hulls.push({ circle: c, el, label, at: [0, 0, 0] })

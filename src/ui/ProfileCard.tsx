@@ -6,11 +6,11 @@ import { Info } from './Info'
 import { t } from './strings'
 
 /** The gold sentence for a bridge, only as far as the recorded links support it. */
-export function bridgeLines(data: MapData, id: number) {
+export function bridgeLines(data: MapData, id: number, projectsShown = false) {
   const p = data.people.find((x) => x.id === id), keys = findBridges(data).get(id)
   if (!p || !keys) return []
   const name = (k: string) => data.people.find((x) => nameKey(x.circle) === k)?.circle ?? k
-  return keys.map((k) => t.profile.bridgeOnly(p.circle, name(k)))
+  return keys.map((k) => (projectsShown ? t.profile.bridgeCircles : t.profile.bridgeOnly)(p.circle, name(k)))
 }
 
 const KNOWS_SHOWN = 6
