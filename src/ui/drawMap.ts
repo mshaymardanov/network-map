@@ -20,8 +20,11 @@ interface Line { source: Dot; target: Dot; kind: 'strong' | 'weak' | 'know' | 'b
 /** One faint line between two circles that share people: `ids` are the people in both. */
 interface Shared { a: Circle; b: Circle; ids: number[]; label: string; el: SVGPathElement; hit: SVGPathElement }
 
-/** Circles by size, each with the relationship type most of its people have. People without a circle are not in one. */
-export function groupCircles(people: Person[]) {
+/**
+ * Circles by size, each with the relationship type most of its people have. People without a circle are not in one.
+ * `projects`: a project everyone in it has a later one with you is still a circle, empty, its people only in `otherCircles`.
+ */
+export function groupCircles(people: Person[], projects = false) {
   const circles = new Map<string, Circle>()
   for (const p of people) {
     const key = nameKey(p.circle)
@@ -29,8 +32,10 @@ export function groupCircles(people: Person[]) {
     if (!circles.has(key)) circles.set(key, { key, name: p.circle, people: [], type: 'other', home: [0, 0], r: 0, inner: 0 })
     circles.get(key)!.people.push(p)
   }
+  if (projects) for (const p of people) for (const name of p.otherCircles ?? []) { const key = nameKey(name); if (key && !circles.has(key)) circles.set(key, { key, name, people: [], type: 'other', home: [0, 0], r: 0, inner: 0 }) }
   for (const c of circles.values()) {
-    const count = (type: RelationshipType) => c.people.filter((p) => p.relationshipType === type).length
+    const all = c.people.length ? c.people : people.filter((p) => circlesOf(p).includes(c.key)) // empty: the type of those who were in it
+    const count = (type: RelationshipType) => all.filter((p) => p.relationshipType === type).length
     c.type = [...relationshipTypes].sort((a, b) => count(b) - count(a))[0]
   }
   return circles
@@ -64,8 +69,8 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     e.addEventListener('click', (c) => { if (!c.detail) press() }) // screen readers click without a finger or mouse
   }
 
-  const circles = groupCircles(data.people), bridges = byProject?.bridges ?? findBridges(data)
-  const real = [...circles.values()].filter((c) => c.people.length > (byProject ? 0 : 1)) // one person alone is not drawn as a circle, except a project
+  const circles = groupCircles(data.people, !!byProject), bridges = byProject?.bridges ?? findBridges(data)
+  const real = [...circles.values()].filter((c) => byProject || c.people.length > 1) // one person alone is not drawn as a circle, except a project
   const membersOf = (c: Circle) => data.people.filter((p) => circlesOf(p).includes(c.key)).length // also those whose home is elsewhere
   const circleOf = (p: Person) => real.find((c) => c.key === nameKey(p.circle))
 
@@ -180,8 +185,8 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     const big = new Map<Circle, number>()
     for (const c of real) {
       const mine = dots.filter((d) => d.group === c)
-      c.inner = SPACE * Math.sqrt(spotsFor(mine) - .5)
-      big.set(c, Math.max(...mine.map((d) => d.r)))
+      c.inner = mine.length ? SPACE * Math.sqrt(spotsFor(mine) - .5) : 0
+      big.set(c, mine.length ? Math.max(...mine.map((d) => d.r)) : 10) // empty: about one dot's room
       c.r = c.inner + big.get(c)! + 12
     }
     type Node = { c?: Circle; d?: Dot; r: number; half: number; x: number; y: number; hx: number; hy: number; vx?: number; vy?: number; fx?: number; fy?: number }
