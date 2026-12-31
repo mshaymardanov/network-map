@@ -71,5 +71,5 @@ test('Yes by keyboard; after leaving and coming back the skill stays and the per
   await expect(need.getByRole('button', { name: 'Ask PersonC' })).toBeVisible()
   await button(page, 'Tasks').click(); await button(page, /^Run the online course/).click()
   await expect(need.getByRole('button', { name: 'Ask PersonC' })).toBeVisible()
-  await expect(button(page, 'Undo')).toHaveCount(0) // the Undo offer does not survive leaving the page
+  await expect(button(page, 'Undo')).toBeVisible() // the Undo offer stays after leaving the page
 })

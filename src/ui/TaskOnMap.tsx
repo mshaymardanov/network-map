@@ -29,7 +29,7 @@ export function TaskOnMap({ details, only, setOnly, folded, setFolded, sheet, on
   const shown = needs.filter((n) => only === null || n.skillId === only)
   const reason = (m: Match) => t.task.reason(m.via ? t.task.similar(m.via, t.levels[m.level]) : m.example || t.levels[m.level], m.project, m.person.lastContact)
   const first = (name: string) => firstName(name)
-  const canDo = useCanDo(onChanged)
+  const canDo = useCanDo(onChanged, details.task.id)
   const pair = async (need: string, skill: string, same: boolean) => { try { await setSkillPair(need, skill, same) } catch { alert(t.data.failed) } await onChanged() }
   const person = (p: Person, line: string, extra?: ComponentChildren) => (
     <li key={p.id}>
