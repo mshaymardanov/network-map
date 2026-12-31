@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { asksTo, offerIdea, updateAsk, type AskTo, type PersonDetails } from '../data'
+import { asksTo, offerIdea, updateAsk, type AskTo, type PersonDetails, firstName } from '../data'
 import { t } from './strings'
 
 /** Stage 3.1: what to remember before seeing someone, from recorded facts only. No AI. */
@@ -9,7 +9,7 @@ export function Prepare({ details }: { details: PersonDetails }) {
   const load = () => asksTo(p.id).then(setAsks, () => setAsks('failed'))
   useEffect(() => { void load() }, [p.id])
   const owed = (a: AskTo['ask']) => a.outcome === 'helped' && !a.thanked
-  const first = p.name.trim().split(/\s+/)[0]
+  const first = firstName(p.name)
   const idea = asks && asks !== 'failed' ? offerIdea(p, asks, projects) : undefined
   return (
     <details class="more prepare">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { deletePerson, loadMap, reviewList, reviewStarted, stillInTouch, type Person } from '../data'
+import { deletePerson, loadMap, reviewList, reviewStarted, stillInTouch, type Person, firstName } from '../data'
 import { Face } from './face'
 import { t } from './strings'
 
@@ -26,7 +26,7 @@ export function Review({ resume, message, openPerson, onDone }: { resume: boolea
   }
   if (!list.length) return <section class="leaf"><p>{t.review.none}</p><button type="button" class="pill" onClick={onDone}>{t.review.back}</button></section>
   if (!p) return <section class="leaf"><p role="status">{note}</p><p>{t.review.done}</p><button type="button" class="pill main" ref={(b) => b?.focus()} onClick={onDone}>{t.review.back}</button></section>
-  const first = p.name.trim().split(/\s+/)[0]
+  const first = firstName(p.name)
   return (
     <>
       <p class="soft">{t.review.intro}</p>

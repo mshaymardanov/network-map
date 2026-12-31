@@ -69,5 +69,5 @@ test('a small map shows everyone and has the switch but no Open all button', asy
   await button(page, 'People').click(); await button(page, 'Map').click()
   await expect(page.getByRole('group', { name: 'Map of your people' }).getByRole('button', { name: /Olga Test/ })).toBeVisible()
   await expect(button(page, 'Open all')).toHaveCount(0)
-  await expect(page.getByRole('group', { name: 'Show on the map' }).getByRole('button')).toHaveCount(2)
+  await expect(page.getByRole('group', { name: 'Show on the map' }).getByRole('button')).toHaveCount(3) // Circles · Projects · People
 })

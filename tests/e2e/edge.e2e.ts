@@ -97,14 +97,14 @@ test('sample people never replace data added in another tab without asking', asy
   await other.goto('')
   await openSettings(other)
   await other.getByLabel('Restore a backup').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'network-map', version: 1, data: { ...emptyData, skills: [{ id: 1, label: 'Baking', taxonomyRef: '', parentId: null }] } })) })
-  await expect(other.getByText('1 skills')).toBeVisible()
+  await expect(other.getByText('1 skill.')).toBeVisible()
   const button = page.getByRole('button', { name: 'Load sample people' })
   if (await button.isVisible()) await button.click()
   await page.waitForTimeout(500)
   await other.reload()
   await openSettings(other)
-  await expect(other.getByText(/[1-9]\d* skills/)).toBeVisible()
-  expect(asked || await other.getByText('1 skills').isVisible()).toBe(true)
+  await expect(other.getByText(/[1-9]\d* skills?\./)).toBeVisible()
+  expect(asked || await other.getByText('1 skill.').isVisible()).toBe(true)
 })
 
 test('colour is saved for the mode on screen after the device switches', async ({ page }) => {

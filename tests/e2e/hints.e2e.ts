@@ -100,12 +100,12 @@ test('map hints: one at a time, never over the main buttons, done once the featu
   await expect(hint).toHaveText(/Drag a person/)
 })
 
-test('Help: seven topics in short steps, with a search', async ({ page }, info) => {
+test('Help: eight topics in short steps, with a search', async ({ page }, info) => {
   await page.goto('')
   await menu(page, 'Help')
   await expect(page.getByRole('heading', { name: 'Help', level: 1 })).toBeVisible()
   const topics = page.locator('details.leaf')
-  await expect(topics).toHaveCount(7)
+  await expect(topics).toHaveCount(8)
   for (const t of await topics.all()) expect(await t.locator('li').count()).toBeLessThanOrEqual(5)
   await page.getByRole('heading', { name: 'Install on iPhone' }).click()
   await expect(page.getByText(/Add to Home Screen/)).toBeVisible()

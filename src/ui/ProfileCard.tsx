@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import { circlesOf, closenessOf, contactHref, findBridges, isDormant, listIntroductions, localDay, nameKey, tieRatings, tieSides, typesOf, type MapData, type PersonDetails } from '../data'
+import { circlesOf, closenessOf, contactHref, findBridges, isDormant, listIntroductions, localDay, nameKey, tieRatings, tieSides, typesOf, type MapData, type PersonDetails, firstName } from '../data'
 import { Face } from './face'
 import { Info } from './Info'
 import { t } from './strings'
@@ -24,7 +24,7 @@ export function ProfileCard({ details, names, bridge, heading: Heading = 'h2', h
   const [allKnows, setAllKnows] = useState(false)
   const [intros, setIntros] = useState<Awaited<ReturnType<typeof listIntroductions>>>([])
   useEffect(() => { listIntroductions(p.id).then(setIntros, () => setIntros([])) }, [p.id])
-  const first = p.name.trim().split(/\s+/)[0]
+  const first = firstName(p.name)
   const phone = p.contacts.find((c) => c.kind === 'phone' && contactHref(c)), email = p.contacts.find((c) => c.kind === 'email' && contactHref(c))
   const ratings = tieRatings(p)
   const known = knows.filter((k) => names.has(k))

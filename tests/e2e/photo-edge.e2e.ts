@@ -182,7 +182,7 @@ test('a backup with a photo that is not a JPEG is refused and nothing is replace
   page.once('dialog', (d) => d.accept())
   await page.getByLabel('Restore a backup').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'network-map', version: 1, data: { ...emptyData, people: [someone(2, 'data:image/svg+xml;base64,PHN2Zz4=')] } })) })
   await expect(page.getByText('This backup is damaged and cannot be read. Nothing was changed.')).toBeVisible()
-  await expect(page.getByText('Saved on this device: 1 people')).toBeVisible()
+  await expect(page.getByText('Saved on this device: 1 person')).toBeVisible()
   await button(page, 'Map').click(); await button(page, 'Menu').click(); await button(page, 'People').click()
   await expect(button(page, /^Test1 Person1/)).toBeVisible()
   await expect(button(page, /^Test2 Person2/)).toHaveCount(0)

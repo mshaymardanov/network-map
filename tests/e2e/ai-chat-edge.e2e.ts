@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openPeople } from './open-people'
 import { makeReal } from './real'
 
 // Edge cases for "Use my own AI chat" and the kept draft. All names and texts are made up.
@@ -154,6 +155,7 @@ test.describe('with a Claude key set', () => {
     await page.getByLabel('Paste the answer').fill('{"projects": [{"name": "Made-up fair", "description": "", "start": "", "end": "", "people": [{"name": "Bo Test", "skills": [{"label": "Baking", "level": 3}]}]}]}')
     await button(page, 'Read the answer').click()
     await expect(page.getByLabel('Project name')).toHaveValue('Made-up fair')
+    await openPeople(page)
     await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Bo Test')
     expect(outside).toEqual([])
   })
