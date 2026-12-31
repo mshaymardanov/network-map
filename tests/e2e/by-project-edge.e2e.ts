@@ -103,5 +103,5 @@ test('zooming in and out moves the switch between People and Projects', async ({
   await expect(switchButton(page, 'People')).toHaveAttribute('aria-pressed', 'true')
   for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 300); await page.waitForTimeout(100) }
   await expect(switchButton(page, 'Projects')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('svg.map text.circlename')).toHaveCount(4)
+  await expect(page.locator('svg.map text.circlename')).toHaveCount(5) // all five sample projects, "Office move" too
 })

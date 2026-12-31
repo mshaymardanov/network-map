@@ -64,7 +64,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
     return { data: { ...data, people }, projects: new Map([...groups.people].map(([id, g]) => [id, g.projects])),
       byProject: { count: new Map([...groups.people].map(([id, g]) => [id, g.count])), named: groups.named, bridges } }
   }, [data, groups, groupBy, bridges])
-  const circles = useMemo(() => groupCircles(view?.data.people ?? []), [view])
+  const circles = useMemo(() => groupCircles(view?.data.people ?? [], !!view?.byProject), [view])
   const person = selected && 'person' in selected ? data?.people.find((p) => p.id === selected.person) : undefined
   const circle = selected && 'circle' in selected ? circles.get(selected.circle) : undefined
   const group = selected && 'people' in selected ? selected : undefined // a project shown on the map
@@ -137,7 +137,7 @@ export function Home({ arrived, refresh, saved, selected, select, go, openPerson
   const checkBack = !open && !base && !moved && !remind && !askLater ? asked[0] : undefined
   const reconnect = !open && !base && !moved && !remind && !checkBack && !nudgeLater ? nudge : null
   // One map hint at a time, the first that fits and is not done, only when nothing else is on the map. None in the sample: it has its own checklist.
-  const drawn = [...circles.values()].filter((c) => c.people.length > (view?.byProject ? 0 : 1)).length
+  const drawn = [...circles.values()].filter((c) => view?.byProject || c.people.length > 1).length
   const question = !open && !base && !remind && !checkBack && !reconnect && data ? pairs?.list[pairs.at] : undefined
   const step = !open && !base && !question && !remind && !checkBack && !reconnect && data ? travel?.steps[travel.at] : undefined
   const reviewCard = reviewDue && data && !open && !base && !question && !step && !moved && !remind && !checkBack && !reconnect ? reviewList(data.people, undefined, Infinity).length : 0 // every three months, after the other cards

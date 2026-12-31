@@ -26,3 +26,18 @@ test('projects view: projects are named as projects, the bridge card names circl
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect(page.locator('.goldline').first()).toHaveText(/^Your only recorded link between the circles /)
 })
+
+test('projects view: a project whose people all worked together again later still has its circle, with its number of people', async ({ page }) => {
+  await page.addInitScript(() => { if (!localStorage.getItem('network-map-settings')) localStorage.setItem('network-map-settings', JSON.stringify({ lastBackup: new Date().toISOString(), insightsOff: true, nudgeFrom: '2999-01-01', lastReview: '2999-01-01' })) })
+  await page.goto('')
+  await button(page, 'Look around a sample network').click()
+  await view(page, 'Projects').click()
+  await expect(page.locator('p.panel')).toContainText('5 projects')
+  const office = page.locator('svg.map text.circlename', { hasText: 'Office move' })
+  await expect(office).toHaveCount(1)
+  await expect(office).toHaveAttribute('aria-label', /^Office move, project with \d+ people$/)
+  await page.waitForTimeout(1200)
+  const names = await page.evaluate(() => [...document.querySelectorAll('svg.map text.circlename')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }))
+  for (const [i, a] of names.entries()) for (const b of names.slice(i + 1)) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true) // no project names overlap
+  await page.screenshot({ path: test.info().outputPath('office.png') })
+})
