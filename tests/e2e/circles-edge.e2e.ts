@@ -252,3 +252,18 @@ test('tapping a circle chooses it and zooms to it, without you in the box; its n
   await page.waitForTimeout(1500)
   expect(await hull.evaluate((c) => +c.getAttribute('r')!)).toBeGreaterThan(back * 1.3)
 })
+
+test('zoomed all the way out, circle names do not overlap (one without room waits until you zoom in)', async ({ page }) => {
+  for (const [n, c] of [[60, 6], [300, 12]]) {
+    await start(page, n, c)
+    for (let i = 0; i < 12; i++) { // a pinch out works the same way; phones in the test have no mouse wheel, so the event is sent to the map
+      await page.locator('svg.map').evaluate((svg) => { const r = svg.getBoundingClientRect(); svg.dispatchEvent(new WheelEvent('wheel', { deltaY: 400, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true })) })
+      await page.waitForTimeout(60)
+    }
+    await page.waitForTimeout(1200)
+    const names = await page.evaluate(() => [...document.querySelectorAll('svg.map text.circlename')].filter((e) => getComputedStyle(e).opacity !== '0').map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, x: r.x, y: r.y, w: r.width, h: r.height } }))
+    const over = names.flatMap((a, i) => names.slice(i + 1).filter((b) => !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)).map((b) => `${a.t} / ${b.t}`))
+    await page.screenshot({ path: test.info().outputPath(`far-${n}.png`) })
+    expect(over, `${n} people`).toEqual([])
+  }
+})

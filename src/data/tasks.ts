@@ -2,7 +2,7 @@ import { describeAsk } from './asks'
 import { localDay } from './day'
 import { db } from './db'
 import { isDormant, loadMap } from './people'
-import { key, removeUnusedSkills, skillTables } from './projects'
+import { key, removeUnusedSkills, skillFor, skillTables } from './projects'
 import type { Person, PersonSkill, Project, ProjectMember, Task, TaskKind } from './types'
 
 /** Someone who can help with one needed skill. `via` is set when they have a similar skill, not the skill itself; `skillId` is the one they have. */
@@ -25,8 +25,7 @@ export async function saveTask({ description, kind, needs }: { description: stri
     const skillIds: number[] = [], similar: [number, number][] = []
     for (const n of needs) {
       if (!n.label.trim()) continue
-      const id = known.get(key(n.label)) ?? await db.skills.add({ label: n.label.trim(), taxonomyRef: '', parentId: null })
-      known.set(key(n.label), id)
+      const id = await skillFor(n.label, known)
       if (skillIds.includes(id)) continue
       skillIds.push(id)
       for (const s of n.similar) { const other = known.get(key(s)); if (other !== undefined && other !== id) similar.push([id, other]) }

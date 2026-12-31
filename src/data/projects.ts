@@ -21,6 +21,14 @@ export interface ProjectDraft extends Pick<Project, 'name' | 'description' | 'st
 
 export const sameName = (a: string, b: string) => key(a) === key(b)
 export const key = (s: string) => s.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+/** The skill with this name, made when new. A spelling with capitals replaces one in small letters only ("vr" → "VR"), never the other way. */
+export async function skillFor(label: string, known: Map<string, number>) {
+  const typed = label.trim(), id = known.get(key(label))
+  if (id === undefined) { const made = await db.skills.add({ label: typed, taxonomyRef: '', parentId: null }); known.set(key(label), made); return made }
+  const old = typed !== typed.toLocaleLowerCase() ? await db.skills.get(id) : undefined
+  if (old && old.label === old.label.toLocaleLowerCase()) await db.skills.update(id, { label: typed })
+  return id
+}
 // Titles in front of a name: left out when looking for the same person and for the first name. The name stays as typed.
 const titles = /^(?:(?:dr|prof|mr|ms|mrs)\.?\s+)+/i
 const untitled = (name: string) => { const n = name.trim(); return n.replace(titles, '') || n }
@@ -68,11 +76,7 @@ export async function saveProjects(drafts: ProjectDraft[], today = localDay()) {
         inProject.add(personId); saved.add(personId)
         const used = new Set<number>()
         for (const s of p.skills) {
-          let skillId = skillIds.get(key(s.label))
-          if (skillId === undefined) {
-            skillId = await db.skills.add({ label: s.label.trim(), taxonomyRef: '', parentId: null })
-            skillIds.set(key(s.label), skillId)
-          }
+          const skillId = await skillFor(s.label, skillIds)
           used.add(skillId)
           const known = await db.personSkills.where({ personId }).filter((x) => x.skillId === skillId).first()
           // Seen in several projects of one save: the highest level counts.

@@ -364,12 +364,18 @@ export function drawMap(svg: SVGSVGElement, data: MapData, onSelect: (s: Selecte
     const bend = (a: { sx: number; sy: number }, b: { sx: number; sy: number }, f: number) => `M${a.sx},${a.sy}Q${(a.sx + b.sx) / 2 + (b.sy - a.sy) * f},${(a.sy + b.sy) / 2 - (b.sx - a.sx) * f} ${b.sx},${b.sy}`
     lines.forEach(({ source: a, target: b, kind, el }) => set(el, { d: bend(a, b, kind === 'know' ? .14 : .1) })) // every line arcs a little
     svg.querySelectorAll('.fromyou').forEach((g) => set(g, { cx: dots[0].sx, cy: dots[0].sy, r: 230 * k }))
+    const taken: [number, number, number][] = [] // circle names placed so far: x, y, half width
     hulls.forEach((h) => {
       const c = h.circle, cx = c.home[0] * k + view.x, cy = c.home[1] * k + view.y
       const r = Math.max(c.r * k, c.inner * k + Math.max(...dots.filter((d) => d.group === c).map((d) => d.sr)) + 8) // zoomed out, dots shrink slower than the map
       set(h.el, { cx, cy, r }); h.at = [cx, cy, r]
-      const half = (c.name.length + 4) * 3.9
-      set(h.label, { x: Math.min(W - half - 8, Math.max(half + 8, cx)), y: cy - r - 8 })
+      const half = (h.label.getComputedTextLength?.() || (c.name.length + 4) * 7.8) / 2 + 3, x = Math.min(W - half - 8, Math.max(half + 8, cx))
+      // zoomed far out, names would cover each other: one that has no room above its circle hides until you zoom in (below it, it would read as the next circle's)
+      const free = (y: number) => !taken.some(([tx, ty, th]) => Math.abs(tx - x) < th + half && Math.abs(ty - y) < 17)
+      const y = [cy - r - 8].find(free)
+      h.label.classList.toggle('crowded', y === undefined)
+      if (y !== undefined) taken.push([x, y, half])
+      set(h.label, { x, y: y ?? cy - r - 8 })
     })
     const at = (c: Circle) => hulls.find((h) => h.circle === c)!.at
     shared.forEach(({ a, b, el, hit }) => { // from edge to edge, never through the two circles

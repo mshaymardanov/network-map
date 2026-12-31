@@ -72,6 +72,7 @@ body { background:var(--bg2); color:var(--ink); font:16px/1.5 Inter, system-ui, 
 .initial { text-anchor:middle; dominant-baseline:central; font-weight:650; pointer-events:none; }
 .circlename { text-anchor:middle; } .name, .circlename { paint-order:stroke; stroke:var(--sky); stroke-width:3px; stroke-opacity:.75; stroke-linejoin:round; }
 .name { fill:var(--ink); font-size:11.5px; font-weight:500; pointer-events:none; } .name.sleep { fill:var(--soft); }
+.circlename.crowded { opacity:0; pointer-events:none; }
 .circlename { fill:var(--ink); font-size:13px; font-weight:600; letter-spacing:-.01em; cursor:pointer; } .circlename .count { fill:var(--soft); font-weight:500; }
 .hull { stroke-width:1; stroke-opacity:.45; } .hull.drop { stroke:var(--ink) !important; stroke-width:2.5; stroke-opacity:1; }
 .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(84px + env(safe-area-inset-bottom)); margin:0; padding:6px 8px 6px 18px; border-radius:24px; background:var(--solid); border:1px solid var(--line); box-shadow:var(--shadow); display:flex; align-items:center; gap:4px; max-width:calc(100vw - 28px); } .toast span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .toast button { flex:none; }
